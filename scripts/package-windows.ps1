@@ -1,7 +1,7 @@
 param(
     [ValidateSet('x64','x86')] [string]$Platform = 'x64',
     [string]$BinaryRoot = 'dist',
-    [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$')] [string]$Version = '0.2.0'
+    [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$')] [string]$Version = '0.3.0'
 )
 $ErrorActionPreference = 'Stop'
 $vimekRoot = Split-Path -Parent $PSScriptRoot
@@ -15,7 +15,7 @@ try {
     if (-not (Test-Path -LiteralPath $vimekBinary)) { throw 'Run build-windows.ps1 first.' }
     Copy-Item README.md "$vimekBinaryDir/README.md"
     Copy-Item README.vi.md "$vimekBinaryDir/README.vi.md"
-    $vimekItems = @($vimekBinary,"$vimekBinaryDir/LICENSE","$vimekBinaryDir/NOTICE.md","$vimekBinaryDir/README.md","$vimekBinaryDir/README.vi.md")
+    $vimekItems = @($vimekBinary,"$vimekBinaryDir/LICENSE.md","$vimekBinaryDir/NOTICE.md","$vimekBinaryDir/README.md","$vimekBinaryDir/README.vi.md")
     # The AI suggestion server (build-suggest-server.ps1), next to the exe: x64 only, onnxruntime has no 32-bit build.
     if ($Platform -eq 'x64') {
         if (-not (Test-Path -LiteralPath 'dist/suggest/vimek-suggest.exe')) { throw 'Run build-suggest-server.ps1 first: the x64 package carries the suggestion server.' }

@@ -1,0 +1,1000 @@
+//! The settings window: one consistent design for every page, following the system's light or
+//! dark appearance. It runs as its own process (`VIMEK.exe --settings`), reads the settings
+//! file, and sends every change to the resident VIMEK, which applies and saves it.
+
+use crate::settings::{CaseMode, Hotkey, Settings};
+use crate::{icons, ipc, system, theme};
+use egui::{
+    vec2, Align, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Frame, Layout, Margin,
+    RichText, ScrollArea, Sense, Stroke, TextEdit, Ui,
+};
+use std::sync::Arc;
+use std::time::{Duration, Instant, SystemTime};
+use vimek_core::convert::{convert, ConvertOptions};
+use vimek_core::{Charset, InputMethod, MacroTable};
+use windows::Win32::Foundation::GetLastError;
+use windows::Win32::System::Threading::CreateMutexW;
+use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, SetForegroundWindow, ShowWindow, SW_RESTORE};
+
+const TITLE: &str = "VIMEK — Bảng điều khiển";
+const WEBSITE: &str = "https://dinhgia2106.github.io/VIMEK/";
+const REPOSITORY: &str = "https://github.com/dinhgia2106/VIMEK";
+const TYPING_CHARSETS: [Charset; 5] = [Charset::Unicode, Charset::UnicodeCombining, Charset::Cp1258, Charset::Tcvn3, Charset::VniWindows];
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Page {
+    General,
+    Typing,
+    Macros,
+    Convert,
+    Apps,
+    About,
+}
+
+impl Page {
+    const ALL: [Page; 6] = [Page::General, Page::Typing, Page::Macros, Page::Convert, Page::Apps, Page::About];
+
+    fn title(self) -> &'static str {
+        match self {
+            Page::General => "Chung",
+            Page::Typing => "Gõ phím",
+            Page::Macros => "Gõ tắt",
+            Page::Convert => "Chuyển mã",
+            Page::Apps => "Ứng dụng",
+            Page::About => "Thông tin",
+        }
+    }
+
+    fn from_arg(s: &str) -> Page {
+        match s {
+            "typing" => Page::Typing,
+            "macros" => Page::Macros,
+            "convert" => Page::Convert,
+            "apps" => Page::Apps,
+            "about" => Page::About,
+            _ => Page::General,
+        }
+    }
+}
+
+/// The colours of the design, light and dark.
+#[derive(Clone, Copy)]
+struct Palette {
+    background: Color32,
+    sidebar: Color32,
+    surface: Color32,
+    ink: Color32,
+    muted: Color32,
+    line: Color32,
+    accent: Color32,
+    accent_ink: Color32,
+    selected: Color32,
+}
+
+impl Palette {
+    fn new(dark: bool) -> Palette {
+        if dark {
+            Palette {
+                background: Color32::from_rgb(19, 21, 25),
+                sidebar: Color32::from_rgb(24, 27, 32),
+                surface: Color32::from_rgb(28, 32, 39),
+                ink: Color32::from_rgb(243, 244, 247),
+                muted: Color32::from_rgb(153, 162, 177),
+                line: Color32::from_rgb(58, 64, 77),
+                accent: Color32::from_rgb(110, 168, 254),
+                accent_ink: Color32::from_rgb(12, 18, 28),
+                selected: Color32::from_rgb(38, 44, 54),
+            }
+        } else {
+            Palette {
+                background: Color32::from_rgb(248, 249, 251),
+                sidebar: Color32::from_rgb(241, 243, 246),
+                surface: Color32::WHITE,
+                ink: Color32::from_rgb(28, 32, 39),
+                muted: Color32::from_rgb(98, 105, 117),
+                line: Color32::from_rgb(222, 226, 233),
+                accent: Color32::from_rgb(37, 99, 235),
+                accent_ink: Color32::WHITE,
+                selected: Color32::from_rgb(228, 233, 241),
+            }
+        }
+    }
+}
+
+const SEMIBOLD: &str = "semibold";
+
+fn semibold(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name(SEMIBOLD.into()))
+}
+
+fn install_fonts(ctx: &egui::Context) {
+    let mut fonts = FontDefinitions::default();
+    let dir = std::env::var_os("WINDIR").map(std::path::PathBuf::from).unwrap_or_else(|| "C:\\Windows".into()).join("Fonts");
+    let regular = std::fs::read(dir.join("segoeui.ttf")).ok();
+    let bold = std::fs::read(dir.join("seguisb.ttf")).ok().or_else(|| regular.clone());
+    if let Some(data) = regular {
+        fonts.font_data.insert("segoe".into(), Arc::new(FontData::from_owned(data)));
+        fonts.families.entry(FontFamily::Proportional).or_default().insert(0, "segoe".into());
+    }
+    let mut semibold_family = Vec::new();
+    if let Some(data) = bold {
+        fonts.font_data.insert("segoe-semibold".into(), Arc::new(FontData::from_owned(data)));
+        semibold_family.push("segoe-semibold".to_string());
+    }
+    semibold_family.extend(fonts.families.get(&FontFamily::Proportional).cloned().unwrap_or_default());
+    fonts.families.insert(FontFamily::Name(SEMIBOLD.into()), semibold_family);
+    ctx.set_fonts(fonts);
+}
+
+fn apply_style(ctx: &egui::Context, p: &Palette, dark: bool) {
+    let mut v = if dark { egui::Visuals::dark() } else { egui::Visuals::light() };
+    v.panel_fill = p.background;
+    v.window_fill = p.surface;
+    v.extreme_bg_color = p.surface;
+    v.override_text_color = Some(p.ink);
+    v.selection.bg_fill = p.accent.gamma_multiply(0.35);
+    v.selection.stroke = Stroke::new(1.0, p.accent);
+    for w in [&mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
+        w.corner_radius = CornerRadius::same(8);
+    }
+    v.widgets.inactive.bg_fill = p.surface;
+    v.widgets.inactive.weak_bg_fill = p.surface;
+    v.widgets.inactive.bg_stroke = Stroke::new(1.0, p.muted.gamma_multiply(0.55));
+    v.widgets.hovered.weak_bg_fill = p.selected;
+    v.widgets.hovered.bg_fill = p.selected;
+    v.widgets.hovered.bg_stroke = Stroke::new(1.0, p.muted);
+    v.widgets.active.weak_bg_fill = p.selected;
+    v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, p.line);
+    ctx.set_visuals(v);
+    ctx.global_style_mut(|s| {
+        s.spacing.item_spacing = vec2(10.0, 10.0);
+        s.spacing.button_padding = vec2(14.0, 7.0);
+        s.spacing.interact_size.y = 32.0;
+        s.text_styles.insert(egui::TextStyle::Body, FontId::proportional(14.5));
+        s.text_styles.insert(egui::TextStyle::Button, FontId::proportional(14.5));
+        s.text_styles.insert(egui::TextStyle::Small, FontId::proportional(12.5));
+        s.text_styles.insert(egui::TextStyle::Heading, semibold(22.0));
+    });
+}
+
+struct App {
+    settings: Settings,
+    loaded: Option<SystemTime>,
+    last_poll: Instant,
+    page: Page,
+    dark: bool,
+    palette: Palette,
+    // Macros page
+    filter: String,
+    new_abbr: String,
+    new_text: String,
+    editing: Option<usize>,
+    // Convert page
+    convert_input: String,
+    // Apps page
+    new_app: String,
+    status: Option<(String, Instant)>,
+    suggest_status: Option<bool>,
+    /// The V/E mark shown in the sidebar, for (Vietnamese, dark).
+    mark: Option<((bool, bool), egui::TextureHandle)>,
+}
+
+impl App {
+    fn new(page: Page) -> App {
+        let dark = theme::is_dark();
+        App {
+            settings: Settings::load(),
+            loaded: Settings::modified(),
+            last_poll: Instant::now(),
+            page,
+            dark,
+            palette: Palette::new(dark),
+            filter: String::new(),
+            new_abbr: String::new(),
+            new_text: String::new(),
+            editing: None,
+            convert_input: String::new(),
+            new_app: String::new(),
+            status: None,
+            suggest_status: None,
+            mark: None,
+        }
+    }
+
+    /// Sends the settings to the resident VIMEK; writes them directly when it is not running.
+    fn commit(&mut self) {
+        let json = serde_json::to_string(&self.settings).unwrap_or_default();
+        if !ipc::send(ipc::Command::Settings, &json) {
+            let _ = self.settings.save();
+        }
+        self.loaded = Settings::modified();
+    }
+
+    fn set_language(&mut self, on: bool) {
+        self.settings.vietnamese = on;
+        if !ipc::send(ipc::Command::Language, if on { "1" } else { "0" }) {
+            let _ = self.settings.save();
+        }
+    }
+
+    fn flash(&mut self, text: impl Into<String>) {
+        self.status = Some((text.into(), Instant::now()));
+    }
+
+    /// Picks up changes the resident VIMEK made (the language, the tray menu).
+    fn poll(&mut self, ctx: &egui::Context) {
+        if self.last_poll.elapsed() < Duration::from_millis(500) {
+            return;
+        }
+        self.last_poll = Instant::now();
+        let modified = Settings::modified();
+        if modified != self.loaded && self.editing.is_none() {
+            self.settings = Settings::load();
+            self.loaded = modified;
+        }
+        let dark = theme::is_dark();
+        if dark != self.dark {
+            self.dark = dark;
+            self.palette = Palette::new(dark);
+            apply_style(ctx, &self.palette, dark);
+        }
+    }
+
+    // ------------------------------------------------------------ building blocks
+
+    fn heading(&self, ui: &mut Ui, title: &str, subtitle: &str) {
+        ui.label(RichText::new(title).font(semibold(22.0)).color(self.palette.ink));
+        if !subtitle.is_empty() {
+            ui.label(RichText::new(subtitle).color(self.palette.muted));
+        }
+        ui.add_space(6.0);
+    }
+
+    fn card<R>(&mut self, ui: &mut Ui, title: &str, add: impl FnOnce(&mut Self, &mut Ui) -> R) -> R {
+        let p = self.palette;
+        if !title.is_empty() {
+            ui.label(RichText::new(title.to_uppercase()).font(semibold(12.0)).color(p.muted));
+        }
+        Frame::new()
+            .fill(p.surface)
+            .stroke(Stroke::new(1.0, p.line))
+            .corner_radius(CornerRadius::same(12))
+            .inner_margin(Margin::symmetric(18, 14))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                add(self, ui)
+            })
+            .inner
+    }
+
+    /// A row: title and description on the left, the control on the right.
+    fn row(&self, ui: &mut Ui, title: &str, description: &str, control: impl FnOnce(&mut Ui)) {
+        let p = self.palette;
+        ui.horizontal(|ui| {
+            ui.vertical(|ui| {
+                ui.set_max_width((ui.available_width() - 220.0).max(240.0));
+                ui.label(RichText::new(title).color(p.ink));
+                if !description.is_empty() {
+                    ui.label(RichText::new(description).small().color(p.muted));
+                }
+            });
+            ui.with_layout(Layout::right_to_left(Align::Center), control);
+        });
+    }
+
+    fn separator(&self, ui: &mut Ui) {
+        let rect = ui.available_rect_before_wrap();
+        let y = rect.top() + 2.0;
+        ui.painter().hline(rect.x_range(), y, Stroke::new(1.0, self.palette.line));
+        ui.add_space(5.0);
+    }
+
+    fn toggle_row(&mut self, ui: &mut Ui, title: &str, description: &str, get: fn(&mut Settings) -> &mut bool) -> bool {
+        let p = self.palette;
+        let mut value = *get(&mut self.settings);
+        let mut changed = false;
+        self.row(ui, title, description, |ui| {
+            changed = toggle(ui, &mut value, &p).changed();
+        });
+        if changed {
+            *get(&mut self.settings) = value;
+            self.commit();
+        }
+        changed
+    }
+
+    // ------------------------------------------------------------ pages
+
+    fn general(&mut self, ui: &mut Ui) {
+        let p = self.palette;
+        self.heading(ui, "Chung", "Ngôn ngữ, kiểu gõ và cách VIMEK khởi động.");
+        self.card(ui, "Ngôn ngữ", |app, ui| {
+            let mut on = app.settings.vietnamese;
+            if segmented(ui, &mut on, &[(true, "Tiếng Việt"), (false, "English")], &p, 0.0) {
+                app.set_language(on);
+            }
+            let hint = format!("Bấm {} hoặc biểu tượng V/E ở khay hệ thống để chuyển.", app.settings.switch_hotkey.label());
+            ui.label(RichText::new(hint).small().color(p.muted));
+        });
+        ui.add_space(8.0);
+        self.card(ui, "Kiểu gõ", |app, ui| {
+            let mut method = app.settings.method;
+            let items: Vec<(InputMethod, &str)> = InputMethod::ALL.iter().map(|m| (*m, m.name())).collect();
+            if segmented(ui, &mut method, &items, &p, 0.0) {
+                app.settings.method = method;
+                app.commit();
+            }
+            let sample = match method {
+                InputMethod::Vni => "Ví dụ: tie6ng1 Vie6t5 → tiếng Việt",
+                _ => "Ví dụ: tieengs Vieetj → tiếng Việt",
+            };
+            ui.label(RichText::new(sample).small().color(p.muted));
+            app.separator(ui);
+            let mut charset = app.settings.charset;
+            app.row(ui, "Bảng mã", "Unicode cho hầu hết ứng dụng; bảng mã cũ cho phông VNI, TCVN3.", |ui| {
+                egui::ComboBox::from_id_salt("charset").width(200.0).selected_text(charset.name()).show_ui(ui, |ui| {
+                    for c in TYPING_CHARSETS {
+                        ui.selectable_value(&mut charset, c, c.name());
+                    }
+                });
+            });
+            if charset != app.settings.charset {
+                app.settings.charset = charset;
+                app.commit();
+            }
+        });
+        ui.add_space(8.0);
+        self.card(ui, "Phím chuyển Việt / Anh", |app, ui| {
+            if let Some(h) = hotkey_editor(ui, "switch", app.settings.switch_hotkey, true, &p) {
+                app.settings.switch_hotkey = h;
+                app.commit();
+            }
+            app.separator(ui);
+            app.toggle_row(ui, "Âm thanh khi chuyển", "Tiếng báo của hệ thống khi bạn tự chuyển chế độ.", |s| &mut s.sound);
+        });
+        ui.add_space(8.0);
+        self.card(ui, "Gợi ý dấu bằng AI (thử nghiệm)", |app, ui| {
+            app.toggle_row(
+                ui,
+                "Gợi ý dấu và tách từ",
+                "Gõ liền không dấu, không cách, ví dụ xinchao → xin chào. Phím 1-5 chọn gợi ý, Esc giữ chữ đã gõ. Chỉ với Telex và Unicode; model chạy ngay trên máy, không gửi gì ra ngoài.",
+                |s| &mut s.ai_suggest,
+            );
+            if app.settings.ai_suggest {
+                app.separator(ui);
+                let status = app.suggest_status;
+                let port = app.settings.ai_suggest_port;
+                let mut check = false;
+                app.row(ui, "Máy chủ gợi ý", &format!("127.0.0.1:{port}"), |ui| {
+                    check = ui.button("Kiểm tra").clicked();
+                    match status {
+                        Some(true) => ui.label(RichText::new("Đang chạy").color(p.accent)),
+                        Some(false) => ui.label(RichText::new("Chưa trả lời").color(p.muted)),
+                        None => ui.label(""),
+                    };
+                });
+                if check {
+                    app.suggest_status = Some(crate::suggest::server_answers(port));
+                }
+            }
+        });
+        ui.add_space(8.0);
+        self.card(ui, "Hệ thống", |app, ui| {
+            if app.toggle_row(ui, "Khởi động cùng Windows", "", |s| &mut s.start_with_windows) {
+                app.flash("Đã cập nhật khởi động cùng Windows.");
+            }
+            app.separator(ui);
+            let elevated = system::is_elevated();
+            let note = if elevated {
+                "Đang chạy với quyền Admin: gõ được trong các ứng dụng chạy với quyền Admin."
+            } else {
+                "Cần để gõ trong ứng dụng chạy với quyền Admin. Windows sẽ hỏi xác nhận (UAC)."
+            };
+            app.toggle_row(ui, "Chạy với quyền Admin", note, |s| &mut s.run_as_admin);
+        });
+    }
+
+    fn typing(&mut self, ui: &mut Ui) {
+        self.heading(ui, "Gõ phím", "Chính tả, cách đặt dấu và các phím tắt khi gõ.");
+        self.card(ui, "Chính tả", |app, ui| {
+            app.toggle_row(ui, "Kiểm tra chính tả", "Chỉ thêm dấu khi chữ vẫn là một âm tiết tiếng Việt hợp lệ.", |s| &mut s.spell_check);
+            app.separator(ui);
+            app.toggle_row(
+                ui,
+                "Khôi phục phím khi sai chính tả",
+                "Gõ tiếng Anh không cần chuyển chế độ: windows, what… giữ nguyên.",
+                |s| &mut s.restore_invalid,
+            );
+            app.separator(ui);
+            app.toggle_row(ui, "Cho phép phụ âm f, j, w, z", "Coi các phụ âm của từ mượn là hợp lệ.", |s| &mut s.allow_foreign_consonants);
+        });
+        ui.add_space(8.0);
+        self.card(ui, "Đặt dấu", |app, ui| {
+            app.toggle_row(ui, "Đặt dấu kiểu mới", "hoà, hoè, thuỷ thay cho hòa, hòe, thủy.", |s| &mut s.modern_tone);
+            app.separator(ui);
+            app.toggle_row(ui, "Tự viết hoa đầu câu", "Sau dấu . ! ? và khi xuống dòng.", |s| &mut s.auto_capitalize);
+            app.separator(ui);
+            app.toggle_row(ui, "Esc khôi phục chữ vừa gõ", "Bấm Esc để trả lại đúng các phím đã gõ cho từ đang gõ.", |s| &mut s.escape_restores);
+        });
+        ui.add_space(8.0);
+        self.card(ui, "Gõ nhanh", |app, ui| {
+            app.toggle_row(ui, "Quick Telex", "cc → ch, gg → gi, kk → kh, nn → ng, pp → ph, qq → qu, tt → th", |s| &mut s.quick_telex);
+            app.separator(ui);
+            app.toggle_row(ui, "Phụ âm đầu nhanh", "f → ph, j → gi, w → qu ở đầu từ.", |s| &mut s.quick_initial);
+            app.separator(ui);
+            app.toggle_row(ui, "Phụ âm cuối nhanh", "g → ng, h → nh, k → ch ngay sau nguyên âm.", |s| &mut s.quick_final);
+        });
+        ui.add_space(8.0);
+        self.card(ui, "Tương thích", |app, ui| {
+            app.toggle_row(
+                ui,
+                "Sửa lỗi gợi ý trên trình duyệt",
+                "Thanh địa chỉ Chrome, Edge, Firefox… tự điền phần còn lại; VIMEK xoá phần đó trước khi sửa chữ.",
+                |s| &mut s.fix_browser,
+            );
+            app.separator(ui);
+            app.toggle_row(
+                ui,
+                "Chỉ gõ khi bàn phím là tiếng Anh",
+                "Để nguyên phím khi Windows đang dùng bàn phím hoặc bộ gõ của ngôn ngữ khác.",
+                |s| &mut s.only_english_layout,
+            );
+        });
+    }
+
+    fn macros(&mut self, ui: &mut Ui) {
+        let p = self.palette;
+        self.heading(
+            ui,
+            "Gõ tắt",
+            "Gõ chữ viết tắt rồi một dấu cách hoặc dấu câu để thay bằng nội dung đầy đủ. Với Telex, chữ tắt chỉ gồm chữ cái.",
+        );
+        self.card(ui, "", |app, ui| {
+            app.toggle_row(ui, "Bật gõ tắt", "", |s| &mut s.macros_enabled);
+            app.separator(ui);
+            app.toggle_row(ui, "Gõ tắt cả khi gõ tiếng Anh", "", |s| &mut s.macro_in_english);
+            app.separator(ui);
+            app.toggle_row(ui, "Viết hoa theo chữ tắt", "vn → Việt Nam, Vn → Việt Nam, VN → VIỆT NAM", |s| &mut s.macro_auto_caps);
+        });
+        ui.add_space(8.0);
+        self.card(ui, "Thêm hoặc sửa", |app, ui| {
+            ui.horizontal(|ui| {
+                ui.add(TextEdit::singleline(&mut app.new_abbr).hint_text("Chữ tắt").desired_width(140.0));
+                ui.add(TextEdit::singleline(&mut app.new_text).hint_text("Nội dung").desired_width(ui.available_width() - 110.0));
+                let label = if app.editing.is_some() { "Lưu" } else { "Thêm" };
+                let ok = !app.new_abbr.trim().is_empty() && !app.new_text.is_empty();
+                if ui.add_enabled(ok, primary_button(label, &p)).clicked() {
+                    let abbr = app.new_abbr.trim().to_string();
+                    if let Some(i) = app.editing.take() {
+                        if i < app.settings.macros.len() {
+                            app.settings.macros.remove(i);
+                        }
+                    }
+                    app.settings.macros.retain(|(k, _)| *k != abbr);
+                    app.settings.macros.push((abbr, app.new_text.clone()));
+                    app.settings.macros.sort_by(|a, b| a.0.to_lowercase().cmp(&b.0.to_lowercase()));
+                    app.new_abbr.clear();
+                    app.new_text.clear();
+                    app.commit();
+                }
+            });
+        });
+        ui.add_space(8.0);
+        let count = self.settings.macros.len();
+        self.card(ui, &format!("Danh sách ({count})"), |app, ui| {
+            ui.horizontal(|ui| {
+                ui.add(TextEdit::singleline(&mut app.filter).hint_text("Tìm…").desired_width(220.0));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.button("Xuất…").clicked() {
+                        app.export_macros();
+                    }
+                    if ui.button("Nhập…").clicked() {
+                        app.import_macros();
+                    }
+                });
+            });
+            let filter = app.filter.to_lowercase();
+            let mut remove = None;
+            let mut edit = None;
+            for (i, (k, v)) in app.settings.macros.iter().enumerate() {
+                if !filter.is_empty() && !k.to_lowercase().contains(&filter) && !v.to_lowercase().contains(&filter) {
+                    continue;
+                }
+                app.separator(ui);
+                ui.horizontal(|ui| {
+                    let left = Layout::left_to_right(Align::Center);
+                    ui.allocate_ui_with_layout(vec2(140.0, 22.0), left, |ui| {
+                        ui.set_min_width(140.0);
+                        ui.add(egui::Label::new(RichText::new(k).font(semibold(14.5))).truncate());
+                    });
+                    let preview = v.replace('\n', " ¶ ");
+                    ui.allocate_ui_with_layout(vec2(ui.available_width() - 130.0, 22.0), left, |ui| {
+                        ui.add(egui::Label::new(RichText::new(preview).color(p.muted)).truncate());
+                    });
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if ui.small_button("Xoá").clicked() {
+                            remove = Some(i);
+                        }
+                        if ui.small_button("Sửa").clicked() {
+                            edit = Some(i);
+                        }
+                    });
+                });
+            }
+            if count == 0 {
+                ui.label(RichText::new("Chưa có chữ tắt nào.").color(p.muted));
+            }
+            if let Some(i) = edit {
+                let (k, v) = app.settings.macros[i].clone();
+                app.new_abbr = k;
+                app.new_text = v;
+                app.editing = Some(i);
+            }
+            if let Some(i) = remove {
+                app.settings.macros.remove(i);
+                app.editing = None;
+                app.commit();
+            }
+        });
+    }
+
+    fn import_macros(&mut self) {
+        let Some(path) = rfd::FileDialog::new().add_filter("Gõ tắt", &["txt"]).pick_file() else { return };
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            self.flash("Không đọc được tệp.");
+            return;
+        };
+        let table = MacroTable::from_text(&text);
+        let n = table.len();
+        for (k, v) in table.iter() {
+            self.settings.macros.retain(|(a, _)| a != k);
+            self.settings.macros.push((k.to_string(), v.to_string()));
+        }
+        self.settings.macros.sort_by(|a, b| a.0.to_lowercase().cmp(&b.0.to_lowercase()));
+        self.commit();
+        self.flash(format!("Đã nhập {n} chữ tắt."));
+    }
+
+    fn export_macros(&mut self) {
+        let Some(path) = rfd::FileDialog::new().add_filter("Gõ tắt", &["txt"]).set_file_name("vimek-go-tat.txt").save_file() else {
+            return;
+        };
+        let text = self.settings.macro_table().to_text();
+        match std::fs::write(&path, text) {
+            Ok(()) => self.flash("Đã xuất danh sách gõ tắt."),
+            Err(_) => self.flash("Không ghi được tệp."),
+        }
+    }
+
+    fn convert(&mut self, ui: &mut Ui) {
+        let p = self.palette;
+        self.heading(ui, "Chuyển mã", "Đổi văn bản giữa các bảng mã tiếng Việt, đổi chữ hoa thường, bỏ dấu.");
+        self.card(ui, "Cách chuyển", |app, ui| {
+            let mut c = app.settings.convert.clone();
+            ui.horizontal(|ui| {
+                charset_combo(ui, "from", &mut c.from);
+                ui.label(RichText::new("→").color(p.muted));
+                charset_combo(ui, "to", &mut c.to);
+                if ui.button("↔").on_hover_text("Đảo chiều").clicked() {
+                    std::mem::swap(&mut c.from, &mut c.to);
+                }
+            });
+            ui.horizontal(|ui| {
+                egui::ComboBox::from_id_salt("case").width(160.0).selected_text(c.case.name()).show_ui(ui, |ui| {
+                    for m in CaseMode::ALL {
+                        ui.selectable_value(&mut c.case, m, m.name());
+                    }
+                });
+                ui.checkbox(&mut c.strip_marks, "Bỏ dấu");
+            });
+            app.separator(ui);
+            ui.label(RichText::new("Phím tắt chuyển mã clipboard").color(p.ink));
+            if let Some(h) = hotkey_editor(ui, "convert", c.hotkey, false, &p) {
+                c.hotkey = h;
+            }
+            if c != app.settings.convert {
+                app.settings.convert = c;
+                app.commit();
+            }
+        });
+        ui.add_space(8.0);
+        self.card(ui, "Văn bản", |app, ui| {
+            ui.horizontal(|ui| {
+                if ui.add(primary_button("Chuyển clipboard", &p)).clicked() {
+                    app.convert_clipboard();
+                }
+                if ui.button("Dán từ clipboard").clicked() {
+                    app.convert_input = system::clipboard_text().unwrap_or_default();
+                }
+            });
+            ui.add(TextEdit::multiline(&mut app.convert_input).hint_text("Dán văn bản vào đây…").desired_rows(5).desired_width(f32::INFINITY));
+            let c = &app.settings.convert;
+            let mut output = convert(&app.convert_input, c.from, c.to, &ConvertOptions { case: c.case.core(), strip_marks: c.strip_marks });
+            ui.label(RichText::new("Kết quả").small().color(p.muted));
+            ui.add(TextEdit::multiline(&mut output).desired_rows(5).desired_width(f32::INFINITY));
+            if ui.button("Sao chép kết quả").clicked() && system::set_clipboard_text(&output) {
+                app.flash("Đã sao chép.");
+            }
+        });
+    }
+
+    fn convert_clipboard(&mut self) {
+        let c = &self.settings.convert;
+        match system::clipboard_text() {
+            Some(text) => {
+                let out = convert(&text, c.from, c.to, &ConvertOptions { case: c.case.core(), strip_marks: c.strip_marks });
+                if system::set_clipboard_text(&out) {
+                    self.flash("Đã chuyển nội dung clipboard.");
+                }
+            }
+            None => self.flash("Clipboard không có văn bản."),
+        }
+    }
+
+    fn apps(&mut self, ui: &mut Ui) {
+        let p = self.palette;
+        self.heading(ui, "Ứng dụng", "Chế độ Việt/Anh theo từng ứng dụng.");
+        self.card(ui, "", |app, ui| {
+            app.toggle_row(
+                ui,
+                "Nhớ chế độ theo ứng dụng",
+                "Mỗi ứng dụng giữ chế độ Việt/Anh bạn dùng lần trước. Tắt: một chế độ chung.",
+                |s| &mut s.per_app,
+            );
+            let remembered = app.settings.app_modes.len();
+            if app.settings.per_app && remembered > 0 {
+                app.separator(ui);
+                let mut clear = false;
+                app.row(ui, &format!("Đang nhớ {remembered} ứng dụng"), "", |ui| {
+                    clear = ui.button("Quên hết").clicked();
+                });
+                if clear {
+                    app.settings.app_modes.clear();
+                    if !ipc::send(ipc::Command::ForgetApps, "") {
+                        let _ = app.settings.save();
+                    }
+                }
+            }
+        });
+        ui.add_space(8.0);
+        self.card(ui, "Luôn gõ tiếng Anh trong", |app, ui| {
+            ui.horizontal(|ui| {
+                ui.add(TextEdit::singleline(&mut app.new_app).hint_text("Tên tệp, ví dụ code.exe").desired_width(260.0));
+                let name = app.new_app.trim().to_lowercase();
+                if ui.add_enabled(!name.is_empty(), primary_button("Thêm", &p)).clicked() {
+                    let name = if name.ends_with(".exe") { name } else { format!("{name}.exe") };
+                    if !app.settings.english_apps.contains(&name) {
+                        app.settings.english_apps.push(name);
+                        app.settings.english_apps.sort();
+                        app.commit();
+                    }
+                    app.new_app.clear();
+                }
+            });
+            let mut remove = None;
+            for (i, name) in app.settings.english_apps.iter().enumerate() {
+                app.separator(ui);
+                app.row(ui, name, "", |ui| {
+                    if ui.small_button("Bỏ").clicked() {
+                        remove = Some(i);
+                    }
+                });
+            }
+            if app.settings.english_apps.is_empty() {
+                ui.label(RichText::new("Chưa có ứng dụng nào.").color(p.muted));
+            }
+            if let Some(i) = remove {
+                app.settings.english_apps.remove(i);
+                app.commit();
+            }
+        });
+    }
+
+    fn about(&mut self, ui: &mut Ui) {
+        let p = self.palette;
+        self.heading(ui, "Thông tin", "");
+        self.card(ui, "", |app, ui| {
+            ui.label(RichText::new(format!("VIMEK {}", env!("CARGO_PKG_VERSION"))).font(semibold(18.0)));
+            ui.label(RichText::new("Bộ gõ tiếng Việt cho Windows, viết bằng Rust.").color(p.muted));
+            app.separator(ui);
+            app.row(ui, "Tác giả", "", |ui| {
+                ui.label("GrazT");
+            });
+            app.separator(ui);
+            app.row(ui, "Giấy phép", "Công khai mã nguồn; dùng, sửa và chia sẻ cho mục đích phi thương mại.", |ui| {
+                ui.label("PolyForm Noncommercial 1.0.0");
+            });
+            app.separator(ui);
+            ui.horizontal(|ui| {
+                ui.hyperlink_to("Trang chủ", WEBSITE);
+                ui.hyperlink_to("Mã nguồn", REPOSITORY);
+            });
+        });
+        ui.add_space(8.0);
+        self.card(ui, "", |_, ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Tắt VIMEK cho đến lần mở sau.").color(p.muted));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui.button("Thoát VIMEK").clicked() {
+                        ipc::send(ipc::Command::Quit, "");
+                        ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                    }
+                });
+            });
+        });
+    }
+
+    fn sidebar(&mut self, ui: &mut Ui) {
+        let p = self.palette;
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("V I M E K").font(semibold(17.0)).color(p.ink));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let key = (self.settings.vietnamese, self.dark);
+                if self.mark.as_ref().map(|(k, _)| *k) != Some(key) {
+                    self.mark = mark_texture(ui.ctx(), key.0, key.1).map(|t| (key, t));
+                }
+                let (rect, _) = ui.allocate_exact_size(vec2(28.0, 28.0), Sense::hover());
+                if let Some((_, texture)) = &self.mark {
+                    let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+                    ui.painter().image(texture.id(), rect, uv, Color32::WHITE);
+                }
+            });
+        });
+        ui.add_space(18.0);
+        for page in Page::ALL {
+            let selected = self.page == page;
+            let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::click());
+            let fill = if selected {
+                p.selected
+            } else if response.hovered() {
+                p.selected.gamma_multiply(0.6)
+            } else {
+                Color32::TRANSPARENT
+            };
+            ui.painter().rect_filled(rect, CornerRadius::same(8), fill);
+            if selected {
+                let bar = egui::Rect::from_min_size(rect.left_top() + vec2(0.0, 9.0), vec2(3.0, 18.0));
+                ui.painter().rect_filled(bar, CornerRadius::same(2), p.accent);
+            }
+            let font = if selected { semibold(14.5) } else { FontId::proportional(14.5) };
+            let color = if selected { p.ink } else { p.muted };
+            ui.painter().text(rect.left_center() + vec2(14.0, 0.0), egui::Align2::LEFT_CENTER, page.title(), font, color);
+            if response.clicked() {
+                self.page = page;
+                self.editing = None;
+            }
+        }
+        ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
+            ui.label(RichText::new(format!("Phiên bản {}", env!("CARGO_PKG_VERSION"))).small().color(p.muted));
+        });
+    }
+}
+
+impl eframe::App for App {
+    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        self.poll(&ctx);
+        ctx.request_repaint_after(Duration::from_millis(600));
+        let p = self.palette;
+        egui::Panel::left("nav")
+            .exact_size(200.0)
+            .resizable(false)
+            .show_separator_line(false)
+            .frame(Frame::new().fill(p.sidebar).inner_margin(Margin::symmetric(14, 16)))
+            .show(ui, |ui| self.sidebar(ui));
+        egui::CentralPanel::no_frame().frame(Frame::new().fill(p.background)).show(ui, |ui| {
+            ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                Frame::new().inner_margin(Margin { left: 28, right: 28, top: 22, bottom: 28 }).show(ui, |ui| {
+                    ui.set_width(ui.available_width().min(760.0));
+                    match self.page {
+                        Page::General => self.general(ui),
+                        Page::Typing => self.typing(ui),
+                        Page::Macros => self.macros(ui),
+                        Page::Convert => self.convert(ui),
+                        Page::Apps => self.apps(ui),
+                        Page::About => self.about(ui),
+                    }
+                });
+            });
+        });
+        if let Some((text, at)) = &self.status {
+            if at.elapsed() > Duration::from_secs(3) {
+                self.status = None;
+            } else {
+                let text = text.clone();
+                egui::Area::new(egui::Id::unique("vimek-status"))
+                    .anchor(egui::Align2::CENTER_BOTTOM, vec2(100.0, -18.0))
+                    .show(&ctx, |ui| {
+                        Frame::new()
+                            .fill(p.ink)
+                            .corner_radius(CornerRadius::same(8))
+                            .inner_margin(Margin::symmetric(14, 8))
+                            .show(ui, |ui| ui.label(RichText::new(text).color(p.background)));
+                    });
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------ widgets
+
+/// An on/off switch.
+fn toggle(ui: &mut Ui, on: &mut bool, p: &Palette) -> egui::Response {
+    let size = vec2(42.0, 24.0);
+    let (rect, mut response) = ui.allocate_exact_size(size, Sense::click());
+    if response.clicked() {
+        *on = !*on;
+        response.mark_changed();
+    }
+    let t = ui.ctx().animate_bool_responsive(response.id, *on);
+    let track = if *on { p.accent } else { p.line };
+    let radius = rect.height() / 2.0;
+    ui.painter().rect_filled(rect, CornerRadius::same(radius as u8), track);
+    let x = egui::lerp((rect.left() + radius)..=(rect.right() - radius), t);
+    let knob = if *on { p.accent_ink } else { p.muted };
+    ui.painter().circle_filled(egui::pos2(x, rect.center().y), radius - 3.0, knob);
+    if response.has_focus() {
+        ui.painter().rect_stroke(rect.expand(2.0), CornerRadius::same(radius as u8 + 2), Stroke::new(1.0, p.muted), egui::StrokeKind::Outside);
+    }
+    response
+}
+
+/// A row of options of which one is chosen. `width` 0 shares the available width.
+fn segmented<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, items: &[(T, &str)], p: &Palette, width: f32) -> bool {
+    let mut changed = false;
+    let total = if width > 0.0 { width } else { ui.available_width() };
+    let gap = 8.0;
+    let each = ((total - gap * (items.len() as f32 - 1.0)) / items.len() as f32).max(80.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = gap;
+        for (item, label) in items {
+            let selected = *value == *item;
+            let (rect, response) = ui.allocate_exact_size(vec2(each, 38.0), Sense::click());
+            let (fill, stroke, ink) = if selected {
+                (p.selected, Stroke::new(1.5, p.accent), p.ink)
+            } else if response.hovered() {
+                (p.selected.gamma_multiply(0.6), Stroke::new(1.0, p.line), p.ink)
+            } else {
+                (p.surface, Stroke::new(1.0, p.line), p.muted)
+            };
+            ui.painter().rect(rect, CornerRadius::same(10), fill, stroke, egui::StrokeKind::Inside);
+            let font = if selected { semibold(14.5) } else { FontId::proportional(14.5) };
+            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, *label, font, ink);
+            if response.clicked() && !selected {
+                *value = *item;
+                changed = true;
+            }
+        }
+    });
+    changed
+}
+
+fn primary_button(label: &str, p: &Palette) -> egui::Button<'static> {
+    egui::Button::new(RichText::new(label.to_string()).color(p.accent_ink)).fill(p.accent).stroke(Stroke::NONE)
+}
+
+fn charset_combo(ui: &mut Ui, id: &str, value: &mut Charset) {
+    egui::ComboBox::from_id_salt(id).width(180.0).selected_text(value.name()).show_ui(ui, |ui| {
+        for c in Charset::ALL {
+            ui.selectable_value(value, c, c.name());
+        }
+    });
+}
+
+/// Keys offered after the modifiers.
+const KEYS: &[u16] = &[
+    0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4A, 0x4B, 0x4C, 0x4D, 0x4E, 0x4F, 0x50, 0x51, 0x52, 0x53,
+    0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5A, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x70, 0x71,
+    0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7A, 0x7B, 0x20, 0xC0,
+];
+
+/// Presets plus a custom combination. `modifier_only` allows a shortcut without a key (it fires
+/// when the modifiers are released).
+fn hotkey_editor(ui: &mut Ui, id: &str, current: Hotkey, modifier_only: bool, p: &Palette) -> Option<Hotkey> {
+    let mut result = None;
+    if modifier_only {
+        #[derive(Clone, Copy, PartialEq)]
+        enum Choice {
+            CtrlAlt,
+            CtrlShift,
+            Custom,
+        }
+        let mut choice = if current == Hotkey::CTRL_ALT {
+            Choice::CtrlAlt
+        } else if current == Hotkey::CTRL_SHIFT {
+            Choice::CtrlShift
+        } else {
+            Choice::Custom
+        };
+        let before = choice;
+        segmented(ui, &mut choice, &[(Choice::CtrlAlt, "Ctrl + Alt"), (Choice::CtrlShift, "Ctrl + Shift"), (Choice::Custom, "Tuỳ chỉnh")], p, 0.0);
+        if choice != before {
+            result = match choice {
+                Choice::CtrlAlt => Some(Hotkey::CTRL_ALT),
+                Choice::CtrlShift => Some(Hotkey::CTRL_SHIFT),
+                Choice::Custom => Some(Hotkey { modifiers: 1 | 2, key: 0x5A }),
+            };
+        }
+        if choice != Choice::Custom {
+            ui.label(RichText::new("Giữ một phím, bấm rồi thả phím còn lại để chuyển.").small().color(p.muted));
+            return result;
+        }
+    }
+    let mut h = result.unwrap_or(current);
+    ui.horizontal(|ui| {
+        for (bit, name) in [(1u8, "Ctrl"), (2, "Alt"), (8, "Shift"), (4, "Win")] {
+            let mut on = h.modifiers & bit != 0;
+            if ui.checkbox(&mut on, name).changed() {
+                h.modifiers = if on { h.modifiers | bit } else { h.modifiers & !bit };
+            }
+        }
+        let key_label = if h.key == 0 { "Không có".to_string() } else { crate::settings::key_name(h.key) };
+        egui::ComboBox::from_id_salt(format!("{id}-key")).width(110.0).selected_text(key_label).show_ui(ui, |ui| {
+            if modifier_only {
+                ui.selectable_value(&mut h.key, 0, "Không có");
+            } else {
+                ui.selectable_value(&mut h.key, 0, "Không đặt");
+            }
+            for &k in KEYS {
+                ui.selectable_value(&mut h.key, k, crate::settings::key_name(k));
+            }
+        });
+    });
+    // A shortcut needs a modifier: a bare key would be swallowed every time it is typed.
+    if h.modifiers == 0 || (!modifier_only && h.key == 0) {
+        h = Hotkey::NONE;
+    }
+    ui.label(RichText::new(format!("Đang dùng: {}", h.label())).small().color(p.muted));
+    if h != current {
+        result = Some(h);
+    }
+    result
+}
+
+fn window_icon() -> Option<egui::IconData> {
+    let pixmap = icons::render(true, 64, crate::glyph::DARK)?;
+    Some(egui::IconData { rgba: crate::glyph::straight_rgba(&pixmap), width: 64, height: 64 })
+}
+
+/// The V or E mark as a texture, for the panel's light or dark surface.
+fn mark_texture(ctx: &egui::Context, vietnamese: bool, dark: bool) -> Option<egui::TextureHandle> {
+    let size = 64;
+    let pixmap = icons::render(vietnamese, size, crate::glyph::tile_for(dark))?;
+    let image = egui::ColorImage::from_rgba_unmultiplied([size as usize, size as usize], &crate::glyph::straight_rgba(&pixmap));
+    Some(ctx.load_texture(format!("mark-{vietnamese}-{dark}"), image, egui::TextureOptions::LINEAR))
+}
+
+pub fn run(page: String) -> i32 {
+    unsafe {
+        let _mutex = CreateMutexW(None, true, ipc::SETTINGS_MUTEX);
+        if GetLastError() == windows::Win32::Foundation::ERROR_ALREADY_EXISTS {
+            let title: Vec<u16> = TITLE.encode_utf16().chain([0]).collect();
+            if let Ok(window) = FindWindowW(windows::core::PCWSTR::null(), windows::core::PCWSTR(title.as_ptr())) {
+                let _ = ShowWindow(window, SW_RESTORE);
+                let _ = SetForegroundWindow(window);
+            }
+            return 0;
+        }
+    }
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_title(TITLE)
+        .with_inner_size([900.0, 640.0])
+        .with_min_inner_size([760.0, 520.0]);
+    if let Some(icon) = window_icon() {
+        viewport = viewport.with_icon(icon);
+    }
+    let options = eframe::NativeOptions { viewport, centered: true, ..Default::default() };
+    let page = Page::from_arg(&page);
+    let result = eframe::run_native(
+        TITLE,
+        options,
+        Box::new(move |cc| {
+            install_fonts(&cc.egui_ctx);
+            let app = App::new(page);
+            apply_style(&cc.egui_ctx, &app.palette, app.dark);
+            Ok(Box::new(app))
+        }),
+    );
+    i32::from(result.is_err())
+}

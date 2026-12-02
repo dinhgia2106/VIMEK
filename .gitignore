@@ -11,3 +11,5 @@
 *.vcxproj.user
 *.suo
 .DS_Store
+/target/
+AGENTS.md

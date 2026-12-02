@@ -42,7 +42,7 @@ try {
         --paths $src --hidden-import virestore.serve --hidden-import virestore.boundary `
         --hidden-import virestore.models.tagger --hidden-import virestore.ime `
         --exclude-module torch --exclude-module tkinter --exclude-module fastapi --exclude-module uvicorn `
-        Sources/VIMEK/windows/suggest/vimek_suggest.py
+        crates/vimek-windows/suggest/vimek_suggest.py
     if ($LASTEXITCODE) { throw 'PyInstaller failed.' }
 
     if (Test-Path $OutDir) { Remove-Item -Recurse -Force $OutDir }

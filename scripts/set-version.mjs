@@ -16,25 +16,13 @@ const SEMVER = /^(\d+)\.(\d+)\.(\d+)(?:-(rc\.\d+))?$/;
 const core = (v) => v.split("-")[0]; // 0.2.0-rc.1 -> 0.2.0
 const quad = (v) => `${core(v)}.0`; // Windows resources: four numbers
 const PLACES = [
-  ["CMakeLists.txt", /project\(VIMEK VERSION (\S+) /, core],
-  ["Sources/VIMEK/windows/App/VIMEK.rc", /FILEVERSION (\S+)/, (v) => quad(v).replaceAll(".", ",")],
-  ["Sources/VIMEK/windows/App/VIMEK.rc", /PRODUCTVERSION (\S+)/, (v) => quad(v).replaceAll(".", ",")],
-  ["Sources/VIMEK/windows/App/VIMEK.rc", /"FileVersion", "([^"]+)"/, quad],
-  ["Sources/VIMEK/windows/App/VIMEK.rc", /"ProductVersion", "([^"]+)"/, quad],
-  ["Sources/VIMEK/windows/App/VIMEK.manifest", /assemblyIdentity version="([^"]+)"/, quad],
-  ["Sources/VIMEK/windows/App/AboutDialog.cpp", /"VIMEK (\S+) chưa có kênh cập nhật/, (v) => v],
-  ["Sources/VIMEK/windows/App/MainControlDialog.cpp", /"VIMEK (\S+) chưa có kênh cập nhật/, (v) => v],
-  ["Sources/VIMEK/macOS/App/VimekManager.m", /@"VIMEK (\S+) chưa có kênh cập nhật/, (v) => v],
-  ["Sources/VIMEK/macOS/App/Base.lproj/Main.storyboard", /title="VIMEK (\d[^"]*)" id="FiL-a8-YwW"/, (v) => v],
-  ["Sources/VIMEK/macOS/VIMEK.xcodeproj/project.pbxproj", /MARKETING_VERSION = ([^;]+);/g, core],
-  ["scripts/build-linux.sh", /vimek_version="\$\{1:-([^}]+)\}"/, (v) => v],
+  ["Cargo.toml", /\[workspace\.package\]\r?\nversion = "([^"]+)"/, (v) => v],
+  ["crates/vimek-windows/res/vimek.rc", /FILEVERSION (\S+)/, (v) => quad(v).replaceAll(".", ",")],
+  ["crates/vimek-windows/res/vimek.rc", /PRODUCTVERSION (\S+)/, (v) => quad(v).replaceAll(".", ",")],
+  ["crates/vimek-windows/res/vimek.rc", /"FileVersion", "([^"]+)"/, quad],
+  ["crates/vimek-windows/res/vimek.rc", /"ProductVersion", "([^"]+)"/, quad],
+  ["crates/vimek-windows/res/vimek.manifest", /name="GrazT\.VIMEK" version="([^"]+)"/, quad],
   ["scripts/package-windows.ps1", /\[string\]\$Version = '([^']+)'/, (v) => v],
-  [".github/release-notes.md", /\.\/VIMEK-(\S+)-Linux-amd64\.deb/, (v) => v],
-  ["README.md", /dist\/linux\/VIMEK-(\S+)-Linux-amd64\.deb/g, (v) => v],
-  ["README.vi.md", /dist\/linux\/VIMEK-(\S+)-Linux-amd64\.deb/g, (v) => v],
-  ["Linux_Build.md", /\.\/VIMEK-(\S+)-Linux-amd64\.deb/g, (v) => v],
-  ["Linux_Build.md", /dist\/linux\/VIMEK-(\S+)-Linux-amd64\.deb/g, (v) => v],
-  ["Linux_Build.md", /build-linux\.sh (\S+?)`/, (v) => v],
 ];
 
 const read = (f) => readFileSync(join(root, f), "utf8");

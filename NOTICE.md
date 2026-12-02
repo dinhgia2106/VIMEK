@@ -1,29 +1,31 @@
 # VIMEK — Attribution
 
 VIMEK is developed and maintained by **GrazT**.
-Copyright © 2026 GrazT for VIMEK contributions.
+Copyright © 2026 GrazT.
 
-VIMEK includes code from [OpenKey](https://github.com/tuyenvm/OpenKey),
-revision `89c2fd3bf258562f2349f89b49d81e2f140c3fc3`.
-Copyright © 2019 Mai Vũ Tuyên (Tuyen Mai) and the contributors identified
-in the source files. Original copyright notices are preserved.
+VIMEK (version 0.3.0 and later) is new code written in Rust by GrazT. It contains no code from
+OpenKey or any other input method: the engine was written from Vietnamese orthography and VIMEK's
+own behaviour specification ([docs/spec/engine.md](docs/spec/engine.md)), and its acceptance tests
+were written independently from that specification. Versions up to 0.2.0 were based on OpenKey
+and are still available, under their own license, in the Git history and earlier releases.
 
-VIMEK is distributed under the GNU General Public License, version 3.
-See [LICENSE](LICENSE). VIMEK modifications, artwork and build tools use
-the same license. Binary distributions must include or provide access to
-the corresponding source code under the terms of the license.
+VIMEK is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE.md): you may use,
+change and share it for any noncommercial purpose.
 
-`MJAccessibilityUtils.h` and `MJAccessibilityUtils.m` include code from
-[Hammerspoon](https://github.com/Hammerspoon/hammerspoon), licensed under MIT.
-Their license and copyright notices remain in those files.
+Required Notice: Copyright (C) 2026 GrazT (https://github.com/dinhgia2106/VIMEK)
 
-The Windows x64 package includes the AI suggestion server in `suggest/`: code
-from [vi-restore-llm](https://github.com/dinhgia2106/vi-restore-llm) and its
-models (MIT, by GrazT), run by Python (PSF License), NumPy (BSD-3-Clause, with
-OpenBLAS) and ONNX Runtime (MIT), frozen with PyInstaller (GPL-2.0 with the
-bootloader exception). Their license texts are in `suggest/licenses/`.
+## Third-party components
+
+The Rust crates VIMEK depends on are listed in `Cargo.lock`; their licenses (MIT, Apache-2.0,
+BSD, Zlib and similar permissive licenses) allow this use. The control panel uses the Segoe UI
+font installed with Windows; it is not distributed with VIMEK.
+
+The Windows x64 package includes the AI suggestion server in `suggest/`: code from
+[vi-restore-llm](https://github.com/dinhgia2106/vi-restore-llm) and its models (MIT, by GrazT),
+run by Python (PSF License), NumPy (BSD-3-Clause, with OpenBLAS) and ONNX Runtime (MIT), frozen
+with PyInstaller (GPL-2.0 with the bootloader exception). Their license texts are in
+`suggest/licenses/`.
 
 The website includes unmodified [Lora](https://github.com/google/fonts/tree/main/ofl/lora)
-font files. Copyright 2011 The Lora Project Authors, with Reserved Font Name
-"Lora". These fonts use the SIL Open Font License 1.1; see
-[site/fonts/OFL.txt](site/fonts/OFL.txt).
+font files. Copyright 2011 The Lora Project Authors, with Reserved Font Name "Lora". These fonts
+use the SIL Open Font License 1.1; see [site/fonts/OFL.txt](site/fonts/OFL.txt).

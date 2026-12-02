@@ -1,4 +1,4 @@
-// Copyright (C) 2026 GrazT. SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 GrazT. SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 (() => {
   "use strict";
   const translations = {
@@ -12,14 +12,10 @@
       headline: "Vietnamese.",
       headlineAccent: "Naturally.",
       description:
-        "Your words, without the extra effort. A familiar Vietnamese input method with a quiet interface, for Windows, macOS and Linux.",
+        "Your words, without the extra effort. A familiar Vietnamese input method with a quiet interface, for Windows.",
       downloadWindows: "Download for Windows",
-      downloadMac: "Download for macOS",
-      downloadLinux: "Download for Linux",
-      linuxDescription: "For Ubuntu/Debian with IBus. Unicode input.",
-      linuxSetup: "Setup guide ↗",
-      otherPlatforms: "Other downloads",
-      free: "Free & open source",
+      otherPlatforms: "All downloads",
+      free: "Free for noncommercial use",
       inYourElement: "IN YOUR ELEMENT",
       screenshot:
         "VIMEK control panel with input methods and Vietnamese/English switching",
@@ -32,14 +28,13 @@
       familiarSimple: "Familiar by feel.\nSimple by design.",
       typeYourWay: "Type your way.",
       typeYourWayBody:
-        "Telex, VNI, and two Simple Telex variants. Keep the rhythm you've always used. On Windows, experimental AI suggestions can add the accents for you.",
+        "Telex, VNI, and two Simple Telex variants. Keep the rhythm you've always used. Experimental AI suggestions add the accents and spaces for you: xinchao → xin chào.",
       oneEasySwitch: "One easy switch.",
       oneEasySwitchBody:
         "Hold Ctrl, tap Alt. Switch between Vietnamese and English as often as you need, with an optional system sound.",
-      macShortcut: "Control + Option on Mac",
       smallDetails: "Small details. Less effort.",
       smallDetailsBody:
-        "Spelling checks and a familiar light or dark interface. Windows and macOS also offer text expansion and per-app mode memory.",
+        "Spell checking that leaves English alone, text expansion, per-app input mode memory and a familiar light or dark interface.",
       followsSystem: "Follows your system appearance",
       makeYourselfAtHome: "MAKE YOURSELF AT HOME",
       readyWhenYouAre: "Ready when you are.",
@@ -47,15 +42,13 @@
       windowsDescription: "Unzip, open VIMEK, and start typing.",
       downloadX64: "Download for Windows x64",
       windows32: "Windows 32-bit (x86) ↗",
-      macDescription: "For Intel & Apple Silicon. macOS 11 or later.",
-      macSetup: "Setup guide ↗",
       sourceCode: "Source code ↗",
       checksums: "SHA-256 checksums ↗",
       firstTime: "Before your first launch",
       signingNote:
-        "Windows builds are currently unsigned; macOS builds are signed ad-hoc and are not notarized. Your operating system may show a security warning. Check the download source and the exact warning before proceeding.",
+        "VIMEK is currently unsigned, so Windows may show a security warning. Check the download source and the exact warning before proceeding.",
       setupNote:
-        "On macOS, grant Accessibility permission when prompted, then reopen VIMEK. On Linux, install the DEB, log out and back in, and add Vietnamese → VIMEK to your IBus input sources. Select ENG on Windows or ABC/U.S. on macOS, and disable other Vietnamese input methods to avoid conflicts.",
+        "Unzip the whole folder and open VIMEK. Select the ENG keyboard and turn off other Vietnamese input methods to avoid conflicts.",
       reportIssue: "Something not working? Report an issue ↗",
       builtInTheOpen: "BUILT IN THE OPEN",
       yourWords: "Your words. Your way.",
@@ -79,14 +72,10 @@
       headline: "Tiếng Việt.",
       headlineAccent: "Thật tự nhiên.",
       description:
-        "Viết điều bạn muốn, gõ theo cách bạn quen. Bộ gõ tiếng Việt với giao diện tinh gọn, dành cho Windows, macOS và Linux.",
+        "Viết điều bạn muốn, gõ theo cách bạn quen. Bộ gõ tiếng Việt với giao diện tinh gọn, dành cho Windows.",
       downloadWindows: "Tải cho Windows",
-      downloadMac: "Tải cho macOS",
-      downloadLinux: "Tải cho Linux",
-      linuxDescription: "Cho Ubuntu/Debian dùng IBus. Hỗ trợ Unicode.",
-      linuxSetup: "Hướng dẫn cài đặt ↗",
-      otherPlatforms: "Các bản tải khác",
-      free: "Miễn phí & mã nguồn mở",
+      otherPlatforms: "Tất cả bản tải",
+      free: "Miễn phí cho mục đích phi thương mại",
       inYourElement: "QUEN THUỘC TỪ LẦN ĐẦU",
       screenshot:
         "Bảng điều khiển VIMEK với các kiểu gõ và nút chuyển Việt/Anh",
@@ -99,14 +88,13 @@
       familiarSimple: "Quen thuộc khi gõ.\nTinh gọn khi dùng.",
       typeYourWay: "Gõ theo cách của bạn.",
       typeYourWayBody:
-        "Telex, VNI và hai biến thể Simple Telex. Giữ nguyên thói quen gõ bạn đã quen thuộc. Trên Windows có thêm gợi ý dấu bằng AI (thử nghiệm).",
+        "Telex, VNI và hai biến thể Simple Telex. Giữ nguyên thói quen gõ bạn đã quen thuộc. Gợi ý dấu bằng AI (thử nghiệm) thêm dấu và tách từ giúp bạn: xinchao → xin chào.",
       oneEasySwitch: "Chuyển đổi thật nhẹ nhàng.",
       oneEasySwitchBody:
         "Giữ Ctrl, bấm Alt. Chuyển Việt/Anh nhiều lần khi cần, kèm âm thanh hệ thống có thể tắt.",
-      macShortcut: "Control + Option trên Mac",
       smallDetails: "Bớt thao tác, thêm tiện lợi.",
       smallDetailsBody:
-        "Kiểm tra chính tả và giao diện sáng/tối quen thuộc. Windows và macOS có thêm gõ tắt và nhớ chế độ theo ứng dụng.",
+        "Kiểm tra chính tả mà không đụng đến chữ tiếng Anh, gõ tắt, nhớ chế độ theo ứng dụng và giao diện sáng/tối quen thuộc.",
       followsSystem: "Theo giao diện sáng/tối của hệ điều hành",
       makeYourselfAtHome: "SẴN SÀNG ĐỂ BẮT ĐẦU",
       readyWhenYouAre: "Tải về. Gõ tự nhiên.",
@@ -114,15 +102,13 @@
       windowsDescription: "Giải nén, mở VIMEK và bắt đầu gõ.",
       downloadX64: "Tải cho Windows x64",
       windows32: "Windows 32-bit (x86) ↗",
-      macDescription: "Cho Intel & Apple Silicon. Từ macOS 11.",
-      macSetup: "Hướng dẫn cài đặt ↗",
       sourceCode: "Mã nguồn ↗",
       checksums: "Mã kiểm tra SHA-256 ↗",
       firstTime: "Trước khi mở lần đầu",
       signingNote:
-        "Bản Windows hiện chưa có chữ ký số; bản macOS được ký ad-hoc và chưa notarize. Hệ điều hành có thể hiển thị cảnh báo bảo mật. Kiểm tra nguồn tải và nội dung cảnh báo trước khi tiếp tục.",
+        "VIMEK hiện chưa có chữ ký số nên Windows có thể hiển thị cảnh báo bảo mật. Kiểm tra nguồn tải và nội dung cảnh báo trước khi tiếp tục.",
       setupNote:
-        "Trên macOS, cấp quyền Accessibility khi được yêu cầu rồi mở lại VIMEK. Trên Linux, cài DEB, đăng xuất rồi đăng nhập lại và thêm Vietnamese → VIMEK trong nguồn nhập liệu IBus. Chọn ENG trên Windows hoặc ABC/U.S. trên macOS và tắt các bộ gõ tiếng Việt khác để tránh xung đột.",
+        "Giải nén cả thư mục rồi mở VIMEK. Chọn bàn phím ENG và tắt các bộ gõ tiếng Việt khác để tránh xung đột.",
       reportIssue: "Gặp vấn đề? Báo lỗi tại đây ↗",
       builtInTheOpen: "CÙNG NHAU PHÁT TRIỂN",
       yourWords: "Lời của bạn. Cách của bạn.",
@@ -154,9 +140,7 @@
   const scheme = window.matchMedia("(prefers-color-scheme: dark)");
   const themeButton = document.querySelector(".theme-button");
   const heroDownload = document.querySelector(".hero-download");
-  const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
-  const isLinux = /Linux|X11/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
-  const platform = isMac ? "macos" : isLinux && !document.querySelector('[data-platform="linux"]').hidden ? "linux" : "windows-x64";
+  const platform = "windows-x64";
   let language = "en";
   let chosenTheme = getPreference("vimek-theme");
   if (!["dark", "light"].includes(chosenTheme)) chosenTheme = null;
@@ -205,8 +189,7 @@
           String(button.dataset.language === language),
         ),
       );
-    const platformKey = platform === "macos" ? "downloadMac" : platform === "linux" ? "downloadLinux" : "downloadWindows";
-    heroDownload.querySelector("span").textContent = copy[platformKey];
+    heroDownload.querySelector("span").textContent = copy.downloadWindows;
     refreshTheme();
   }
   document.querySelectorAll("[data-language]").forEach((button) =>

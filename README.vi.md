@@ -2,9 +2,9 @@
 
 [English](README.md) | **Tiếng Việt**
 
-Bộ gõ tiếng Việt mã nguồn mở cho Windows, macOS và Linux, được phát triển bởi
-[GrazT](https://github.com/dinhgia2106). VIMEK có giao diện gọn nhẹ,
-tự theo chế độ sáng/tối của hệ điều hành và thao tác chuyển Việt/Anh thuận tiện.
+Bộ gõ tiếng Việt cho Windows, được phát triển bởi [GrazT](https://github.com/dinhgia2106).
+VIMEK là một chương trình nhỏ viết bằng Rust, có bảng điều khiển gọn, tự theo giao diện sáng/tối
+của hệ thống và chuyển Việt/Anh thuận tiện.
 
 > VIMEK đang ở giai đoạn alpha. Phản hồi và đóng góp luôn được chào đón.
 
@@ -12,106 +12,55 @@ tự theo chế độ sáng/tối của hệ điều hành và thao tác chuyể
 
 ## Tính năng
 
-- Telex, VNI, Simple Telex 1 và Simple Telex 2.
-- Unicode và các bảng mã tiếng Việt thông dụng.
-- Chuyển Việt/Anh bằng phím tắt hoặc biểu tượng V/E ở khay hệ thống.
-- Âm thanh hệ thống khi chuyển chế độ; có thể tắt trong **Nâng cao**.
-- Kiểm tra chính tả, gõ tắt và nhớ chế độ gõ theo ứng dụng.
-- Công cụ chuyển mã văn bản và tùy chọn khởi động cùng hệ điều hành.
-- Giao diện tự chuyển sáng/tối, hỗ trợ màn hình DPI cao và Retina.
-
-Bản Linux alpha dùng **IBus**, hỗ trợ Unicode, bốn kiểu gõ, chuyển Việt/Anh,
-kiểm tra chính tả, âm thanh và cửa sổ cài đặt GTK. Gõ tắt, nhớ chế độ theo ứng dụng
-và chuyển bảng mã hiện có trên Windows và macOS.
+- Telex, VNI, Simple Telex 1 và Simple Telex 2, bỏ dấu ở bất kỳ đâu trong từ.
+- Kiểm tra chính tả mà không đụng đến chữ tiếng Anh (`windows`, `what` giữ nguyên).
+- Đặt dấu kiểu cũ hoặc mới (`hòa` / `hoà`), Quick Telex, phụ âm đầu và cuối nhanh, tự viết hoa
+  đầu câu.
+- Unicode, Unicode tổ hợp, CP1258, TCVN3 (ABC) và VNI Windows; chuyển mã văn bản, kể cả VIQR,
+  đổi hoa thường và bỏ dấu, kèm phím tắt chuyển mã clipboard.
+- Gõ tắt (nhập/xuất tệp), nhớ chế độ theo ứng dụng và danh sách ứng dụng luôn gõ tiếng Anh.
+- Chuyển Việt/Anh bằng **Ctrl+Alt**, **Ctrl+Shift** hoặc phím tự chọn, hay bấm biểu tượng V/E.
+- Gợi ý dấu bằng AI cho chữ gõ liền không dấu, không cách (`xinchao` → `xin chào`), chạy ngay
+  trên máy (thử nghiệm, bản x64).
+- Hỗ trợ màn hình DPI cao và giao diện sáng/tối.
 
 ## Tải về
 
-Tải VIMEK tại [trang web](https://dinhgia2106.github.io/VIMEK/?lang=vi)
-hoặc [GitHub Releases](https://github.com/dinhgia2106/VIMEK/releases).
-
-- **Windows:** chọn x64 hoặc x86, giải nén ZIP và chạy VIMEK.
-- **macOS:** bản universal hỗ trợ Intel và Apple Silicon từ macOS 11 trở lên. Giải nén ZIP và đưa VIMEK vào **Applications**.
-- **Linux:** gói `.deb` amd64 dành cho Ubuntu từ 22.04 và các hệ thống tương thích Debian dùng IBus. Xem [hướng dẫn Linux](Linux_Build.md).
-
-Các bản Windows alpha hiện chưa có chữ ký số. Bản macOS được ký ad-hoc,
-chưa được notarize bằng Apple Developer ID.
+Tải VIMEK tại [trang web](https://dinhgia2106.github.io/VIMEK/?lang=vi) hoặc
+[GitHub Releases](https://github.com/dinhgia2106/VIMEK/releases): chọn bản x64 hoặc x86, giải nén
+cả thư mục và chạy VIMEK. Bản alpha hiện chưa có chữ ký số.
 
 ## Sử dụng
 
-Mở VIMEK và chọn kiểu gõ trong bảng điều khiển hoặc menu khay hệ thống.
-Biểu tượng **V** là chế độ tiếng Việt, **E** là chế độ tiếng Anh.
-Để tránh xung đột, tắt các bộ gõ khác và chọn bàn phím **ENG** trên Windows
-hoặc **ABC/U.S.** trên macOS.
+Mở VIMEK: bảng điều khiển hiện ra và biểu tượng **V** (tiếng Việt) hoặc **E** (tiếng Anh) nằm ở
+khay hệ thống. Để tránh xung đột, chọn bàn phím **ENG** và tắt các bộ gõ tiếng Việt khác.
 
-Phím chuyển mặc định là **Ctrl+Alt** trên Windows/Linux, **Control+Option** trên macOS.
-Giữ Ctrl/Control, bấm rồi thả Alt/Option để chuyển; có thể bấm nhiều lần
-khi vẫn giữ Ctrl/Control. Thay đổi phím tắt hoặc tắt âm thanh tại **Nâng cao**.
-
-Trên Windows, bấm nút phím chuyển trong bảng điều khiển để đổi qua lại giữa
-**Ctrl+Alt** và **Ctrl+Shift**; thay đổi có hiệu lực ngay.
-Bảng điều khiển có hai tùy chọn **Chạy với quyền Admin** và **Khởi động cùng Windows**.
-Khi bật quyền Admin, VIMEK đề nghị khởi động lại và Windows yêu cầu xác nhận UAC.
+Phím chuyển mặc định là **Ctrl+Alt**: giữ Ctrl, bấm rồi thả Alt để chuyển; có thể bấm nhiều lần
+khi vẫn giữ Ctrl. Bấm biểu tượng ở khay hệ thống để chuyển, bấm chuột phải để mở menu.
 
 | Kiểu gõ | Gõ | Kết quả |
 | --- | --- | --- |
 | Telex | `Tooi yeeu tieengs Vieetj` | Tôi yêu tiếng Việt |
 | VNI | `tie6ng1 Vie6t5` | tiếng Việt |
 
-Trên macOS, cấp quyền **Accessibility** trong **System Settings → Privacy & Security**
-khi ứng dụng yêu cầu, sau đó mở lại VIMEK.
-
-Trên Linux, cài gói `.deb`, đăng xuất rồi đăng nhập lại, sau đó thêm **Vietnamese → VIMEK**
-trong nguồn nhập liệu. Mở **VIMEK** từ danh sách ứng dụng để đổi kiểu gõ hoặc phím chuyển.
+Cài đặt được lưu tại `%APPDATA%\VIMEK\settings.json`.
 
 ## Build từ mã nguồn
 
-### Windows
-
-Dùng Visual Studio 2022 trở lên với workload **Desktop development with C++** và CMake:
-
-```powershell
-cmake -S . -B build/vs -A x64
-cmake --build build/vs --config Release
-ctest --test-dir build/vs -C Release --output-on-failure
-```
-
-Đầu ra: `build/vs/Release/VIMEK.exe`.
-Bạn cũng có thể mở `Sources/VIMEK/windows/VIMEK.sln` trong Visual Studio.
-
-Với [LLVM-MinGW UCRT](https://github.com/mstorsjo/llvm-mingw/releases),
-giải nén toolchain vào `.tools/` hoặc truyền đường dẫn thư mục `bin`:
+Cài [Rust](https://rustup.rs) (toolchain MSVC) và bộ build tools **Desktop development with C++**
+của Visual Studio, rồi chạy:
 
 ```powershell
-./scripts/build-windows.ps1
-./scripts/build-windows.ps1 -Toolchain C:/llvm-mingw/bin
-./scripts/build-windows.ps1 -TestsOnly
+cargo test --workspace
+cargo build --release -p vimek-windows   # target/release/VIMEK.exe
+./scripts/build-windows.ps1              # chạy kiểm thử, rồi tạo dist/x64/VIMEK64.exe
+./scripts/build-windows.ps1 -Platform x86
 ```
 
-Đầu ra mặc định là `dist/x64/VIMEK64.exe`. Thêm `-Platform x86` để build bản 32-bit.
+`VIMEK.exe` chạy bộ gõ (hook bàn phím và khay hệ thống); `VIMEK.exe --settings` mở bảng điều
+khiển ở tiến trình riêng. Lõi gõ nằm trong `crates/vimek-core`; hành vi được đặc tả tại
+[docs/spec/engine.md](docs/spec/engine.md).
 Đóng VIMEK đang chạy trước khi build vào cùng thư mục.
-
-### macOS
-
-Cần macOS 11 trở lên và Xcode với Command Line Tools:
-
-```bash
-bash scripts/build-macos.sh
-```
-
-Đầu ra là `dist/macos/VIMEK.app`, hỗ trợ Intel và Apple Silicon.
-Xem [hướng dẫn macOS](macOS_Build.md) để biết thêm về cài đặt và ký ứng dụng.
-
-### Linux
-
-Trên Ubuntu/Debian:
-
-```bash
-sudo apt install build-essential cmake pkg-config file dpkg-dev libibus-1.0-dev libcanberra-dev
-bash scripts/build-linux.sh
-```
-
-Kết quả: `dist/linux/VIMEK-0.2.0-Linux-amd64.deb` trên máy x86-64.
-Xem [hướng dẫn Linux](Linux_Build.md) để cài đặt, thiết lập IBus và chạy kiểm thử.
 
 ## Đóng góp
 
@@ -120,7 +69,7 @@ Xem [CONTRIBUTING.md](CONTRIBUTING.md) để bắt đầu.
 
 ## Tác giả và giấy phép
 
-VIMEK được phát triển và duy trì bởi **GrazT**.
-Dự án sử dụng giấy phép [GNU GPL v3](LICENSE) và kế thừa mã nguồn
-[OpenKey](https://github.com/tuyenvm/OpenKey) của Mai Vũ Tuyên.
-Ghi nhận bản quyền và thành phần bên thứ ba tại [NOTICE.md](NOTICE.md).
+VIMEK được phát triển và duy trì bởi **GrazT**. Đây là mã độc lập, dùng giấy phép
+[PolyForm Noncommercial 1.0.0](LICENSE.md): công khai mã nguồn, được dùng, sửa và chia sẻ cho mọi
+mục đích phi thương mại (đây không phải giấy phép mã nguồn mở theo chuẩn OSI).
+Ghi nhận thành phần bên thứ ba tại [NOTICE.md](NOTICE.md).

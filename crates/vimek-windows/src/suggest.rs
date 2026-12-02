@@ -1,0 +1,741 @@
+//! Model suggestions next to Telex on Windows (experimental).
+//!
+//! A local virestore server proposes marked forms of the chunk being typed. VIMEK starts the
+//! bundled one (`suggest\vimek-suggest.exe` next to VIMEK) while suggestions are on, unless a
+//! server already answers on the port. A small window near the caret lists them: 1-5 take one,
+//! Esc keeps what was typed, and Space is an ordinary space. Requests run on a worker thread; the
+//! keyboard hook never waits on the network.
+
+use crate::state;
+use std::cell::RefCell;
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpStream};
+use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::{Condvar, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+use vimek_core::suggest::{chunk_json, parse_candidates, SuggestRun};
+use windows::core::{w, PCWSTR};
+use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Graphics::Gdi::{
+    BeginPaint, ClientToScreen, CreateFontW, CreateSolidBrush, DeleteObject, EndPaint, FillRect, FrameRect,
+    GetDC, GetDeviceCaps, GetMonitorInfoW, GetTextExtentPoint32W, InvalidateRect, MonitorFromRect, ReleaseDC,
+    SelectObject, SetBkMode, SetTextColor, TextOutW, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET,
+    DEFAULT_PITCH, FW_NORMAL, FW_SEMIBOLD, HDC, HFONT, LOGPIXELSY, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+    OUT_DEFAULT_PRECIS, PAINTSTRUCT, TRANSPARENT,
+};
+use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
+use windows::Win32::System::JobObjects::{
+    AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation, SetInformationJobObject,
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Ole::{SafeArrayAccessData, SafeArrayDestroy, SafeArrayGetLBound, SafeArrayGetUBound, SafeArrayUnaccessData};
+use windows::Win32::System::Threading::{
+    CreateProcessW, ResumeThread, TerminateProcess, WaitForSingleObject, CREATE_NO_WINDOW, CREATE_SUSPENDED,
+    PROCESS_INFORMATION, STARTUPINFOW,
+};
+use windows::Win32::UI::Accessibility::{
+    CUIAutomation, IUIAutomation, IUIAutomationTextPattern, IUIAutomationTextPattern2, IUIAutomationTextRange,
+    TextPatternRangeEndpoint_Start, TextUnit_Character, UIA_TextPattern2Id, UIA_TextPatternId,
+};
+use windows::Win32::UI::HiDpi::{
+    GetAwarenessFromDpiAwarenessContext, GetDpiForSystem, GetWindowDpiAwarenessContext, LogicalToPhysicalPointForPerMonitorDPI,
+    DPI_AWARENESS_UNAWARE,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateWindowExW, DefWindowProcW, GetCursorPos, GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId,
+    IsWindowVisible, LoadCursorW, PostMessageW, RegisterClassExW, SetWindowPos, ShowWindow, GUITHREADINFO,
+    HWND_TOPMOST, IDC_ARROW, MA_NOACTIVATE, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE, WM_APP, WM_ERASEBKGND,
+    WM_MOUSEACTIVATE, WM_PAINT, WNDCLASSEXW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+};
+
+const WM_SUGGEST_REPLY: u32 = WM_APP + 0x51;
+const SHOWN: usize = 5; // digits 1-5
+const REQUEST_K: usize = 5;
+
+#[derive(Clone, Default)]
+struct Job {
+    key: String,
+    context: String,
+    screen: String,
+    raw: String,
+}
+
+#[derive(Clone, Default)]
+struct Reply {
+    key: String,
+    windows: Vec<String>,
+    caret: RECT,
+}
+
+#[derive(Default)]
+struct Shared {
+    stopping: bool,
+    queued: Option<Job>,
+    wanted: String,
+    wanted_window: String,
+    latest: Option<Reply>,
+    worker: bool,
+}
+
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn client() -> &'static (Mutex<Shared>, Condvar) {
+    static CLIENT: OnceLock<(Mutex<Shared>, Condvar)> = OnceLock::new();
+    CLIENT.get_or_init(Default::default)
+}
+
+static POPUP: AtomicIsize = AtomicIsize::new(0);
+
+struct Popup {
+    shown: Vec<String>,
+    text_font: HFONT,
+    number_font: HFONT,
+    dpi: i32,
+}
+
+thread_local! {
+    static POPUP_STATE: RefCell<Option<Popup>> = const { RefCell::new(None) };
+}
+
+fn popup() -> HWND {
+    HWND(POPUP.load(Ordering::Acquire) as *mut _)
+}
+
+fn px(value: i32, dpi: i32) -> i32 {
+    value * dpi / 96
+}
+
+// ---------------------------------------------------------------- HTTP to the local server
+
+fn http(port: u16, method: &str, path: &str, body: &str, timeout: Duration) -> Option<(u16, String)> {
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    let mut stream = TcpStream::connect_timeout(&addr, timeout).ok()?;
+    stream.set_read_timeout(Some(timeout)).ok()?;
+    stream.set_write_timeout(Some(timeout)).ok()?;
+    let request = format!(
+        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUser-Agent: VIMEK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    stream.write_all(request.as_bytes()).ok()?;
+    let mut response = Vec::new();
+    stream.read_to_end(&mut response).ok()?;
+    let split = response.windows(4).position(|w| w == b"\r\n\r\n")?;
+    let head = String::from_utf8_lossy(&response[..split]);
+    let body = &response[split + 4..];
+    let status = head.split_whitespace().nth(1)?.parse().ok()?;
+    let chunked = head.lines().any(|l| {
+        let l = l.to_ascii_lowercase();
+        l.starts_with("transfer-encoding:") && l.contains("chunked")
+    });
+    let body = if chunked { dechunk(body) } else { body.to_vec() };
+    Some((status, String::from_utf8_lossy(&body).into_owned()))
+}
+
+/// Joins the chunks of a chunked body. Works on bytes: a chunk may end inside a character.
+fn dechunk(mut body: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    while let Some(eol) = body.windows(2).position(|w| w == b"\r\n") {
+        let size = String::from_utf8_lossy(&body[..eol]);
+        let Ok(n) = usize::from_str_radix(size.split(';').next().unwrap_or("").trim(), 16) else { break };
+        let rest = &body[eol + 2..];
+        if n == 0 || rest.len() < n {
+            break;
+        }
+        out.extend_from_slice(&rest[..n]);
+        body = rest[n..].strip_prefix(b"\r\n").unwrap_or(&rest[n..]);
+    }
+    out
+}
+
+pub fn server_answers(port: u16) -> bool {
+    matches!(http(port, "GET", "/health", "", Duration::from_millis(400)), Some((200, _)))
+}
+
+// ---------------------------------------------------------------- caret
+
+/// Last rectangle of a text range, in screen pixels.
+unsafe fn range_rect(range: &IUIAutomationTextRange) -> Option<RECT> {
+    let rects = range.GetBoundingRectangles().ok()?;
+    if rects.is_null() {
+        return None;
+    }
+    let mut result = None;
+    if let (Ok(lo), Ok(hi)) = (SafeArrayGetLBound(rects, 1), SafeArrayGetUBound(rects, 1)) {
+        let n = hi - lo + 1;
+        let mut data: *mut std::ffi::c_void = std::ptr::null_mut();
+        if n >= 4 && SafeArrayAccessData(rects, &mut data).is_ok() {
+            let d = std::slice::from_raw_parts(data as *const f64, n as usize);
+            let q = &d[((n / 4 - 1) * 4) as usize..];
+            if q[3] > 0.0 {
+                result = Some(RECT { left: q[0] as i32, top: q[1] as i32, right: (q[0] + q[2]) as i32, bottom: (q[1] + q[3]) as i32 });
+            }
+            let _ = SafeArrayUnaccessData(rects);
+        }
+    }
+    let _ = SafeArrayDestroy(rects);
+    result
+}
+
+unsafe fn uia_caret(uia: &IUIAutomation) -> Option<RECT> {
+    let element = uia.GetFocusedElement().ok()?;
+    let mut range: Option<IUIAutomationTextRange> = None;
+    if let Ok(text2) = element.GetCurrentPatternAs::<IUIAutomationTextPattern2>(UIA_TextPattern2Id) {
+        let mut active = Default::default();
+        range = text2.GetCaretRange(&mut active).ok();
+    }
+    if range.is_none() {
+        if let Ok(text) = element.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId) {
+            if let Ok(selection) = text.GetSelection() {
+                let length = selection.Length().unwrap_or(0);
+                if length > 0 {
+                    range = selection.GetElement(length - 1).ok();
+                }
+            }
+        }
+    }
+    let range = range?;
+    let mut rect = range_rect(&range);
+    if rect.is_none() {
+        // An empty range often has no rectangle: measure the character before the caret.
+        if let Ok(before) = range.Clone() {
+            if before.MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -1).unwrap_or(0) != 0 {
+                rect = range_rect(&before).map(|r| RECT { left: r.right, ..r });
+            }
+        }
+    }
+    rect.map(|r| RECT { right: r.left + 1, ..r })
+}
+
+/// Screen rectangle of the caret in the foreground window; the mouse position if unknown.
+unsafe fn caret_rect(uia: Option<&IUIAutomation>, dpi: i32) -> RECT {
+    if let Some(r) = uia.and_then(|u| uia_caret(u)) {
+        return r;
+    }
+    let foreground = GetForegroundWindow();
+    let mut info = GUITHREADINFO { cbSize: std::mem::size_of::<GUITHREADINFO>() as u32, ..Default::default() };
+    let thread = GetWindowThreadProcessId(foreground, None);
+    if GetGUIThreadInfo(thread, &mut info).is_ok() && !info.hwndCaret.is_invalid() {
+        let c = info.rcCaret;
+        if c.right > c.left || c.bottom > c.top {
+            // VIMEK is per-monitor DPI aware: screen coordinates are physical pixels. A window that
+            // is not DPI aware reports its caret in logical units, which Windows scales up.
+            let hwnd = info.hwndCaret;
+            let unaware = GetAwarenessFromDpiAwarenessContext(GetWindowDpiAwarenessContext(hwnd)) == DPI_AWARENESS_UNAWARE;
+            let corner = |x: i32, y: i32| {
+                let mut p = POINT { x, y };
+                let _ = ClientToScreen(hwnd, &mut p);
+                if unaware {
+                    let _ = LogicalToPhysicalPointForPerMonitorDPI(Some(hwnd), &mut p);
+                }
+                p
+            };
+            let (a, b) = (corner(c.left, c.top), corner(c.right, c.bottom));
+            return RECT { left: a.x, top: a.y, right: b.x, bottom: b.y };
+        }
+    }
+    let mut p = POINT::default();
+    let _ = GetCursorPos(&mut p);
+    RECT { left: p.x, top: p.y, right: p.x + 1, bottom: p.y + px(20, dpi) }
+}
+
+// ---------------------------------------------------------------- worker
+
+fn worker_loop() {
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let uia: Option<IUIAutomation> = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).ok();
+        let (mu, cv) = client();
+        loop {
+            let job = {
+                let mut s = lock(mu);
+                while !s.stopping && s.queued.is_none() {
+                    s = cv.wait(s).unwrap_or_else(|e| e.into_inner());
+                }
+                if s.stopping {
+                    break;
+                }
+                s.queued.take().unwrap()
+            };
+            let port = state::settings().ai_suggest_port;
+            let body = chunk_json(&job.context, &job.screen, &job.raw, REQUEST_K);
+            // A local server answers in tens of milliseconds; never let a dead one pile up requests.
+            let candidates = http(port, "POST", "/chunk", &body, Duration::from_millis(1000))
+                .filter(|(status, _)| *status == 200)
+                .and_then(|(_, body)| parse_candidates(&body))
+                .unwrap_or_default();
+            let windows = SuggestRun::distinct(&candidates, SHOWN);
+            let dpi = GetDpiForSystem() as i32;
+            let caret = if windows.is_empty() { RECT::default() } else { caret_rect(uia.as_ref(), dpi) };
+            lock(mu).latest = Some(Reply { key: job.key, windows, caret });
+            let window = popup();
+            if !window.is_invalid() {
+                let _ = PostMessageW(Some(window), WM_SUGGEST_REPLY, WPARAM(0), LPARAM(0));
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- popup
+
+struct Colors {
+    background: u32,
+    text: u32,
+    number: u32,
+    border: u32,
+}
+
+fn rgb(r: u8, g: u8, b: u8) -> u32 {
+    r as u32 | (g as u32) << 8 | (b as u32) << 16
+}
+
+fn colors() -> Colors {
+    if crate::theme::is_dark() {
+        Colors { background: rgb(32, 32, 36), text: rgb(236, 236, 240), number: rgb(110, 168, 254), border: rgb(80, 80, 88) }
+    } else {
+        Colors { background: rgb(255, 255, 255), text: rgb(24, 24, 28), number: rgb(37, 99, 235), border: rgb(196, 196, 204) }
+    }
+}
+
+fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().collect()
+}
+
+/// Lays the items out left to right; returns the size needed. Draws when `draw`.
+unsafe fn layout(dc: HDC, p: &Popup, draw: bool) -> (i32, i32) {
+    let (pad, gap_number, gap_item) = (px(8, p.dpi), px(4, p.dpi), px(14, p.dpi));
+    let c = colors();
+    let (mut x, mut height) = (pad, 0);
+    for (i, item) in p.shown.iter().enumerate() {
+        for (text, font, color, gap) in [
+            (wide(&(i + 1).to_string()), p.number_font, c.number, gap_number),
+            (wide(item), p.text_font, c.text, if i + 1 < p.shown.len() { gap_item } else { 0 }),
+        ] {
+            SelectObject(dc, font.into());
+            let mut size = Default::default();
+            let _ = GetTextExtentPoint32W(dc, &text, &mut size);
+            if draw {
+                SetTextColor(dc, windows::Win32::Foundation::COLORREF(color));
+                let _ = TextOutW(dc, x, pad, &text);
+            }
+            x += size.cx + gap;
+            height = height.max(size.cy);
+        }
+    }
+    (x + pad, height + 2 * pad)
+}
+
+unsafe extern "system" fn popup_proc(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    match message {
+        WM_SUGGEST_REPLY => {
+            refresh();
+            LRESULT(0)
+        }
+        WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
+        WM_ERASEBKGND => LRESULT(1),
+        WM_PAINT => {
+            let mut ps = PAINTSTRUCT::default();
+            let dc = BeginPaint(window, &mut ps);
+            let mut rc = RECT::default();
+            let _ = windows::Win32::UI::WindowsAndMessaging::GetClientRect(window, &mut rc);
+            let c = colors();
+            let bg = CreateSolidBrush(windows::Win32::Foundation::COLORREF(c.background));
+            FillRect(dc, &rc, bg);
+            let _ = DeleteObject(bg.into());
+            let border = CreateSolidBrush(windows::Win32::Foundation::COLORREF(c.border));
+            FrameRect(dc, &rc, border);
+            let _ = DeleteObject(border.into());
+            SetBkMode(dc, TRANSPARENT);
+            POPUP_STATE.with(|cell| {
+                if let Ok(state) = cell.try_borrow() {
+                    if let Some(p) = state.as_ref() {
+                        layout(dc, p, true);
+                    }
+                }
+            });
+            let _ = EndPaint(window, &ps);
+            LRESULT(0)
+        }
+        _ => DefWindowProcW(window, message, wparam, lparam),
+    }
+}
+
+unsafe fn show_near_caret(mut caret: RECT) {
+    let window = popup();
+    let size = POPUP_STATE.with(|cell| {
+        let state = cell.borrow();
+        let p = state.as_ref()?;
+        let dc = GetDC(Some(window));
+        let size = layout(dc, p, false);
+        ReleaseDC(Some(window), dc);
+        Some((size, p.dpi))
+    });
+    let Some(((w, h), dpi)) = size else { return };
+    // Some toolkits report a caret only a few pixels tall: assume a line.
+    if caret.bottom - caret.top < px(16, dpi) {
+        caret.bottom = caret.top + px(24, dpi);
+    }
+    let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+    let _ = GetMonitorInfoW(MonitorFromRect(&caret, MONITOR_DEFAULTTONEAREST), &mut mi);
+    let work = mi.rcWork;
+    let mut x = caret.left;
+    let mut y = caret.bottom + px(4, dpi);
+    if y + h > work.bottom {
+        y = caret.top - h - px(4, dpi);
+    }
+    if x + w > work.right {
+        x = work.right - w;
+    }
+    x = x.max(work.left);
+    let _ = SetWindowPos(window, Some(HWND_TOPMOST), x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    let _ = InvalidateRect(Some(window), None, true);
+}
+
+fn refresh() {
+    let (reply, wanted, wanted_window) = {
+        let s = lock(&client().0);
+        (s.latest.clone(), s.wanted.clone(), s.wanted_window.clone())
+    };
+    let Some(reply) = reply else { return };
+    if reply.key != wanted || wanted.is_empty() {
+        return; // a newer request is on its way
+    }
+    if !reply.windows.iter().any(|w| *w != wanted_window) {
+        hide();
+        return;
+    }
+    POPUP_STATE.with(|cell| {
+        if let Some(p) = cell.borrow_mut().as_mut() {
+            p.shown = reply.windows.clone();
+        }
+    });
+    unsafe { show_near_caret(reply.caret) };
+}
+
+/// Creates the popup on the calling thread (the hook thread, which pumps messages).
+pub fn init_popup() {
+    unsafe {
+        let instance = GetModuleHandleW(None).unwrap_or_default();
+        let screen = GetDC(None);
+        let dpi = GetDeviceCaps(Some(screen), LOGPIXELSY);
+        ReleaseDC(None, screen);
+        let font = |size: i32, weight: u32| {
+            CreateFontW(
+                -(size * dpi / 72),
+                0,
+                0,
+                0,
+                weight as i32,
+                0,
+                0,
+                0,
+                DEFAULT_CHARSET,
+                OUT_DEFAULT_PRECIS,
+                CLIP_DEFAULT_PRECIS,
+                CLEARTYPE_QUALITY,
+                DEFAULT_PITCH.0 as u32,
+                w!("Segoe UI"),
+            )
+        };
+        let class = WNDCLASSEXW {
+            cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
+            lpfnWndProc: Some(popup_proc),
+            hInstance: instance.into(),
+            hCursor: LoadCursorW(None, IDC_ARROW).unwrap_or_default(),
+            lpszClassName: w!("VimekSuggestPopup"),
+            ..Default::default()
+        };
+        RegisterClassExW(&class);
+        let window = CreateWindowExW(
+            WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+            w!("VimekSuggestPopup"),
+            PCWSTR::null(),
+            WS_POPUP,
+            0,
+            0,
+            1,
+            1,
+            None,
+            None,
+            Some(instance.into()),
+            None,
+        )
+        .unwrap_or_default();
+        POPUP.store(window.0 as isize, Ordering::Release);
+        POPUP_STATE.with(|cell| {
+            *cell.borrow_mut() = Some(Popup {
+                shown: Vec::new(),
+                text_font: font(11, FW_NORMAL.0),
+                number_font: font(10, FW_SEMIBOLD.0),
+                dpi,
+            })
+        });
+    }
+}
+
+pub fn visible() -> bool {
+    let window = popup();
+    !window.is_invalid() && unsafe { IsWindowVisible(window).as_bool() }
+}
+
+pub fn shown() -> Vec<String> {
+    POPUP_STATE.with(|cell| cell.try_borrow().ok().and_then(|s| s.as_ref().map(|p| p.shown.clone())).unwrap_or_default())
+}
+
+pub fn hide() {
+    {
+        let mut s = lock(&client().0);
+        s.wanted.clear();
+    }
+    let window = popup();
+    if visible() {
+        unsafe {
+            let _ = ShowWindow(window, SW_HIDE);
+        }
+    }
+    POPUP_STATE.with(|cell| {
+        if let Ok(mut state) = cell.try_borrow_mut() {
+            if let Some(p) = state.as_mut() {
+                p.shown.clear();
+            }
+        }
+    });
+}
+
+/// The run changed: ask for suggestions for its chunk, or hide.
+pub fn changed(run: &SuggestRun) {
+    if !run.ends_in_word() {
+        hide();
+        return;
+    }
+    let job = Job { key: run.request_key(), context: run.context(), screen: run.window(), raw: run.raw() };
+    let (mu, cv) = client();
+    let mut s = lock(mu);
+    if job.key == s.wanted {
+        return;
+    }
+    s.wanted = job.key.clone();
+    s.wanted_window = job.screen.clone();
+    s.queued = Some(job);
+    if !s.worker {
+        s.worker = true;
+        std::thread::Builder::new().name("vimek-suggest".into()).spawn(worker_loop).ok();
+    }
+    cv.notify_all();
+}
+
+// ---------------------------------------------------------------- bundled server
+
+/// The bundled server lives in a job that closes with VIMEK, so it never outlives it, even when
+/// VIMEK is killed. One thread starts and stops it; settings changes only wake that thread.
+mod server {
+    use super::*;
+
+    const RESTART: Duration = Duration::from_secs(30);
+
+    #[derive(Default)]
+    pub struct Server {
+        pub stopping: bool,
+        pub wake: bool,
+        pub started: bool,
+    }
+
+    pub fn shared() -> &'static (Mutex<Server>, Condvar) {
+        static SERVER: OnceLock<(Mutex<Server>, Condvar)> = OnceLock::new();
+        SERVER.get_or_init(Default::default)
+    }
+
+    struct Child {
+        job: HANDLE,
+        process: Option<HANDLE>,
+        last_start: Option<Instant>,
+        port: u16,
+    }
+
+    fn exe_path() -> Option<std::path::PathBuf> {
+        let exe = std::env::current_exe().ok()?;
+        let path = exe.parent()?.join("suggest").join("vimek-suggest.exe");
+        path.exists().then_some(path)
+    }
+
+    fn running(child: &Child) -> bool {
+        child.process.is_some_and(|p| unsafe { WaitForSingleObject(p, 0).0 == 0x102 }) // WAIT_TIMEOUT
+    }
+
+    fn stop(child: &mut Child) {
+        if let Some(p) = child.process.take() {
+            unsafe {
+                let _ = TerminateProcess(p, 0);
+                WaitForSingleObject(p, 2000);
+                let _ = CloseHandle(p);
+            }
+        }
+    }
+
+    fn start(child: &mut Child, port: u16) {
+        let Some(exe) = exe_path() else { return };
+        unsafe {
+            if child.job.is_invalid() {
+                if let Ok(job) = CreateJobObjectW(None, PCWSTR::null()) {
+                    let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+                    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+                    let _ = SetInformationJobObject(
+                        job,
+                        JobObjectExtendedLimitInformation,
+                        &limits as *const _ as *const _,
+                        std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+                    );
+                    child.job = job;
+                }
+            }
+            let exe_w: Vec<u16> = exe.as_os_str().encode_wide_z();
+            let dir_w: Vec<u16> = exe.parent().unwrap().as_os_str().encode_wide_z();
+            let mut cmd: Vec<u16> = format!("\"{}\" --port {port}", exe.display()).encode_utf16().chain([0]).collect();
+            let si = STARTUPINFOW { cb: std::mem::size_of::<STARTUPINFOW>() as u32, ..Default::default() };
+            let mut pi = PROCESS_INFORMATION::default();
+            child.last_start = Some(Instant::now());
+            child.port = port;
+            // Suspended until it is in the job, so not even its first instant runs outside it.
+            if CreateProcessW(
+                PCWSTR(exe_w.as_ptr()),
+                Some(windows::core::PWSTR(cmd.as_mut_ptr())),
+                None,
+                None,
+                false,
+                CREATE_NO_WINDOW | CREATE_SUSPENDED,
+                None,
+                PCWSTR(dir_w.as_ptr()),
+                &si,
+                &mut pi,
+            )
+            .is_err()
+            {
+                return;
+            }
+            if !child.job.is_invalid() {
+                let _ = AssignProcessToJobObject(child.job, pi.hProcess);
+            }
+            ResumeThread(pi.hThread);
+            let _ = CloseHandle(pi.hThread);
+            child.process = Some(pi.hProcess);
+        }
+    }
+
+    trait EncodeWideZ {
+        fn encode_wide_z(&self) -> Vec<u16>;
+    }
+    impl EncodeWideZ for std::ffi::OsStr {
+        fn encode_wide_z(&self) -> Vec<u16> {
+            use std::os::windows::ffi::OsStrExt;
+            self.encode_wide().chain([0]).collect()
+        }
+    }
+
+    pub fn run() {
+        let mut child = Child { job: HANDLE::default(), process: None, last_start: None, port: 0 };
+        let (mu, cv) = shared();
+        loop {
+            {
+                let s = lock(mu);
+                let (mut s, _) = cv.wait_timeout_while(s, RESTART, |s| !s.stopping && !s.wake).unwrap_or_else(|e| e.into_inner());
+                if s.stopping {
+                    break;
+                }
+                s.wake = false;
+            }
+            let (enabled, port) = {
+                let s = state::settings();
+                (s.ai_suggest, s.ai_suggest_port)
+            };
+            if !enabled {
+                stop(&mut child);
+                continue;
+            }
+            if running(&child) {
+                if child.port == port {
+                    continue;
+                }
+                stop(&mut child); // the port changed: start again on the new one
+                child.last_start = None;
+            }
+            if let Some(p) = child.process.take() {
+                // It exited: maybe the port was taken, maybe it crashed.
+                unsafe {
+                    let _ = CloseHandle(p);
+                }
+                if child.last_start.is_some_and(|t| t.elapsed() < RESTART) {
+                    continue;
+                }
+            }
+            if !server_answers(port) {
+                start(&mut child, port);
+            }
+        }
+        stop(&mut child);
+        if !child.job.is_invalid() {
+            unsafe {
+                let _ = CloseHandle(child.job);
+            }
+        }
+    }
+}
+
+/// Starts or stops the bundled server to match the settings. Never blocks.
+pub fn server_changed() {
+    let (mu, cv) = server::shared();
+    let mut s = lock(mu);
+    if !s.started {
+        s.started = true;
+        std::thread::Builder::new().name("vimek-suggest-server".into()).spawn(server::run).ok();
+    }
+    s.wake = true;
+    cv.notify_all();
+}
+
+/// Stops the worker and the bundled server.
+pub fn shutdown() {
+    {
+        let (mu, cv) = client();
+        lock(mu).stopping = true;
+        cv.notify_all();
+    }
+    let (mu, cv) = server::shared();
+    let mut s = lock(mu);
+    s.stopping = true;
+    cv.notify_all();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn chunked_bodies() {
+        assert_eq!(dechunk(b"5\r\nhello\r\n6\r\n world\r\n0\r\n\r\n"), b"hello world");
+        // A chunk boundary inside "ô" (C3 B4) must not break the character or panic.
+        let body = b"2\r\nh\xC3\r\n2\r\n\xB4m\r\n0\r\n\r\n";
+        assert_eq!(String::from_utf8(dechunk(body)).unwrap(), "hôm");
+    }
+
+    #[test]
+    fn talks_to_a_local_server() {
+        use std::net::TcpListener;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (mut s, _) = listener.accept().unwrap();
+            let mut buf = [0u8; 4096];
+            let n = s.read(&mut buf).unwrap();
+            let request = String::from_utf8_lossy(&buf[..n]).into_owned();
+            let body = "{\"candidates\":[\"hôm nay\"]}";
+            write!(s, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{body}", body.len()).unwrap();
+            request
+        });
+        let (status, body) = http(port, "POST", "/chunk", "{}", Duration::from_secs(2)).unwrap();
+        assert_eq!(status, 200);
+        assert_eq!(parse_candidates(&body), Some(vec!["hôm nay".to_string()]));
+        assert!(server.join().unwrap().starts_with("POST /chunk HTTP/1.1"));
+    }
+}

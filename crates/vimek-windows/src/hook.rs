@@ -1,0 +1,449 @@
+//! The keyboard and mouse hooks. They run on their own thread, which owns the engine, so no
+//! window, tray or file work ever delays a keystroke.
+
+use crate::keymap::{classify, modifier, KeyKind};
+use crate::settings::Settings;
+use crate::{state, suggest, system};
+use std::cell::RefCell;
+use vimek_core::shortcut::{ModifierChord, ALT, CONTROL, SHIFT, WIN};
+use vimek_core::suggest::SuggestRun;
+use vimek_core::{Engine, InputMethod, Key, Output};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
+use windows::Win32::UI::WindowsAndMessaging::{
+    CallNextHookEx, DispatchMessageW, GetMessageW, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx,
+    EVENT_SYSTEM_FOREGROUND, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_EXTENDED, LLKHF_INJECTED, MSG, WH_KEYBOARD_LL,
+    WH_MOUSE_LL, WINEVENT_OUTOFCONTEXT, WM_KEYDOWN, WM_LBUTTONDOWN, WM_MBUTTONDOWN, WM_RBUTTONDOWN, WM_SYSKEYDOWN,
+    WM_XBUTTONDOWN,
+};
+
+/// Browsers whose address bar selects an autocompleted tail that a Backspace would delete first.
+const BROWSERS: &[&str] = &[
+    "chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe", "browser.exe", "coccoc.exe",
+    "arc.exe", "zen.exe", "floorp.exe", "librewolf.exe", "thorium.exe",
+];
+
+/// Applications that keep the current mode when they get the focus (the taskbar, VIMEK itself).
+const NEUTRAL_APPS: &[&str] = &["explorer.exe", "vimek.exe", "vimek64.exe", "vimek32.exe", "shellexperiencehost.exe", "searchhost.exe"];
+
+struct HookState {
+    engine: Engine,
+    settings: Settings,
+    version: u64,
+    /// Modifier bits held, left and right.
+    held: [u8; 2],
+    chord: ModifierChord,
+    exe: String,
+    english_app: bool,
+    run: SuggestRun,
+    /// `--test-input`: handle only keys carrying the test tag, let physical keys through.
+    test_input: bool,
+}
+
+thread_local! {
+    static STATE: RefCell<Option<HookState>> = const { RefCell::new(None) };
+}
+
+pub const TEST_INPUT_TAG: usize = 0x5649_4D54;
+
+impl HookState {
+    fn new(test_input: bool) -> HookState {
+        let (settings, version) = state::snapshot();
+        let mut engine = Engine::new(settings.options());
+        engine.set_macros(settings.macro_table());
+        engine.set_vietnamese(settings.vietnamese);
+        HookState {
+            engine,
+            settings,
+            version,
+            held: [0; 2],
+            chord: ModifierChord::default(),
+            exe: String::new(),
+            english_app: false,
+            run: SuggestRun::new(),
+            test_input,
+        }
+    }
+
+    fn vietnamese(&self) -> bool {
+        self.settings.vietnamese && !self.english_app
+    }
+
+    /// Picks up settings changed by another thread.
+    fn sync(&mut self) {
+        let v = state::version();
+        if v == self.version {
+            return;
+        }
+        let (settings, version) = state::snapshot();
+        if settings.options() != *self.engine.options() {
+            self.engine.set_options(settings.options());
+        }
+        if settings.macros != self.settings.macros {
+            self.engine.set_macros(settings.macro_table());
+        }
+        self.settings = settings;
+        self.version = version;
+        let vn = self.vietnamese();
+        if vn != self.engine.is_vietnamese() {
+            self.engine.set_vietnamese(vn);
+            self.reset_suggest();
+        }
+    }
+
+    fn modifiers(&self) -> u8 {
+        self.held[0] | self.held[1]
+    }
+
+    fn toggle(&mut self) {
+        let on = !self.settings.vietnamese;
+        let exe = self.exe.clone();
+        let per_app = self.settings.per_app && !exe.is_empty() && !NEUTRAL_APPS.contains(&exe.as_str());
+        state::update(|s| {
+            s.vietnamese = on;
+            if per_app {
+                s.app_modes.insert(exe, on);
+            }
+        });
+        // Take the whole snapshot: another thread may have changed something else meanwhile.
+        self.sync();
+        self.reset_suggest();
+        state::post_main(state::WM_VIMEK_STATE, 1);
+    }
+
+    fn foreground_changed(&mut self, window: HWND) {
+        let exe = system::exe_of(window).unwrap_or_default();
+        self.engine.reset();
+        self.reset_suggest();
+        if exe == self.exe {
+            return;
+        }
+        self.sync();
+        self.exe = exe.clone();
+        self.english_app = self.settings.english_apps.iter().any(|a| a.eq_ignore_ascii_case(&exe));
+        if self.settings.per_app && !NEUTRAL_APPS.contains(&exe.as_str()) {
+            if let Some(&on) = self.settings.app_modes.get(&exe) {
+                if on != self.settings.vietnamese {
+                    state::update(|s| s.vietnamese = on);
+                    self.sync();
+                    state::post_main(state::WM_VIMEK_STATE, 0);
+                }
+            }
+        }
+        if self.engine.is_vietnamese() != self.vietnamese() {
+            self.engine.set_vietnamese(self.vietnamese());
+        }
+    }
+
+    fn suggest_active(&self) -> bool {
+        self.settings.ai_suggest
+            && self.vietnamese()
+            && self.settings.charset == vimek_core::Charset::Unicode
+            && self.settings.method != InputMethod::Vni
+    }
+
+    fn reset_suggest(&mut self) {
+        self.run.reset();
+        suggest::hide();
+    }
+
+    /// Returns true to swallow the key.
+    fn key(&mut self, vk: u16, scan: u16, extended: bool, down: bool) -> bool {
+        self.sync();
+        // AltGr sends a made-up left Ctrl before the right Alt: it is not Ctrl+Alt.
+        if vk == 0xA2 && scan == 0x21D {
+            return false;
+        }
+        let switch = self.settings.switch_hotkey;
+        if let Some((bit, side)) = modifier(vk) {
+            let before = self.modifiers();
+            if down {
+                self.held[side] |= bit;
+            } else {
+                self.held[side] &= !bit;
+            }
+            let now = self.modifiers();
+            if now != before {
+                let required = if switch.key == 0 { switch.modifiers } else { 0 };
+                if self.chord.update(now, required, false, false) {
+                    self.toggle();
+                }
+            }
+            return false;
+        }
+        if !down {
+            return false;
+        }
+        // A modifier released where the hook could not see it (the lock screen, UAC, an elevated
+        // window) would otherwise stay "held" and turn every key into a shortcut.
+        self.held = forget_released(self.held);
+        let mods = self.modifiers();
+        let required = if switch.key == 0 { switch.modifiers } else { 0 };
+        self.chord.update(mods, required, true, false);
+
+        if switch.modifiers != 0 && switch.key != 0 && vk == switch.key && mods == switch.modifiers {
+            self.toggle();
+            return true;
+        }
+        let convert = self.settings.convert.hotkey;
+        if convert.modifiers != 0 && convert.key != 0 && vk == convert.key && mods == convert.modifiers {
+            state::post_main(state::WM_VIMEK_CONVERT, 0);
+            return true;
+        }
+        if mods & (CONTROL | ALT | WIN) != 0 {
+            self.engine.key(Key::Break);
+            self.reset_suggest();
+            return false;
+        }
+        if self.settings.only_english_layout && !system::foreground_layout_is_english() {
+            self.engine.reset();
+            self.reset_suggest();
+            return false;
+        }
+        let caps = caps_lock();
+        let kind = classify(vk, mods & SHIFT != 0, caps);
+
+        // Suggestions: 1-5 take one, Esc keeps what was typed.
+        if suggest::visible() {
+            match kind {
+                KeyKind::Char(c @ '1'..='5') => {
+                    if let Some(choice) = suggest::shown().get((c as u8 - b'1') as usize).cloned() {
+                        let r = self.run.replace_window(&choice);
+                        self.run.lock_all();
+                        self.engine.reset();
+                        suggest::hide();
+                        self.send_change(r.backspaces, &r.insert, None);
+                        return true;
+                    }
+                }
+                KeyKind::Escape => {
+                    self.run.lock_all();
+                    suggest::hide();
+                    return true;
+                }
+                _ => {}
+            }
+        }
+
+        let key = match kind {
+            KeyKind::Char(c) => Key::Char(c),
+            KeyKind::Backspace => Key::Backspace,
+            KeyKind::Escape => Key::Escape,
+            KeyKind::Break => Key::Break,
+            KeyKind::Ignore => return false,
+        };
+        let out = self.engine.key(key);
+        self.track_suggest(key, &out);
+        if out.is_pass() {
+            return false;
+        }
+        self.send_change(out.backspaces, &out.text, out.pass_key.then_some((vk, scan, extended)));
+        true
+    }
+
+    /// Deletes `backspaces` characters, types `text`, then the original key if given.
+    fn send_change(&self, mut backspaces: usize, text: &str, original: Option<(u16, u16, bool)>) {
+        let mut inputs = Vec::new();
+        if backspaces > 0 && self.settings.fix_browser && BROWSERS.contains(&self.exe.as_str()) {
+            // Replace any selected autocomplete with a character first, then delete it too.
+            system::text_inputs(0, "\u{200B}", &mut inputs);
+            backspaces += 1;
+        }
+        system::text_inputs(backspaces, text, &mut inputs);
+        if let Some((vk, scan, extended)) = original {
+            system::original_key(vk, scan, extended, &mut inputs);
+        }
+        emit(&inputs);
+    }
+
+    /// Mirrors what reaches the screen into the suggestion run.
+    fn track_suggest(&mut self, key: Key, out: &Output) {
+        if !self.suggest_active() {
+            if !self.run.is_empty() {
+                self.reset_suggest();
+            }
+            return;
+        }
+        match key {
+            Key::Char(c) if c.is_alphanumeric() || c == ' ' || matches!(c, '[' | ']' | '{' | '}') => {
+                self.run.key(c);
+                self.run.erase(out.backspaces);
+                self.run.append_str(&out.text);
+                if out.pass_key {
+                    self.run.append(c);
+                }
+            }
+            Key::Backspace => {
+                self.run.key('\u{8}');
+                self.run.erase(out.backspaces + usize::from(out.pass_key));
+                self.run.append_str(&out.text);
+            }
+            _ => {
+                self.reset_suggest();
+                return;
+            }
+        }
+        suggest::changed(&self.run);
+    }
+}
+
+#[cfg(not(test))]
+fn emit(inputs: &[windows::Win32::UI::Input::KeyboardAndMouse::INPUT]) {
+    system::send(inputs);
+}
+
+#[cfg(not(test))]
+fn caps_lock() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CAPITAL};
+    unsafe { GetKeyState(VK_CAPITAL.0 as i32) & 1 != 0 }
+}
+
+/// Clears modifier bits whose keys are not physically down any more.
+#[cfg(not(test))]
+fn forget_released(held: [u8; 2]) -> [u8; 2] {
+    use vimek_core::shortcut::{ALT, CONTROL, SHIFT, WIN};
+    use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+    let mut out = held;
+    for (vk, bit, side) in [
+        (0xA2, CONTROL, 0),
+        (0xA3, CONTROL, 1),
+        (0xA4, ALT, 0),
+        (0xA5, ALT, 1),
+        (0x5B, WIN, 0),
+        (0x5C, WIN, 1),
+        (0xA0, SHIFT, 0),
+        (0xA1, SHIFT, 1),
+    ] {
+        if out[side] & bit != 0 && unsafe { GetAsyncKeyState(vk) } >= 0 {
+            out[side] &= !bit;
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The physical modifier state tests pretend; None: as the hook saw it.
+    static PHYSICAL: RefCell<Option<[u8; 2]>> = const { RefCell::new(None) };
+}
+
+#[cfg(test)]
+fn forget_released(held: [u8; 2]) -> [u8; 2] {
+    PHYSICAL.with(|p| p.borrow().map_or(held, |p| [held[0] & p[0], held[1] & p[1]]))
+}
+
+#[cfg(test)]
+thread_local! {
+    static SENT: RefCell<Vec<windows::Win32::UI::Input::KeyboardAndMouse::INPUT>> = const { RefCell::new(Vec::new()) };
+}
+
+#[cfg(test)]
+fn emit(inputs: &[windows::Win32::UI::Input::KeyboardAndMouse::INPUT]) {
+    SENT.with(|s| s.borrow_mut().extend_from_slice(inputs));
+}
+
+#[cfg(test)]
+fn caps_lock() -> bool {
+    false
+}
+
+unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if code == HC_ACTION as i32 {
+        let kb = &*(lparam.0 as *const KBDLLHOOKSTRUCT);
+        let message = wparam.0 as u32;
+        let down = message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
+        let injected = kb.flags.0 & LLKHF_INJECTED.0 != 0;
+        let handled = STATE.with(|cell| {
+            let Ok(mut guard) = cell.try_borrow_mut() else { return false };
+            let Some(state) = guard.as_mut() else { return false };
+            // Keys sent by software (VIMEK included) pass; under --test-input only the test's do not.
+            let wanted = if state.test_input { injected && kb.dwExtraInfo == TEST_INPUT_TAG } else { !injected };
+            if !wanted {
+                return false;
+            }
+            state.key(kb.vkCode as u16, kb.scanCode as u16, kb.flags.0 & LLKHF_EXTENDED.0 != 0, down)
+        });
+        if handled {
+            return LRESULT(1);
+        }
+    }
+    CallNextHookEx(None, code, wparam, lparam)
+}
+
+unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if code == HC_ACTION as i32 {
+        let m = wparam.0 as u32;
+        if matches!(m, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_XBUTTONDOWN) {
+            STATE.with(|cell| {
+                if let Ok(mut guard) = cell.try_borrow_mut() {
+                    if let Some(state) = guard.as_mut() {
+                        state.engine.reset();
+                        state.reset_suggest();
+                    }
+                }
+            });
+        }
+    }
+    CallNextHookEx(None, code, wparam, lparam)
+}
+
+unsafe extern "system" fn foreground_proc(
+    _hook: HWINEVENTHOOK,
+    _event: u32,
+    window: HWND,
+    _object: i32,
+    _child: i32,
+    _thread: u32,
+    _time: u32,
+) {
+    STATE.with(|cell| {
+        if let Ok(mut guard) = cell.try_borrow_mut() {
+            if let Some(state) = guard.as_mut() {
+                state.foreground_changed(window);
+            }
+        }
+    });
+}
+
+/// Runs the hooks on a new thread until the process ends.
+pub fn start(test_input: bool) {
+    std::thread::Builder::new()
+        .name("vimek-hook".into())
+        .spawn(move || unsafe {
+            STATE.with(|cell| *cell.borrow_mut() = Some(HookState::new(test_input)));
+            suggest::init_popup();
+            let keyboard = SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_proc), None, 0);
+            let mouse = SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_proc), None, 0);
+            let foreground = SetWinEventHook(
+                EVENT_SYSTEM_FOREGROUND,
+                EVENT_SYSTEM_FOREGROUND,
+                None,
+                Some(foreground_proc),
+                0,
+                0,
+                WINEVENT_OUTOFCONTEXT,
+            );
+            STATE.with(|cell| {
+                if let Some(state) = cell.borrow_mut().as_mut() {
+                    state.foreground_changed(windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow());
+                }
+            });
+            let mut msg = MSG::default();
+            while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+                let _ = TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+            if let Ok(h) = keyboard {
+                let _ = UnhookWindowsHookEx(h);
+            }
+            if let Ok(h) = mouse {
+                let _ = UnhookWindowsHookEx(h);
+            }
+            let _ = UnhookWinEvent(foreground);
+        })
+        .expect("hook thread");
+}
+
+#[cfg(test)]
+#[path = "hook_tests.rs"]
+mod tests;

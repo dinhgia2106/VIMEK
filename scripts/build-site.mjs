@@ -1,4 +1,4 @@
-// Copyright (C) 2026 GrazT. SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 GrazT. SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 import { mkdir, readFile, writeFile, cp } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -44,8 +44,6 @@ const asset = (pattern, required = true) => {
 };
 const windows64 = asset(/-Windows-x64\.zip$/i);
 const windows32 = asset(/-Windows-x86\.zip$/i);
-const macos = asset(/-macOS-universal\.zip$/i);
-const linux = asset(/-Linux-amd64\.deb$/i, false);
 const source = asset(/-source\.zip$/i);
 const checksums = asset(/^SHA256SUMS\.txt$/i);
 const size = (item) =>
@@ -58,14 +56,9 @@ const values = {
   RELEASE_URL: release.html_url,
   WINDOWS_X64_URL: windows64.browser_download_url,
   WINDOWS_X86_URL: windows32.browser_download_url,
-  MACOS_URL: macos.browser_download_url,
-  LINUX_URL: linux ? linux.browser_download_url : release.html_url,
-  LINUX_SIZE: linux ? size(linux) : "",
-  LINUX_HIDDEN: linux ? "" : "hidden",
   SOURCE_URL: source.browser_download_url,
   CHECKSUM_URL: checksums.browser_download_url,
   WINDOWS_X64_SIZE: size(windows64),
-  MACOS_SIZE: size(macos),
 };
 const escape = (value) =>
   String(value).replace(
@@ -94,7 +87,7 @@ await writeFile(
       prerelease: release.prerelease,
       url: release.html_url,
       publishedAt: release.published_at,
-      assets: [windows64, windows32, macos, linux, source, checksums].filter(Boolean).map(
+      assets: [windows64, windows32, source, checksums].filter(Boolean).map(
         ({ name, size, browser_download_url }) => ({
           name,
           size,

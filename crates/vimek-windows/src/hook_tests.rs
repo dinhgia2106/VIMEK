@@ -1,0 +1,230 @@
+//! The hook's key handling, end to end: physical key events in, the keys VIMEK sends applied to a
+//! simulated text field. No global input is touched.
+
+use super::*;
+use crate::keymap::{classify, KeyKind};
+use windows::Win32::UI::Input::KeyboardAndMouse::{KEYEVENTF_KEYUP, KEYEVENTF_UNICODE};
+
+const SHIFT_VK: u16 = 0xA0;
+const CTRL_VK: u16 = 0xA2;
+const ALT_VK: u16 = 0xA4;
+
+/// The settings are process-wide: one field at a time.
+static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+struct Field {
+    hook: HookState,
+    text: Vec<char>,
+    shift: bool,
+    /// Ctrl or Alt held: the field runs a shortcut instead of typing.
+    command: bool,
+    _serial: std::sync::MutexGuard<'static, ()>,
+}
+
+impl Field {
+    fn new(settings: Settings) -> Field {
+        let serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        crate::state::update(|s| *s = settings.clone());
+        Field { hook: HookState::new(false), text: Vec::new(), shift: false, command: false, _serial: serial }
+    }
+
+    /// One physical key event, as the hook gets it.
+    fn event(&mut self, vk: u16, down: bool) {
+        if vk == SHIFT_VK {
+            self.shift = down;
+        }
+        if vk == CTRL_VK || vk == ALT_VK {
+            self.command = down;
+        }
+        SENT.with(|s| s.borrow_mut().clear());
+        let swallowed = self.hook.key(vk, 0, false, down);
+        if !swallowed && down {
+            self.natural(vk);
+        }
+        let sent = SENT.with(|s| std::mem::take(&mut *s.borrow_mut()));
+        for input in sent {
+            let ki = unsafe { input.Anonymous.ki };
+            if ki.dwFlags.0 & KEYEVENTF_KEYUP.0 != 0 {
+                continue;
+            }
+            if ki.dwFlags.0 & KEYEVENTF_UNICODE.0 != 0 {
+                self.text.push(char::from_u32(ki.wScan as u32).unwrap());
+            } else {
+                self.natural(ki.wVk.0);
+            }
+        }
+    }
+
+    /// What the field does with a key VIMEK let through or sent.
+    fn natural(&mut self, vk: u16) {
+        if self.command {
+            return;
+        }
+        match classify(vk, self.shift, false) {
+            KeyKind::Char(c) => self.text.push(c),
+            KeyKind::Backspace => {
+                self.text.pop();
+            }
+            _ => {}
+        }
+    }
+
+    fn tap(&mut self, vk: u16) {
+        self.event(vk, true);
+        self.event(vk, false);
+    }
+
+    fn chord(&mut self, a: u16, b: u16) {
+        self.event(a, true);
+        self.event(b, true);
+        self.event(b, false);
+        self.event(a, false);
+    }
+
+    fn type_text(&mut self, text: &str) {
+        for c in text.chars() {
+            match c {
+                'a'..='z' => self.tap(c.to_ascii_uppercase() as u16),
+                'A'..='Z' => {
+                    self.event(SHIFT_VK, true);
+                    self.tap(c as u16);
+                    self.event(SHIFT_VK, false);
+                }
+                '0'..='9' => self.tap(c as u16),
+                ' ' => self.tap(0x20),
+                '.' => self.tap(0xBE),
+                '\u{8}' => self.tap(0x08),
+                _ => panic!("no key for {c:?}"),
+            }
+        }
+    }
+
+    fn text(&self) -> String {
+        self.text.iter().collect()
+    }
+}
+
+fn settings() -> Settings {
+    Settings { only_english_layout: false, fix_browser: false, ..Settings::default() }
+}
+
+#[test]
+fn typing_through_the_hook() {
+    let mut f = Field::new(settings());
+    f.type_text("Tooi yeeu tieengs Vieetj. ");
+    f.type_text("dduwowngf windows hoans\u{8}");
+    assert_eq!(f.text(), "Tôi yêu tiếng Việt. đường windows hóa");
+}
+
+#[test]
+fn vni_through_the_hook() {
+    let mut f = Field::new(Settings { method: vimek_core::InputMethod::Vni, ..settings() });
+    f.type_text("tie6ng1 Vie6t5 2026");
+    assert_eq!(f.text(), "tiếng Việt 2026");
+}
+
+#[test]
+fn ctrl_alt_switches_to_english_and_back() {
+    let mut f = Field::new(settings());
+    f.chord(CTRL_VK, ALT_VK);
+    f.type_text("tieengs ");
+    f.chord(CTRL_VK, ALT_VK);
+    f.type_text("tieengs");
+    assert_eq!(f.text(), "tieengs tiếng");
+}
+
+#[test]
+fn ctrl_shift_preset_and_custom_key() {
+    let mut f = Field::new(Settings { switch_hotkey: crate::settings::Hotkey::CTRL_SHIFT, ..settings() });
+    f.chord(CTRL_VK, ALT_VK); // not the shortcut any more
+    f.type_text("aa");
+    f.chord(CTRL_VK, SHIFT_VK);
+    f.type_text(" aa");
+    assert_eq!(f.text(), "â aa");
+    drop(f);
+
+    let custom = crate::settings::Hotkey { modifiers: vimek_core::shortcut::ALT, key: 0x5A };
+    let mut f = Field::new(Settings { switch_hotkey: custom, ..settings() });
+    f.chord(ALT_VK, 0x5A); // Alt+Z, swallowed
+    f.type_text("aa");
+    assert_eq!(f.text(), "aa");
+}
+
+#[test]
+fn shortcuts_with_ctrl_type_nothing_and_end_the_word() {
+    let mut f = Field::new(settings());
+    f.type_text("tiee");
+    f.chord(CTRL_VK, 0x43); // Ctrl+C
+    f.type_text("s");
+    assert_eq!(f.text(), "tiês");
+}
+
+#[test]
+fn english_only_applications() {
+    let mut f = Field::new(Settings { english_apps: vec!["code.exe".into()], ..settings() });
+    f.hook.exe = "code.exe".into();
+    f.hook.english_app = true;
+    f.hook.engine.set_vietnamese(false);
+    f.type_text("tieengs");
+    assert_eq!(f.text(), "tieengs");
+}
+
+#[test]
+fn macros_through_the_hook() {
+    let macros = vec![("vn".to_string(), "Việt Nam".to_string())];
+    let mut f = Field::new(Settings { macros_enabled: true, macros, ..settings() });
+    f.type_text("vn VN ");
+    assert_eq!(f.text(), "Việt Nam VIỆT NAM ");
+}
+
+#[test]
+fn legacy_charset_through_the_hook() {
+    let mut f = Field::new(Settings { charset: vimek_core::Charset::VniWindows, ..settings() });
+    f.type_text("as");
+    assert_eq!(f.text(), "a\u{F9}");
+}
+
+#[test]
+fn settings_changed_elsewhere_reach_the_hook() {
+    let mut f = Field::new(settings());
+    f.type_text("caan ");
+    crate::state::update(|s| s.method = vimek_core::InputMethod::Vni);
+    f.type_text("ca6n caan");
+    assert_eq!(f.text(), "cân cân caan");
+}
+
+#[test]
+fn a_modifier_released_out_of_sight_does_not_stick() {
+    let mut f = Field::new(settings());
+    f.event(0x5B, true); // Win down, then Win+L: the release happens on the lock screen
+    PHYSICAL.with(|p| *p.borrow_mut() = Some([0, 0]));
+    f.type_text("aa");
+    PHYSICAL.with(|p| *p.borrow_mut() = None);
+    assert_eq!(f.text(), "â");
+}
+
+#[test]
+fn a_shortcut_needs_a_modifier() {
+    let bare = crate::settings::Hotkey { modifiers: 0, key: 0x43 };
+    let convert = crate::settings::ConvertSettings { hotkey: bare, ..Default::default() };
+    let mut f = Field::new(Settings { switch_hotkey: bare, convert, ..settings() });
+    f.type_text("cc");
+    assert_eq!(f.text(), "cc");
+}
+
+#[test]
+fn altgr_is_not_ctrl_alt() {
+    let mut f = Field::new(settings());
+    // AltGr: a made-up left Ctrl (scan code 0x21D) and the right Alt.
+    for down in [true, false] {
+        if down {
+            f.hook.key(CTRL_VK, 0x21D, false, true);
+            f.event(0xA5, true);
+        } else {
+            f.event(0xA5, false);
+            f.hook.key(CTRL_VK, 0x21D, false, false);
+        }
+    }
+    f.type_text("aa");
+    assert_eq!(f.text(), "â");
+}

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0 (2026-12-02)
+
+- Windows: VIMEK được viết lại hoàn toàn bằng Rust, độc lập, không còn dùng mã nguồn OpenKey. Engine gõ mới (`crates/vimek-core`) được viết từ quy tắc chính tả tiếng Việt và [đặc tả hành vi](docs/spec/engine.md), không dịch từ mã nguồn khác.
+- Windows: một tệp `VIMEK.exe` duy nhất. Phần chạy thường trú (hook bàn phím, khay hệ thống) rất nhẹ; bảng điều khiển là cửa sổ riêng, mở khi cần.
+- Windows: bảng điều khiển mới, thống nhất, theo giao diện sáng/tối của hệ thống, gồm các trang Chung, Gõ phím, Gõ tắt, Chuyển mã, Ứng dụng, Thông tin. Bỏ các hộp thoại cũ Nâng cao, Gõ tắt, Chuyển mã, Giới thiệu.
+- Gõ: Telex, VNI, Simple Telex 1 và 2; bỏ dấu tự do; kiểm tra chính tả và tự khôi phục phím khi gõ tiếng Anh (`windows`, `what`…); đặt dấu kiểu cũ hoặc mới; Quick Telex, phụ âm đầu/cuối nhanh; tự viết hoa đầu câu; Esc khôi phục chữ vừa gõ; Backspace qua dấu cách sửa tiếp được từ trước đó.
+- Bảng mã: Unicode, Unicode tổ hợp, CP1258, TCVN3, VNI Windows; chuyển mã thêm VIQR, đổi hoa thường và bỏ dấu. Phím tắt chuyển mã clipboard.
+- Gõ tắt với nhập/xuất tệp văn bản; danh sách ứng dụng luôn gõ tiếng Anh; nhớ chế độ theo ứng dụng; phím chuyển Ctrl+Alt, Ctrl+Shift hoặc tuỳ chỉnh.
+- Cài đặt lưu ở `%APPDATA%\VIMEK\settings.json`. Tệp hỏng được giữ lại thành `settings.json.bak`. Cài đặt của bản 0.2 không được chuyển sang.
+- VIMEK chỉ còn bản Windows: ngừng bản macOS và Linux, gỡ khỏi mã nguồn, CI và website.
+- Toàn bộ dự án chuyển sang giấy phép PolyForm Noncommercial 1.0.0 (công khai mã nguồn, chỉ dùng cho mục đích phi thương mại); không còn mã OpenKey nên không còn GPL-3.0.
+
 ## 0.2.0 (2026-11-26)
 
 - Windows x64: kèm sẵn server gợi ý dấu bằng AI (thư mục `suggest`). VIMEK tự chạy server khi bật Gợi ý dấu bằng AI và tắt khi tắt gợi ý hoặc thoát; không cần cài Python hay tự chạy vi-restore-llm. Model chạy trên máy bằng onnxruntime. Nếu cổng 8765 đã có server, VIMEK dùng server đó. Bản x86 chưa có server kèm theo.

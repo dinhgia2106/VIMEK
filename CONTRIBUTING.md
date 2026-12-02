@@ -15,16 +15,19 @@ về hành vi mong muốn trước khi triển khai.
 
 | Thư mục | Nội dung |
 | --- | --- |
-| `Sources/VIMEK/engine` | Lõi xử lý tiếng Việt dùng chung |
-| `Sources/VIMEK/windows/App` | Hook bàn phím, tray và giao diện Windows |
-| `Sources/VIMEK/macOS/App` | Event tap, menu bar và giao diện macOS |
-| `Sources/VIMEK/macOS/VIMEKHelper` | Helper khởi động trên macOS |
-| `Sources/VIMEK/linux` | Engine IBus, giao diện GTK và cấu hình Linux |
-| `tests` | Kiểm thử lõi gõ, phím tắt, giao diện Windows và tích hợp Linux |
-| `assets/brand` | Vector biểu tượng V/E |
+| `crates/vimek-core` | Lõi gõ tiếng Việt bằng Rust: Telex, VNI, chính tả, bảng mã, gõ tắt |
+| `crates/vimek-core/tests` | Kiểm thử chấp nhận, viết độc lập theo đặc tả |
+| `crates/vimek-windows` | Ứng dụng Windows: hook bàn phím, tray, bảng điều khiển |
+| `docs/spec/engine.md` | Đặc tả hành vi của engine |
+| `assets/brand` | Vector và biểu tượng V/E |
 
 Hướng dẫn build và chạy kiểm thử nằm trong [README](README.md).
-Thay đổi quy tắc gõ cần có ca kiểm thử cho chuỗi phím liên quan.
+Thay đổi quy tắc gõ cần sửa [đặc tả](docs/spec/engine.md) trước, kèm ca kiểm thử cho chuỗi phím liên quan.
+
+Mã Rust của VIMEK độc lập với các bộ gõ khác. Khi viết hoặc sửa `crates/`, không sao chép,
+dịch hay tham khảo mã nguồn của bộ gõ khác (OpenKey, Unikey…), kể cả mã của VIMEK 0.2 trở về trước
+trong lịch sử Git.
+Chỉ dựa vào quy tắc chính tả tiếng Việt, đặc tả và hành vi quan sát được.
 Thay đổi hook hoặc giao diện cần được thử trên hệ điều hành tương ứng.
 
 ## Phiên bản
@@ -37,8 +40,8 @@ Trước 1.0 (giai đoạn alpha hiện nay):
 - **MINOR** (`0.2.0` → `0.3.0`): có tính năng mới hoặc hành vi người dùng thấy được thay đổi
   (phím tắt, mặc định, cấu hình cũ cần chuyển đổi).
 - **PATCH** (`0.2.0` → `0.2.1`): chỉ sửa lỗi, không thêm tính năng.
-- **MAJOR** lên `1.0.0` khi VIMEK đủ ổn định để dùng hằng ngày: bản Windows có chữ ký số, bản
-  macOS được notarize, không còn thay đổi lớn về cách gõ.
+- **MAJOR** lên `1.0.0` khi VIMEK đủ ổn định để dùng hằng ngày: bản phát hành có chữ ký số,
+  không còn thay đổi lớn về cách gõ.
 - Hậu tố `-rc.N` (`0.3.0-rc.1`) chỉ dùng khi cần cho người khác thử trước một bản MINOR, và
   chỉ vài bản. Không dùng chuỗi `-alpha.N` kéo dài; bản có hậu tố được đánh dấu pre-release.
 
@@ -47,7 +50,7 @@ Quy trình phát hành:
 1. Trong lúc làm, ghi thay đổi vào mục `## Chưa phát hành` ở đầu [CHANGELOG](CHANGELOG.md)
    và cập nhật [release notes](.github/release-notes.md) nếu cần.
 2. Chọn số theo quy tắc trên rồi chạy `node scripts/set-version.mjs X.Y.Z`. Script đặt số ở
-   mọi nơi (CMake, tài nguyên Windows, Xcode, script đóng gói, tài liệu) và đổi
+   mọi nơi (Cargo, tài nguyên và manifest Windows, script đóng gói) và đổi
    `## Chưa phát hành` thành `## X.Y.Z (ngày)`.
 3. Commit `Release X.Y.Z`, tạo tag `vX.Y.Z`, push cả commit và tag. CI chạy
    `set-version.mjs --check`: tag khác `version.json` hoặc một file lệch số thì không phát hành.
@@ -57,5 +60,5 @@ Quy trình phát hành:
 Giữ mỗi pull request tập trung vào một thay đổi. Mô tả vấn đề, hành vi mới
 và cách bạn đã kiểm tra. Nếu thay đổi giao diện, kèm ảnh minh họa.
 
-Đóng góp được phát hành theo [GNU GPL v3](LICENSE).
+Đóng góp được phát hành theo [PolyForm Noncommercial 1.0.0](LICENSE.md).
 Giữ thông báo bản quyền và giấy phép của các thành phần bên thứ ba.

@@ -1,0 +1,17 @@
+[workspace]
+resolver = "2"
+members = ["crates/vimek-core", "crates/vimek-windows"]
+
+[workspace.package]
+version = "0.3.0"
+edition = "2021"
+authors = ["GrazT"]
+license = "PolyForm-Noncommercial-1.0.0"
+repository = "https://github.com/dinhgia2106/VIMEK"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
