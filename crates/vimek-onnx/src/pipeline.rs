@@ -56,6 +56,10 @@ pub struct Backend {
 impl Backend {
     pub fn load(paths: Paths) -> Result<Self> {
         ensure!(paths.threads > 0, "thread count must be positive");
+        ensure!(
+            !paths.lm.join("lm.cached.int8.onnx").is_file(),
+            "KV cache mode requires the Python suggestion backend"
+        );
         // Validate files before loading any runtime API; ordinary builds need no DLL.
         let boundary_cfg = model::json(&paths.boundary.join("config.json"))?;
         let tagger_cfg = model::json(&paths.tagger.join("config.json"))?;
@@ -72,6 +76,22 @@ impl Backend {
         let mut weights = [1.0, 0.50, 0.25, 1.8];
         if let Some(path) = &paths.weights {
             let data = model::json(path)?;
+            if let Some(object) = data.as_object() {
+                if let Some((field, value)) = object
+                    .get("eos_weight")
+                    .map(|v| ("eos_weight", v))
+                    .or_else(|| object.get("lm_eos_weight").map(|v| ("lm_eos_weight", v)))
+                {
+                    let eos = value
+                        .as_f64()
+                        .with_context(|| format!("{field} must be a finite number"))?;
+                    ensure!(eos.is_finite(), "{field} must be a finite number");
+                    ensure!(
+                        eos == 0.0,
+                        "nonzero {field} requires the Python suggestion backend"
+                    );
+                }
+            }
             let values = if data.is_object() {
                 &data["weights"]
             } else {

@@ -33,14 +33,26 @@ suggest/models/lm/        config.json, syllables.json, lm.int8.onnx
 ```
 
 `-Weights <dev-result.tuning.json>` copies explicitly fitted ranking weights into the bundle.
+An EOS weight stored in that JSON is also used by the Python server; an explicit
+`--lm-eos-weight` server argument overrides it. Both `eos_weight` and its alias
+`lm_eos_weight` are recognized; `eos_weight` takes precedence when both are present.
 The legacy server bundle remains available without `-Omni`. CI checks the optional native
 feature, while normal packages retain the default HTTP backend and their existing model assets.
 New model assets and releases require a separate publication decision.
 
 Native initialization occurs on the first suggestion request. Missing or incompatible runtime,
 models, unsupported Unicode or inference errors fall back to the local server. The native
-backend supports full LM graphs; KV graphs, fuzzy recovery and nonzero EOS scoring currently
-use the Python server instead. Advanced Python configurations should use the default HTTP build.
+backend supports full LM graphs. The following optional bundle modes select the Python server
+automatically, including in a build with `native-onnx` enabled:
+
+- `-Omni -LmCache` additionally copies `<LmModel>/lm.cached.int8.onnx`. Its presence selects
+  that graph and enables `--lm-cache`; `-LmCache` without `-Omni` is rejected.
+- `-Fuzzy` creates `suggest/models/fuzzy.enabled`, enabling `--fuzzy` recovery.
+- A weights file with a nonzero `eos_weight` or `lm_eos_weight` requires the Python backend.
+
+These modes are off by default. Absent or zero EOS fields keep native loading eligible;
+invalid EOS values are rejected. Keep the complete bundle when switching modes so its graph
+and marker files describe the intended configuration.
 The native path remains off after an inference failure until VIMEK restarts.
 
 ## Optional personal history

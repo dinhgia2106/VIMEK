@@ -21,7 +21,12 @@ def main() -> None:
     extra = []
     lm = os.path.join(models, "lm")
     if os.path.isfile(os.path.join(lm, "config.json")):
-        extra += ["--lm", lm, "--lm-onnx", "lm.int8.onnx"]
+        if os.path.isfile(os.path.join(lm, "lm.cached.int8.onnx")):
+            extra += ["--lm", lm, "--lm-onnx", "lm.cached.int8.onnx", "--lm-cache"]
+        else:
+            extra += ["--lm", lm, "--lm-onnx", "lm.int8.onnx"]
+    if os.path.isfile(os.path.join(models, "fuzzy.enabled")):
+        extra += ["--fuzzy"]
     weights = os.path.join(models, "weights.json")
     if os.path.isfile(weights):
         extra += ["--weights", weights]

@@ -89,6 +89,9 @@ static BACKEND_MODE: AtomicU8 = AtomicU8::new(if cfg!(feature = "native-onnx") {
 #[cfg(feature = "native-onnx")]
 fn load_native() -> Option<vimek_onnx::Backend> {
     let directory = std::env::current_exe().ok()?.parent()?.join("suggest").join("models");
+    if directory.join("fuzzy.enabled").is_file() {
+        return None;
+    }
     let history = if directory.join("personalization.enabled").is_file() {
         std::env::var_os("LOCALAPPDATA").map(|p| std::path::PathBuf::from(p).join("VIMEK").join("suggest-history.json"))
     } else { None };

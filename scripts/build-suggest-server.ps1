@@ -9,12 +9,15 @@
 #   (python -m virestore.export_onnx --boundary ... --quantize ...).
 # Only numpy and onnxruntime are installed in the build venv, so PyTorch is never bundled.
 # onnxruntime has no 32-bit Windows wheel: the server exists for x64 only.
+# -Omni -LmCache includes the chosen LM's cached graph; -Fuzzy opts into typo recovery.
 param(
     [Parameter(Mandatory)] [string]$Virestore,
     [Parameter(Mandatory)] [string]$Models,
     [string]$Python = 'python',
     [string]$OutDir = 'dist/suggest',
     [switch]$Omni,
+    [switch]$LmCache,
+    [switch]$Fuzzy,
     [string]$LmModel = 'ds-syllable-lm',
     [string]$Weights,
     [switch]$Personalize
@@ -23,6 +26,7 @@ $ErrorActionPreference = 'Stop'
 $vimekRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $vimekRoot
 try {
+    if ($LmCache -and -not $Omni) { throw '-LmCache requires -Omni.' }
     $src = Join-Path $Virestore 'src'
     if (-not (Test-Path (Join-Path $src 'virestore/serve.py'))) { throw "No virestore package under $src." }
     $files = @{
@@ -43,6 +47,7 @@ try {
             'lm/syllables.json' = "$LmModel/syllables.json"
             'lm/lm.int8.onnx' = "$LmModel/lm.int8.onnx"
         }
+        if ($LmCache) { $files['lm/lm.cached.int8.onnx'] = "$LmModel/lm.cached.int8.onnx" }
     }
     foreach ($f in $files.Values) { if (-not (Test-Path (Join-Path $Models $f))) { throw "Missing model file $f under $Models." } }
 
@@ -77,6 +82,7 @@ try {
     }
     if ($Weights) { Copy-Item -LiteralPath $Weights -Destination (Join-Path $OutDir 'models/weights.json') }
     if ($Personalize) { New-Item -ItemType File -Path (Join-Path $OutDir 'models/personalization.enabled') | Out-Null }
+    if ($Fuzzy) { New-Item -ItemType File -Path (Join-Path $OutDir 'models/fuzzy.enabled') | Out-Null }
     # Licenses of what the folder contains: vi-restore-llm, Python, numpy, onnxruntime, PyInstaller.
     $licenses = Join-Path $OutDir 'licenses'
     New-Item -ItemType Directory -Force $licenses | Out-Null

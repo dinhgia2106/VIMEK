@@ -290,3 +290,68 @@ fn native_and_python_history_interoperate_via_public_interfaces() {
         Backend::load(paths(&models, Some(&python_file))).expect("load Python-written history");
     assert_improved_without_injection(&case.python, &suggestions(&mut backend, case), chosen);
 }
+
+#[test]
+fn nonzero_eos_ranking_configuration_requests_http_fallback() {
+    let Some(models) = optional_models() else {
+        return;
+    };
+    drop(
+        Backend::load(paths(&models, None))
+            .expect("baseline must load before testing EOS rejection"),
+    );
+    let temp = tempfile::tempdir().unwrap();
+    let weights = temp.path().join("weights.json");
+    let original = serde_json::to_vec(&json!({
+        "weights": [1.0, 0.5, 0.25, 1.8], "eos_weight": 0.3, "lm_eos_weight": 0.0
+    }))
+    .unwrap();
+    std::fs::write(&weights, &original).unwrap();
+    let mut config = paths(&models, None);
+    config.weights = Some(weights.clone());
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| Backend::load(config)));
+    assert!(
+        result.is_ok(),
+        "unsupported EOS configuration must not panic"
+    );
+    match result.unwrap() {
+        Ok(_) => panic!("native EOS is unsupported and must fall back to HTTP"),
+        Err(error) => assert!(
+            error.to_string().to_lowercase().contains("eos"),
+            "EOS rejection must explain the unsupported option: {error}"
+        ),
+    }
+    assert_eq!(std::fs::read(weights).unwrap(), original);
+}
+
+#[test]
+fn canonical_zero_eos_ignores_nonzero_or_invalid_legacy_alias() {
+    let Some(models) = optional_models() else {
+        return;
+    };
+    let temp = tempfile::tempdir().unwrap();
+    let weights = temp.path().join("weights.json");
+    for alias in [json!(0.5), json!("invalid"), Value::Null] {
+        std::fs::write(
+            &weights,
+            serde_json::to_vec(&json!({
+                "weights": [1.0, 0.5, 0.25, 1.8],
+                "eos_weight": 0.0,
+                "lm_eos_weight": alias,
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        let mut config = paths(&models, None);
+        config.weights = Some(weights.clone());
+        let mut backend = Backend::load(config)
+            .expect("effective primary EOS zero must ignore the unused legacy alias");
+        for case in &models.cases {
+            assert_eq!(
+                suggestions(&mut backend, case),
+                case.python,
+                "unused EOS alias changed the baseline order: {alias}"
+            );
+        }
+    }
+}
