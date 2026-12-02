@@ -195,6 +195,18 @@ pub fn chunk_json(context: &str, screen: &str, raw: &str, k: usize) -> String {
     out
 }
 
+/// Body of an explicit `POST /select`. Displaying a candidate must not call this endpoint.
+pub fn selection_json(context: &str, raw: &str, candidate: &str) -> String {
+    let mut out = String::from("{\"context\":");
+    put_json_string(&mut out, context);
+    out.push_str(",\"raw\":");
+    put_json_string(&mut out, raw);
+    out.push_str(",\"candidate\":");
+    put_json_string(&mut out, candidate);
+    out.push('}');
+    out
+}
+
 struct Reader<'a> {
     s: &'a [u8],
     i: usize,

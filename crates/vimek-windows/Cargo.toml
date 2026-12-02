@@ -12,7 +12,12 @@ build = "build.rs"
 name = "VIMEK"
 path = "src/main.rs"
 
+[features]
+default = []
+native-onnx = ["dep:vimek-onnx"]
+
 [dependencies]
+vimek-onnx = { path = "../vimek-onnx", optional = true }
 vimek-core = { path = "../vimek-core", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/vimek-core", "crates/vimek-windows"]
+members = ["crates/vimek-core", "crates/vimek-windows", "crates/vimek-onnx"]
 
 [workspace.package]
 version = "0.3.0"

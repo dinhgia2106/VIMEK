@@ -1,0 +1,292 @@
+//! Optional, independent model integration tests. No models or DLLs are downloaded.
+//!
+//! Set VIMEK_MODEL_RUNS and VIMEK_PARITY_FIXTURES to enable these tests.
+//! VIMEK_PYTHON additionally enables history interchange through Python's public API.
+
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use vimek_onnx::{Backend, Paths};
+
+struct Case {
+    context: String,
+    screen: String,
+    raw: String,
+    k: usize,
+    python: Vec<String>,
+}
+
+struct Models {
+    runs: PathBuf,
+    cases: Vec<Case>,
+}
+
+fn optional_models() -> Option<Models> {
+    let runs = std::env::var_os("VIMEK_MODEL_RUNS");
+    let fixtures = std::env::var_os("VIMEK_PARITY_FIXTURES");
+    if runs.is_none() && fixtures.is_none() {
+        return None;
+    }
+    let runs = PathBuf::from(runs.expect("set VIMEK_MODEL_RUNS with VIMEK_PARITY_FIXTURES"));
+    let fixture_path =
+        PathBuf::from(fixtures.expect("set VIMEK_PARITY_FIXTURES with VIMEK_MODEL_RUNS"));
+    let value: Value =
+        serde_json::from_slice(&std::fs::read(fixture_path).expect("read Python fixtures"))
+            .expect("Python fixture JSON");
+    let cases: Vec<Case> = value
+        .as_array()
+        .expect("fixtures must be a JSON array")
+        .iter()
+        .map(|row| Case {
+            context: row["context"].as_str().expect("fixture context").to_owned(),
+            screen: row["screen"].as_str().expect("fixture screen").to_owned(),
+            raw: row["raw"].as_str().expect("fixture raw").to_owned(),
+            k: usize::try_from(row["k"].as_u64().expect("fixture k")).expect("k fits usize"),
+            python: row["python"]
+                .as_array()
+                .expect("Python candidates array")
+                .iter()
+                .map(|value| value.as_str().expect("candidate string").to_owned())
+                .collect(),
+        })
+        .collect();
+    assert!(
+        !cases.is_empty(),
+        "enabled parity tests need nonempty fixtures"
+    );
+    Some(Models { runs, cases })
+}
+
+fn paths(models: &Models, history: Option<&Path>) -> Paths {
+    Paths {
+        boundary: models.runs.join("ds-boundary-v2"),
+        tagger: models.runs.join("ds-tagger-large"),
+        lm: models.runs.join("ds-syllable-lm"),
+        history: history.map(Path::to_path_buf),
+        weights: None,
+        threads: 4,
+    }
+}
+
+fn suggestions(backend: &mut Backend, case: &Case) -> Vec<String> {
+    backend
+        .suggest(&case.context, &case.screen, &case.raw, case.k)
+        .expect("model suggestions")
+}
+
+fn ambiguous_case(models: &Models) -> &Case {
+    models
+        .cases
+        .iter()
+        .find(|case| case.raw == "toi" && case.python.len() >= 2)
+        .expect("history integration needs an ambiguous 'toi' fixture with at least two candidates")
+}
+
+fn assert_improved_without_injection(before: &[String], after: &[String], chosen: &str) {
+    let mut before_set = before.to_vec();
+    let mut after_set = after.to_vec();
+    before_set.sort();
+    after_set.sort();
+    assert_eq!(
+        after_set, before_set,
+        "history may only rerank generated candidates"
+    );
+    let original_rank = before.iter().position(|value| value == chosen).unwrap();
+    let learned_rank = after.iter().position(|value| value == chosen).unwrap();
+    assert!(
+        learned_rank < original_rank,
+        "explicit choices must improve the selected candidate's rank"
+    );
+}
+
+#[test]
+fn model_candidates_match_python_golden_order_exactly() {
+    let Some(models) = optional_models() else {
+        return;
+    };
+    let mut backend = Backend::load(paths(&models, None)).expect("load local models/runtime");
+    for case in &models.cases {
+        assert_eq!(
+            suggestions(&mut backend, case),
+            case.python,
+            "raw={:?}, context={:?}, screen={:?}, k={}",
+            case.raw,
+            case.context,
+            case.screen,
+            case.k
+        );
+    }
+    // Revisit contexts after unrelated requests to detect stale state reuse.
+    for case in models.cases.iter().rev() {
+        assert_eq!(suggestions(&mut backend, case), case.python);
+    }
+}
+
+#[test]
+fn disabled_history_rejects_selection_and_telex_keeps_its_word() {
+    let Some(models) = optional_models() else {
+        return;
+    };
+    let mut backend = Backend::load(paths(&models, None)).expect("load local models/runtime");
+    assert!(backend.select("", "toi", "tôi").is_err());
+    assert!(backend
+        .suggest("", "tôi", "tooi", 5)
+        .expect("known Telex syllable")
+        .is_empty());
+}
+
+#[test]
+fn unsupported_casefold_or_non_bmp_input_returns_an_error_for_fallback() {
+    let Some(models) = optional_models() else {
+        return;
+    };
+    let mut backend = Backend::load(paths(&models, None)).expect("load local models/runtime");
+    for (context, screen, raw) in [
+        ("Σ ", "toi", "toi"),
+        ("", "Σ", "Σ"),
+        ("", "🙂", "🙂"),
+        ("🙂 ", "toi", "toi"),
+    ] {
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            backend.suggest(context, screen, raw, 5)
+        }));
+        assert!(result.is_ok(), "unsupported input must not panic");
+        assert!(
+            result.unwrap().is_err(),
+            "unsupported input must request HTTP fallback"
+        );
+    }
+}
+
+#[test]
+fn explicit_history_reranks_generated_candidates_and_survives_reload() {
+    let Some(models) = optional_models() else {
+        return;
+    };
+    let case = ambiguous_case(&models);
+    let temp = tempfile::tempdir().unwrap();
+    let file = temp.path().join("history.json");
+    let chosen = &case.python[1];
+    let learned;
+    {
+        let mut backend =
+            Backend::load(paths(&models, Some(&file))).expect("history-enabled model");
+        let before = suggestions(&mut backend, case);
+        assert_eq!(before, case.python);
+        assert!(
+            backend.select(&case.context, &case.raw, "khác").is_err(),
+            "unrelated selection must be rejected"
+        );
+        assert_eq!(suggestions(&mut backend, case), before);
+        for _ in 0..64 {
+            backend
+                .select(&case.context, &case.raw, chosen)
+                .expect("explicit matching selection");
+        }
+        learned = suggestions(&mut backend, case);
+        assert_improved_without_injection(&before, &learned, chosen);
+    }
+    let persisted: Value =
+        serde_json::from_slice(&std::fs::read(&file).unwrap()).expect("valid persistent JSON");
+    assert_eq!(persisted["version"], 1);
+    let entries = persisted["entries"].as_array().expect("version 1 entries");
+    assert!(!entries.is_empty());
+    assert!(entries
+        .iter()
+        .any(|entry| entry["candidate"].as_str() == Some(chosen)));
+    for entry in entries {
+        assert!(
+            entry["context"].is_string()
+                && entry["raw"].is_string()
+                && entry["candidate"].is_string()
+        );
+        assert!(entry["count"]
+            .as_f64()
+            .is_some_and(|value| value.is_finite() && value > 0.0));
+        assert!(entry["updated"].as_f64().is_some_and(f64::is_finite));
+    }
+    let mut reloaded =
+        Backend::load(paths(&models, Some(&file))).expect("reload persisted history");
+    assert_eq!(suggestions(&mut reloaded, case), learned);
+}
+
+#[test]
+fn corrupt_history_recovers_but_unsupported_valid_history_is_preserved() {
+    let Some(models) = optional_models() else {
+        return;
+    };
+    let temp = tempfile::tempdir().unwrap();
+    let file = temp.path().join("history.json");
+    std::fs::write(&file, b"{unfinished JSON").unwrap();
+    let mut recovered =
+        Backend::load(paths(&models, Some(&file))).expect("corrupt JSON should recover gracefully");
+    assert_eq!(
+        suggestions(&mut recovered, &models.cases[0]),
+        models.cases[0].python
+    );
+    drop(recovered);
+    let original = serde_json::to_vec(&json!({"version":1,"entries":[{
+        "context":"Σ ","raw":"toi","candidate":"tôi","count":2.0,"updated":1_800_000_000.0
+    }]}))
+    .unwrap();
+    std::fs::write(&file, &original).unwrap();
+    assert!(
+        Backend::load(paths(&models, Some(&file))).is_err(),
+        "unsupported valid history must preserve the HTTP fallback path"
+    );
+    assert_eq!(
+        std::fs::read(&file).unwrap(),
+        original,
+        "valid unsupported history must not be reset or overwritten"
+    );
+}
+
+#[test]
+fn native_and_python_history_interoperate_via_public_interfaces() {
+    let Some(models) = optional_models() else {
+        return;
+    };
+    let Some(python) = std::env::var_os("VIMEK_PYTHON") else {
+        return;
+    };
+    let case = ambiguous_case(&models);
+    let temp = tempfile::tempdir().unwrap();
+    let native_file = temp.path().join("native-history.json");
+    let python_file = temp.path().join("python-history.json");
+    let chosen = &case.python[1];
+    {
+        let mut backend = Backend::load(paths(&models, Some(&native_file))).unwrap();
+        for _ in 0..64 {
+            backend.select(&case.context, &case.raw, chosen).unwrap();
+        }
+    }
+    let script = "import json,sys\nfrom virestore.personalization import SelectionHistory\nnative=SelectionHistory(path=sys.argv[1])\ncandidates=json.loads(sys.argv[6])\nprint(json.dumps(native.scores(sys.argv[3],sys.argv[4],candidates)))\nother=SelectionHistory(path=sys.argv[2])\nfor _ in range(64): other.record(sys.argv[3],sys.argv[4],sys.argv[5])\n";
+    let output = Command::new(python)
+        .arg("-c")
+        .arg(script)
+        .arg(&native_file)
+        .arg(&python_file)
+        .arg(&case.context)
+        .arg(&case.raw)
+        .arg(chosen)
+        .arg(serde_json::to_string(&case.python).unwrap())
+        .output()
+        .expect("run Python history public API");
+    assert!(
+        output.status.success(),
+        "Python history interchange failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let scores: Vec<f64> = serde_json::from_slice(&output.stdout).expect("Python history bonuses");
+    assert_eq!(scores.len(), case.python.len());
+    assert!(
+        scores[1] > 0.0
+            && scores
+                .iter()
+                .enumerate()
+                .all(|(index, value)| index == 1 || scores[1] > *value)
+    );
+    let mut backend =
+        Backend::load(paths(&models, Some(&python_file))).expect("load Python-written history");
+    assert_improved_without_injection(&case.python, &suggestions(&mut backend, case), chosen);
+}
