@@ -21,7 +21,7 @@ của hệ thống và chuyển Việt/Anh thuận tiện.
 - Gõ tắt (nhập/xuất tệp), nhớ chế độ theo ứng dụng và danh sách ứng dụng luôn gõ tiếng Anh.
 - Chuyển Việt/Anh bằng **Ctrl+Alt**, **Ctrl+Shift** hoặc phím tự chọn, hay bấm biểu tượng V/E.
 - Gợi ý dấu bằng AI cho chữ gõ liền không dấu, không cách (`xinchao` → `xin chào`), chạy ngay
-  trên máy (thử nghiệm, bản x64).
+  trong VIMEK trên máy bạn (bản x64).
 - Hỗ trợ màn hình DPI cao và giao diện sáng/tối.
 
 ## Tải về

@@ -21,8 +21,8 @@ your system's light or dark appearance, and makes switching between Vietnamese a
 - Text expansion with import and export, per-app input mode memory, and a list of apps that
   always type English.
 - Switch with **Ctrl+Alt**, **Ctrl+Shift** or your own shortcut, or click the V/E tray icon.
-- Experimental AI suggestions for text typed without accents or spaces (`xinchao` → `xin chào`),
-  running on your computer (x64 package).
+- AI suggestions for text typed without accents or spaces (`xinchao` → `xin chào`), running
+  inside VIMEK on your computer (x64 package).
 - High-DPI and light/dark support.
 
 ## Download
