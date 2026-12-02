@@ -134,7 +134,8 @@
     },
   };
 
-  // Real candidates from VIMEK's model for these inputs (k = 5).
+  // Real candidates from VIMEK's model for these inputs (k = 5), with proper nouns capitalised as
+  // VIMEK shows and types them.
   const examples = [
     { before: "", typed: "xinchao", candidates: ["xin chào", "xín chào", "xìn chào", "xin cha ở", "xin cháo"] },
     {
@@ -142,7 +143,7 @@
       typed: "homnaytroidepqua",
       candidates: ["hôm nay trời đẹp quá", "hôm nay trời đẹp qua", "hôm này trời đẹp quá", "hôm nay trôi đẹp quá", "hôm nay trời dẹp quá"],
     },
-    { before: "Tôi ", typed: "yeuvietnam", candidates: ["yêu việt nam", "yêu vietnam", "yêu viêt nam", "yếu việt nam", "yêu viết nam"] },
+    { before: "Tôi ", typed: "yeuvietnam", candidates: ["yêu Việt Nam", "yêu vietnam", "yêu viêt nam", "yếu Việt Nam", "yêu viết nam"] },
   ];
 
   const getPreference = (key) => {
@@ -271,7 +272,8 @@
       await wait(450);
       popup.hidden = true;
       chunk.classList.remove("typed");
-      chunk.textContent = example.candidates[0];
+      // VIMEK types a space after the chosen text.
+      chunk.textContent = example.candidates[0] + " ";
       await wait(2300);
     }
   }

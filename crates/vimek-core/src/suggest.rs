@@ -94,6 +94,19 @@ impl SuggestRun {
         self.raw.iter().collect()
     }
 
+    /// The letters the model reads for the chunk. When the chunk shows no Vietnamese marks, what
+    /// is on screen is what the person meant: Telex keys that undid a mark (`ww` for a plain `w`,
+    /// `aaa` for `aa`) must not reach the model twice. When the screen carries marks the engine may
+    /// have made from letters of an unspaced chunk (`anhsang` shows as `ánhang`), the keys tell more.
+    pub fn model_raw(&self) -> String {
+        let window = self.window();
+        if !window.is_empty() && window.is_ascii() {
+            window
+        } else {
+            self.raw()
+        }
+    }
+
     pub fn is_empty(&self) -> bool {
         self.screen.is_empty()
     }
@@ -166,6 +179,29 @@ impl SuggestRun {
         self.screen.drain(..n);
         self.locked = self.locked.saturating_sub(n);
     }
+}
+
+/// Proper nouns the model writes in lowercase, shown and typed with their capitals.
+const PROPER_NOUNS: &[(&str, &str)] = &[("việt nam", "Việt Nam")];
+
+/// `text` with the proper nouns above capitalised where they stand as whole words.
+pub fn proper_case(text: &str) -> String {
+    let mut out = text.to_string();
+    for (lower, proper) in PROPER_NOUNS {
+        let mut result = String::with_capacity(out.len());
+        let mut rest = out.as_str();
+        while let Some(at) = rest.find(lower) {
+            let before_ok = rest[..at].chars().next_back().map_or(result.chars().next_back().map_or(true, |c| !c.is_alphanumeric()), |c| !c.is_alphanumeric());
+            let after = &rest[at + lower.len()..];
+            let after_ok = after.chars().next().map_or(true, |c| !c.is_alphanumeric());
+            result.push_str(&rest[..at]);
+            result.push_str(if before_ok && after_ok { proper } else { lower });
+            rest = after;
+        }
+        result.push_str(rest);
+        out = result;
+    }
+    out
 }
 
 // ---------------------------------------------------------------- JSON
@@ -379,6 +415,32 @@ mod tests {
 
         let d = SuggestRun::distinct(&["a".into(), "".into(), "a".into(), "b".into(), "c".into()], 2);
         assert_eq!(d, vec!["a".to_string(), "b".to_string()]);
+    }
+
+    #[test]
+    fn the_model_reads_what_a_plain_chunk_shows() {
+        let mut run = SuggestRun::new();
+        // Telex: `w` alone is ư, a second `w` gives the letter back.
+        for c in "wwa".chars() {
+            run.key(c);
+        }
+        run.append_str("wa");
+        assert_eq!((run.raw(), run.model_raw()), ("wwa".into(), "wa".into()));
+        // Marks on screen: the keys are the better reading.
+        run.reset();
+        for c in "anhsa".chars() {
+            run.key(c);
+        }
+        run.append_str("ánha");
+        assert_eq!(run.model_raw(), "anhsa");
+    }
+
+    #[test]
+    fn proper_nouns() {
+        assert_eq!(proper_case("yêu việt nam"), "yêu Việt Nam");
+        assert_eq!(proper_case("việt nam, việt nam."), "Việt Nam, Việt Nam.");
+        assert_eq!(proper_case("người việt namx"), "người việt namx");
+        assert_eq!(proper_case("yêu viết nam"), "yêu viết nam");
     }
 
     #[test]

@@ -228,3 +228,43 @@ fn altgr_is_not_ctrl_alt() {
     f.type_text("aa");
     assert_eq!(f.text(), "â");
 }
+
+#[test]
+fn punctuation_takes_the_place_of_the_space_after_a_suggestion() {
+    let mut f = Field::new(settings());
+    // As left by a chosen suggestion: the text, then the space VIMEK typed.
+    f.text.extend("xin chào ".chars());
+    f.hook.auto_space = true;
+    f.type_text(".");
+    assert_eq!(f.text(), "xin chào.");
+}
+
+#[test]
+fn other_keys_keep_the_space_after_a_suggestion() {
+    let mut f = Field::new(settings());
+    f.text.extend("xin chào ".chars());
+    f.hook.auto_space = true;
+    f.type_text("baan");
+    assert_eq!(f.text(), "xin chào bân");
+    // Only the key right after the suggestion counts.
+    f.type_text(" .");
+    assert_eq!(f.text(), "xin chào bân .");
+}
+
+#[test]
+fn a_space_right_after_a_suggestion_is_not_doubled() {
+    let mut f = Field::new(settings());
+    f.text.extend("xin chào ".chars());
+    f.hook.auto_space = true;
+    f.type_text(" baan");
+    assert_eq!(f.text(), "xin chào bân");
+}
+
+#[test]
+fn telex_brackets_after_a_suggestion_are_letters() {
+    let mut f = Field::new(settings());
+    f.text.extend("xin chào ".chars());
+    f.hook.auto_space = true;
+    f.tap(0xDD); // `]`: ư in Telex
+    assert_eq!(f.text(), "xin chào ư");
+}

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 (2026-12-03)
+
+- Gợi ý AI: chọn một gợi ý xong VIMEK tự gõ thêm dấu cách để gõ tiếp; nếu phím ngay sau đó là dấu câu (`.` `,` `;` `:` `!` `?` `)`…) thì dấu câu thay vào chỗ dấu cách đó (`xin chào.` thay vì `xin chào .`). Lỡ bấm Space ngay sau khi chọn thì không bị thành hai dấu cách.
+- Gợi ý AI: "Việt Nam" được viết hoa trong ô gợi ý và khi gõ vào (`yeuvietnam` → `yêu Việt Nam`).
+- Gợi ý AI: sửa lỗi model nhận chữ `w` thành `ww`. Với Telex, `w` đứng đầu là `ư` nên muốn có chữ `w` phải gõ `ww`; nay model đọc đúng chữ trên màn hình khi cụm chưa có dấu.
+
 ## 1.0.0 (2026-12-03)
 
 - Gợi ý dấu bằng AI chạy thẳng trong VIMEK (Rust + ONNX Runtime 1.24), không cần server Python: gõ liền không dấu, không cách (`xinchao` → `xin chào`, `homnaytroidepqua` → `hôm nay trời đẹp quá`), mỗi gợi ý vài chục mili giây. Bản x64 kèm ONNX Runtime và bộ model OmniIME mới (boundary v2, tagger large, mô hình ngôn ngữ âm tiết); server Python đi kèm chỉ còn là đường dự phòng khi backend native không khởi động được.

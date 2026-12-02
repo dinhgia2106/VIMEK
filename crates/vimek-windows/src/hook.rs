@@ -36,6 +36,8 @@ struct HookState {
     exe: String,
     english_app: bool,
     run: SuggestRun,
+    /// A space VIMEK typed after a chosen suggestion; a punctuation mark typed next replaces it.
+    auto_space: bool,
     /// `--test-input`: handle only keys carrying the test tag, let physical keys through.
     test_input: bool,
 }
@@ -61,6 +63,7 @@ impl HookState {
             exe: String::new(),
             english_app: false,
             run: SuggestRun::new(),
+            auto_space: false,
             test_input,
         }
     }
@@ -144,6 +147,7 @@ impl HookState {
 
     fn reset_suggest(&mut self) {
         self.run.reset();
+        self.auto_space = false;
         suggest::hide();
     }
 
@@ -187,6 +191,7 @@ impl HookState {
         }
         let convert = self.settings.convert.hotkey;
         if convert.modifiers != 0 && convert.key != 0 && vk == convert.key && mods == convert.modifiers {
+            self.auto_space = false;
             state::post_main(state::WM_VIMEK_CONVERT, 0);
             return true;
         }
@@ -203,17 +208,36 @@ impl HookState {
         let caps = caps_lock();
         let kind = classify(vk, mods & SHIFT != 0, caps);
 
+        // After a chosen suggestion VIMEK typed a space. A punctuation mark goes where that space
+        // is; a Space typed out of habit is not doubled.
+        if std::mem::take(&mut self.auto_space) {
+            match kind {
+                KeyKind::Char(' ') => return true,
+                KeyKind::Char(c @ ('.' | ',' | ';' | ':' | '!' | '?' | ')')) => {
+                    self.run.reset();
+                    self.engine.key(Key::Char(c));
+                    self.send_change(1, "", Some((vk, scan, extended)));
+                    return true;
+                }
+                _ => {}
+            }
+        }
+
         // Suggestions: 1-5 take one, Esc keeps what was typed.
         if suggest::visible() {
             match kind {
                 KeyKind::Char(c @ '1'..='5') => {
                     if let Some(choice) = suggest::shown_for(&self.run).get((c as u8 - b'1') as usize).cloned() {
                         suggest::selected(&self.run, &choice);
-                        let r = self.run.replace_window(&choice);
+                        // Typed with its proper nouns capitalised, then a space to go on typing.
+                        let typed = vimek_core::suggest::proper_case(&choice);
+                        let r = self.run.replace_window(&typed);
                         self.run.lock_all();
+                        self.run.append(' ');
                         self.engine.reset();
                         suggest::hide();
-                        self.send_change(r.backspaces, &r.insert, None);
+                        self.send_change(r.backspaces, &format!("{} ", r.insert), None);
+                        self.auto_space = true;
                         return true;
                     }
                 }

@@ -326,7 +326,18 @@ fn worker_loop() {
                 .filter(|(status, _)| *status == 200)
                 .and_then(|(_, body)| parse_candidates(&body))
                 .unwrap_or_default());
-            let windows = SuggestRun::distinct(&candidates, SHOWN);
+            // Keep the model's strings (history matches them); drop those that would look the same.
+            let mut seen: Vec<String> = Vec::new();
+            let windows: Vec<String> = SuggestRun::distinct(&candidates, candidates.len())
+                .into_iter()
+                .filter(|c| {
+                    let shown = vimek_core::suggest::proper_case(c);
+                    let new = !seen.contains(&shown);
+                    seen.push(shown);
+                    new
+                })
+                .take(SHOWN)
+                .collect();
             let dpi = GetDpiForSystem() as i32;
             let caret = if windows.is_empty() { RECT::default() } else { caret_rect(uia.as_ref(), dpi) };
             lock(mu).latest = Some(Reply { key: job.key, windows, caret });
@@ -371,7 +382,7 @@ unsafe fn layout(dc: HDC, p: &Popup, draw: bool) -> (i32, i32) {
     for (i, item) in p.shown.iter().enumerate() {
         for (text, font, color, gap) in [
             (wide(&(i + 1).to_string()), p.number_font, c.number, gap_number),
-            (wide(item), p.text_font, c.text, if i + 1 < p.shown.len() { gap_item } else { 0 }),
+            (wide(&vimek_core::suggest::proper_case(item)), p.text_font, c.text, if i + 1 < p.shown.len() { gap_item } else { 0 }),
         ] {
             SelectObject(dc, font.into());
             let mut size = Default::default();
@@ -581,7 +592,7 @@ pub fn changed(run: &SuggestRun) {
         hide();
         return;
     }
-    let job = Job { key: run.request_key(), context: run.context(), screen: run.window(), raw: run.raw() };
+    let job = Job { key: run.request_key(), context: run.context(), screen: run.window(), raw: run.model_raw() };
     let (mu, cv) = client();
     let mut s = lock(mu);
     if job.key == s.wanted {
@@ -599,11 +610,11 @@ pub fn changed(run: &SuggestRun) {
 
 /// Snapshot an explicit digit choice before the run is replaced. No network on the hook thread.
 pub fn selected(run: &SuggestRun, candidate: &str) {
-    if candidate.is_empty() || run.raw().is_empty() { return; }
+    if candidate.is_empty() || run.model_raw().is_empty() { return; }
     let (mu, cv) = client();
     let mut s = lock(mu);
     if s.selections.len() >= 64 { s.selections.pop_front(); }
-    s.selections.push_back(Selection { context: run.context(), raw: run.raw(), candidate: candidate.into() });
+    s.selections.push_back(Selection { context: run.context(), raw: run.model_raw(), candidate: candidate.into() });
     cv.notify_all();
 }
 

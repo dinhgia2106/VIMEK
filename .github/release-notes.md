@@ -1,8 +1,14 @@
 VIMEK là bộ gõ tiếng Việt cho Windows, do GrazT phát triển, viết bằng Rust.
 
-**VIMEK 1.0.0: gợi ý dấu bằng AI chạy ngay trong VIMEK.**
+**VIMEK 1.1.0: chọn gợi ý rồi gõ tiếp, mượt hơn.**
 
-- Gõ liền không dấu, không cách rồi chọn gợi ý bằng phím 1-5: `xinchao` → `xin chào`, `homnaytroidepqua` → `hôm nay trời đẹp quá`. Esc giữ chữ đã gõ, Space vẫn là dấu cách.
+- Chọn một gợi ý xong, VIMEK tự gõ thêm dấu cách để bạn gõ tiếp. Gõ dấu câu (`.` `,` `;` `:` `!` `?` `)`) ngay sau đó thì dấu câu thay vào chỗ dấu cách: `xin chào.` chứ không phải `xin chào .`. Lỡ bấm Space thì cũng không thành hai dấu cách.
+- "Việt Nam" được viết hoa trong gợi ý và khi gõ vào: `yeuvietnam` → `yêu Việt Nam`.
+- Sửa lỗi model đọc chữ `w` thành `ww` (với Telex, muốn có chữ `w` thì gõ `ww`); nay model đọc đúng chữ đang hiện trên màn hình.
+
+**Gợi ý dấu bằng AI chạy ngay trong VIMEK** (từ 1.0.0):
+
+- Gõ liền không dấu, không cách rồi chọn gợi ý bằng phím 1-5: `xinchao` → `xin chào`, `homnaytroidepqua` → `hôm nay trời đẹp quá`. Esc giữ chữ đã gõ.
 - Model chạy thẳng trong VIMEK qua ONNX Runtime, mỗi gợi ý vài chục mili giây, không cần server hay Python và không gửi gì ra ngoài. Server Python đi kèm chỉ dùng khi backend native không khởi động được.
 - Bộ model OmniIME mới: tách từ (boundary v2), gắn dấu (tagger large) và mô hình ngôn ngữ âm tiết.
 - Bật trong bảng điều khiển, mục "Gợi ý dấu và tách từ" (tắt mặc định). Chỉ có ở bản x64; bản x86 cần tự chạy server của [vi-restore-llm](https://github.com/dinhgia2106/vi-restore-llm) ở cổng 8765.
