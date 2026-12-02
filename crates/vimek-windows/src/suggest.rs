@@ -60,6 +60,8 @@ struct Job {
     context: String,
     screen: String,
     raw: String,
+    /// The control with the keyboard focus when the chunk was typed.
+    focus: isize,
 }
 
 #[derive(Clone, Default)]
@@ -234,6 +236,33 @@ unsafe fn uia_caret(uia: &IUIAutomation) -> Option<RECT> {
     rect.map(|r| RECT { right: r.left + 1, ..r })
 }
 
+/// Whether the element with the keyboard focus is a password field; `None` when UI Automation
+/// cannot tell.
+unsafe fn focused_is_password(uia: &IUIAutomation) -> Option<bool> {
+    uia.GetFocusedElement().and_then(|e| e.CurrentIsPassword()).ok().map(|p| p.as_bool())
+}
+
+/// The window with the keyboard focus in the foreground application, and its class name.
+/// Neither call sends a message, so this never waits on a busy application.
+pub fn focused_control() -> (isize, String) {
+    unsafe {
+        let foreground = GetForegroundWindow();
+        let mut info = GUITHREADINFO { cbSize: std::mem::size_of::<GUITHREADINFO>() as u32, ..Default::default() };
+        if GetGUIThreadInfo(GetWindowThreadProcessId(foreground, None), &mut info).is_err() || info.hwndFocus.is_invalid() {
+            return (0, String::new());
+        }
+        let mut class = [0u16; 256];
+        let n = windows::Win32::UI::WindowsAndMessaging::GetClassNameW(info.hwndFocus, &mut class) as usize;
+        (info.hwndFocus.0 as isize, String::from_utf16_lossy(&class[..n]))
+    }
+}
+
+/// Window classes that are edit controls, where style bit 0x20 is `ES_PASSWORD`.
+pub fn is_edit_class(class: &str) -> bool {
+    let c = class.to_ascii_lowercase();
+    c == "edit" || c.starts_with("richedit") || (c.starts_with("windowsforms") && c.contains(".edit.")) || c.ends_with("edit")
+}
+
 /// Screen rectangle of the caret in the foreground window; the mouse position if unknown.
 unsafe fn caret_rect(uia: Option<&IUIAutomation>, dpi: i32) -> RECT {
     if let Some(r) = uia.and_then(|u| uia_caret(u)) {
@@ -304,6 +333,19 @@ fn worker_loop() {
                 continue;
             }
             let Some(job) = job else { continue };
+            // Send only the newest request, typed in the control that still has the focus, and
+            // never from a password field (browsers and modern apps report it through UI
+            // Automation; when UI Automation cannot tell, nothing is sent).
+            let current = lock(mu).wanted == job.key && focused_control().0 == job.focus;
+            let password = uia.as_ref().is_some_and(|u| focused_is_password(u) != Some(false));
+            if !current || password {
+                lock(mu).latest = Some(Reply { key: job.key, windows: Vec::new(), caret: RECT::default() });
+                let window = popup();
+                if !window.is_invalid() {
+                    let _ = PostMessageW(Some(window), WM_SUGGEST_REPLY, WPARAM(0), LPARAM(0));
+                }
+                continue;
+            }
             let body = chunk_json(&job.context, &job.screen, &job.raw, REQUEST_K);
             #[cfg(feature = "native-onnx")]
             let native_result = native.as_mut().map(|b| b.suggest(&job.context, &job.screen, &job.raw, REQUEST_K));
@@ -569,6 +611,7 @@ pub fn hide() {
     {
         let mut s = lock(&client().0);
         s.wanted.clear();
+        s.queued = None;
     }
     let window = popup();
     if visible() {
@@ -592,7 +635,13 @@ pub fn changed(run: &SuggestRun) {
         hide();
         return;
     }
-    let job = Job { key: run.request_key(), context: run.context(), screen: run.window(), raw: run.model_raw() };
+    let job = Job {
+        key: run.request_key(),
+        context: run.context(),
+        screen: run.window(),
+        raw: run.model_raw(),
+        focus: focused_control().0,
+    };
     let (mu, cv) = client();
     let mut s = lock(mu);
     if job.key == s.wanted {
@@ -812,6 +861,16 @@ mod tests {
         // Selection stays tied to the popup the user actually saw.
         let current = vec!["tôi đi học".into()];
         assert_eq!(candidates_for("current", "current", "current", &current), current);
+    }
+
+    #[test]
+    fn edit_classes() {
+        for class in ["Edit", "RichEdit20W", "RICHEDIT50W", "WindowsForms10.EDIT.app.0.141b42a_r6_ad1", "TEdit"] {
+            assert!(is_edit_class(class), "{class}");
+        }
+        for class in ["Button", "Static", "ListBox", "Scintilla", "EditorWindow"] {
+            assert!(!is_edit_class(class), "{class}");
+        }
     }
 
     #[test]

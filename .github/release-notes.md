@@ -1,6 +1,10 @@
 VIMEK là bộ gõ tiếng Việt cho Windows, do GrazT phát triển, viết bằng Rust.
 
-**VIMEK 1.1.1: gõ liền cả dấu câu.**
+**VIMEK 1.1.2: gợi ý AI không chạy trong ô mật khẩu.**
+
+- Những gì gõ vào ô nhập mật khẩu không được gửi cho model, không hiện gợi ý và không được ghi vào lịch sử học. Ô mật khẩu Win32 được nhận ra ngay khi gõ; ô mật khẩu trong trình duyệt và ứng dụng hiện đại được nhận ra qua UI Automation. Gõ Telex trong ô mật khẩu vẫn như cũ.
+
+**Từ 1.1.1: gõ liền cả dấu câu.**
 
 - Gợi ý AI nhận cả dấu câu gõ liền trong cụm: `xinchao,toilaGia` → `xin chào, tôi là Gia`. Trước đây dấu phẩy làm mất phần đã gõ trước nó.
 

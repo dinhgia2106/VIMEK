@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2 (2026-12-03)
+
+- Gợi ý AI không chạy trong ô nhập mật khẩu: những gì gõ vào đó không được gửi cho model, không hiện gợi ý và không được ghi vào lịch sử học. Ô mật khẩu Win32 được nhận ra ngay khi gõ; ô mật khẩu trong trình duyệt và ứng dụng hiện đại được nhận ra qua UI Automation.
+
 ## 1.1.1 (2026-12-03)
 
 - Gợi ý AI: dấu câu gõ liền trong cụm không còn làm mất cụm: `xinchao,toilaGia` → `xin chào, tôi là Gia` (model tự thêm dấu cách sau dấu câu và giữ chữ hoa).

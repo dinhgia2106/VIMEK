@@ -38,6 +38,8 @@ struct HookState {
     run: SuggestRun,
     /// A space VIMEK typed after a chosen suggestion; a punctuation mark typed next replaces it.
     auto_space: bool,
+    /// The control the suggestion run was typed in: a new one starts a new run.
+    focus: isize,
     /// `--test-input`: handle only keys carrying the test tag, let physical keys through.
     test_input: bool,
 }
@@ -64,6 +66,7 @@ impl HookState {
             english_app: false,
             run: SuggestRun::new(),
             auto_space: false,
+            focus: 0,
             test_input,
         }
     }
@@ -283,7 +286,16 @@ impl HookState {
 
     /// Mirrors what reaches the screen into the suggestion run.
     fn track_suggest(&mut self, key: Key, out: &Output) {
-        if !self.suggest_active() {
+        let password = self.suggest_active() && {
+            let (focus, password) = focus_state();
+            if focus != self.focus {
+                // The application moved the focus itself (one box per digit of a code, ...).
+                self.focus = focus;
+                self.reset_suggest();
+            }
+            password
+        };
+        if !self.suggest_active() || password {
             if !self.run.is_empty() {
                 self.reset_suggest();
             }
@@ -323,6 +335,30 @@ fn emit(inputs: &[windows::Win32::UI::Input::KeyboardAndMouse::INPUT]) {
 fn caps_lock() -> bool {
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CAPITAL};
     unsafe { GetKeyState(VK_CAPITAL.0 as i32) & 1 != 0 }
+}
+
+/// The focused control, and whether it is a classic password edit box (`ES_PASSWORD`). Browsers
+/// and modern apps are checked through UI Automation by the suggestion worker instead.
+#[cfg(not(test))]
+fn focus_state() -> (isize, bool) {
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, GWL_STYLE};
+    const ES_PASSWORD: i32 = 0x20;
+    let (focus, class) = suggest::focused_control();
+    let password = focus != 0
+        && suggest::is_edit_class(&class)
+        && unsafe { GetWindowLongW(HWND(focus as *mut _), GWL_STYLE) } & ES_PASSWORD != 0;
+    (focus, password)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Tests pretend the focus is in a password field.
+    static PASSWORD_FOCUS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+fn focus_state() -> (isize, bool) {
+    (0, PASSWORD_FOCUS.with(|p| p.get()))
 }
 
 /// Clears modifier bits whose keys are not physically down any more.

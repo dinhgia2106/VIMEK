@@ -284,3 +284,18 @@ fn punctuation_stays_in_the_suggestion_chunk() {
     assert!(f.hook.run.is_empty());
     crate::suggest::hide();
 }
+
+#[test]
+fn password_fields_get_no_suggestions() {
+    let mut f = Field::new(Settings { ai_suggest: true, ..settings() });
+    f.type_text("xin");
+    assert_eq!(f.hook.run.window(), "xin");
+    PASSWORD_FOCUS.with(|p| p.set(true));
+    f.type_text("chao");
+    let kept = f.hook.run.is_empty();
+    PASSWORD_FOCUS.with(|p| p.set(false));
+    crate::suggest::hide();
+    // Nothing typed in the field is kept for a suggestion request; typing itself is unchanged.
+    assert!(kept);
+    assert_eq!(f.text(), "xinchao");
+}
