@@ -290,7 +290,9 @@ impl HookState {
             return;
         }
         match key {
-            Key::Char(c) if c.is_alphanumeric() || c == ' ' || matches!(c, '[' | ']' | '{' | '}') => {
+            // Punctuation typed inside an unspaced chunk stays in it: the model reads
+            // `xinchao,toilaGia` as `xin chào, tôi là Gia`.
+            Key::Char(c) if c.is_alphanumeric() || c == ' ' || c.is_ascii_punctuation() => {
                 self.run.key(c);
                 self.run.erase(out.backspaces);
                 self.run.append_str(&out.text);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 (2026-12-03)
+
+- Gợi ý AI: dấu câu gõ liền trong cụm không còn làm mất cụm: `xinchao,toilaGia` → `xin chào, tôi là Gia` (model tự thêm dấu cách sau dấu câu và giữ chữ hoa).
+
 ## 1.1.0 (2026-12-03)
 
 - Gợi ý AI: chọn một gợi ý xong VIMEK tự gõ thêm dấu cách để gõ tiếp; nếu phím ngay sau đó là dấu câu (`.` `,` `;` `:` `!` `?` `)`…) thì dấu câu thay vào chỗ dấu cách đó (`xin chào.` thay vì `xin chào .`). Lỡ bấm Space ngay sau khi chọn thì không bị thành hai dấu cách.

@@ -1,6 +1,10 @@
 VIMEK là bộ gõ tiếng Việt cho Windows, do GrazT phát triển, viết bằng Rust.
 
-**VIMEK 1.1.0: chọn gợi ý rồi gõ tiếp, mượt hơn.**
+**VIMEK 1.1.1: gõ liền cả dấu câu.**
+
+- Gợi ý AI nhận cả dấu câu gõ liền trong cụm: `xinchao,toilaGia` → `xin chào, tôi là Gia`. Trước đây dấu phẩy làm mất phần đã gõ trước nó.
+
+**Từ 1.1.0: chọn gợi ý rồi gõ tiếp, mượt hơn.**
 
 - Chọn một gợi ý xong, VIMEK tự gõ thêm dấu cách để bạn gõ tiếp. Gõ dấu câu (`.` `,` `;` `:` `!` `?` `)`) ngay sau đó thì dấu câu thay vào chỗ dấu cách: `xin chào.` chứ không phải `xin chào .`. Lỡ bấm Space thì cũng không thành hai dấu cách.
 - "Việt Nam" được viết hoa trong gợi ý và khi gõ vào: `yeuvietnam` → `yêu Việt Nam`.

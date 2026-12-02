@@ -268,3 +268,19 @@ fn telex_brackets_after_a_suggestion_are_letters() {
     f.tap(0xDD); // `]`: ư in Telex
     assert_eq!(f.text(), "xin chào ư");
 }
+
+#[test]
+fn punctuation_stays_in_the_suggestion_chunk() {
+    let mut f = Field::new(Settings { ai_suggest: true, ..settings() });
+    f.type_text("Hello xinchao");
+    f.tap(0xBC); // `,`
+    f.type_text("toilaGia");
+    assert_eq!(f.text(), "Hello xinchao,toilaGia");
+    assert_eq!(f.hook.run.window(), "xinchao,toilaGia");
+    assert_eq!(f.hook.run.model_raw(), "xinchao,toilaGia");
+    assert_eq!(f.hook.run.context(), "Hello ");
+    // Enter still ends everything.
+    f.tap(0x0D);
+    assert!(f.hook.run.is_empty());
+    crate::suggest::hide();
+}
