@@ -143,7 +143,7 @@
       typed: "homnaytroidepqua",
       candidates: ["hôm nay trời đẹp quá", "hôm nay trời đẹp qua", "hôm này trời đẹp quá", "hôm nay trôi đẹp quá", "hôm nay trời dẹp quá"],
     },
-    { before: "Tôi ", typed: "yeuvietnam", candidates: ["yêu Việt Nam", "yêu vietnam", "yêu viêt nam", "yếu Việt Nam", "yêu viết nam"] },
+    { before: "Tôi ", typed: "yeuVietNam", candidates: ["yêu Việt Nam", "yêu VietNam", "yếu Việt Nam", "yêu Viêt Nam", "yêu ViệtNam"] },
   ];
 
   const getPreference = (key) => {
