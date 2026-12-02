@@ -3,342 +3,264 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#f6f5f0" />
+    <meta name="theme-color" content="#fbfbfa" />
     <meta
       name="description"
-      content="VIMEK is a free Vietnamese input method for Windows. Familiar typing, a quiet interface, and an easy switch between languages."
+      content="VIMEK is a Vietnamese input method for Windows. Type without accents or spaces and an on-device model puts them back: xinchao becomes xin chào."
     />
-    <meta property="og:title" content="VIMEK — Vietnamese. Naturally." />
+    <meta property="og:title" content="VIMEK — Vietnamese input with on-device AI" />
     <meta
       property="og:description"
-      content="A Vietnamese input method for Windows that feels right at home. Free for noncommercial use, source on GitHub."
+      content="Type without accents or spaces. VIMEK suggests the Vietnamese text, on your computer, in tens of milliseconds."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://dinhgia2106.github.io/VIMEK/" />
     <link rel="canonical" href="https://dinhgia2106.github.io/VIMEK/" />
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-    <link
-      rel="preload"
-      href="fonts/Lora-Regular.ttf"
-      as="font"
-      type="font/ttf"
-      crossorigin
-    />
     <link rel="stylesheet" href="styles.css" />
     <script src="app.js" defer></script>
-    <title>VIMEK — Vietnamese. Naturally.</title>
+    <title>VIMEK — Vietnamese input with on-device AI</title>
   </head>
   <body data-release-channel="{{RELEASE_CHANNEL}}">
     <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
-    <header class="header wrap">
-      <a class="brand" href="./" aria-label="VIMEK home"
-        ><span class="brand-icon" aria-hidden="true"
-          ><svg viewBox="0 0 64 64">
-            <polygon points="14,13 23,13 32,40 41,13 50,13 36,51 28,51" transform="translate(32 32) scale(1.0442) translate(-32 -32)" /></svg></span
-        >VIMEK</a
-      >
-      <nav aria-label="Main navigation" data-i18n-aria="navigation">
-        <a class="nav-link" href="#features" data-i18n="features">Features</a>
-        <a class="nav-link" href="#download" data-i18n="download">Download</a>
-        <a
-          class="nav-link source-nav"
-          href="https://github.com/dinhgia2106/VIMEK"
-          >GitHub <span aria-hidden="true">↗</span></a
+
+    <header class="header">
+      <div class="wrap header-row">
+        <a class="brand" href="./" aria-label="VIMEK"
+          ><span class="mark" aria-hidden="true"
+            ><svg viewBox="0 0 64 64">
+              <polygon
+                points="14,13 23,13 32,40 41,13 50,13 36,51 28,51"
+                transform="translate(32 32) scale(1.0442) translate(-32 -32)"
+              /></svg></span
+          >VIMEK</a
         >
-        <div
-          class="language"
-          role="group"
-          aria-label="Language"
-          data-i18n-aria="language"
-        >
-          <button type="button" data-language="en" aria-pressed="true">
-            EN</button
-          ><span aria-hidden="true">/</span
-          ><button type="button" data-language="vi" aria-pressed="false">
-            VI
+        <nav aria-label="Main navigation" data-i18n-aria="navigation">
+          <a href="#ai" data-i18n="navAi">AI suggestions</a>
+          <a href="#features" data-i18n="navFeatures">Features</a>
+          <a href="#download" data-i18n="navDownload">Download</a>
+          <a href="https://github.com/dinhgia2106/VIMEK">GitHub</a>
+        </nav>
+        <div class="header-tools">
+          <div class="language" role="group" aria-label="Language" data-i18n-aria="language">
+            <button type="button" data-language="vi" aria-pressed="false">VI</button>
+            <button type="button" data-language="en" aria-pressed="true">EN</button>
+          </div>
+          <button class="theme-button" type="button" aria-label="Switch to dark mode">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
+            </svg>
           </button>
         </div>
-        <button
-          class="theme-button"
-          type="button"
-          aria-label="Switch to dark mode"
-          title="Switch to dark mode"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M20.5 14A8.6 8.6 0 0 1 10 3.5 8.6 8.6 0 1 0 20.5 14Z" />
-          </svg>
-        </button>
-      </nav>
+      </div>
     </header>
 
     <main id="main">
       <section class="hero wrap">
         <div class="hero-copy">
-          <a class="release-pill" href="{{RELEASE_URL}}"
-            ><span class="status-dot" aria-hidden="true"></span
-            ><span>{{VERSION}}</span
-            ><span class="pill-divider" aria-hidden="true"></span
-            ><span data-i18n="releaseChannel">{{RELEASE_CHANNEL}}</span
-            ><span aria-hidden="true">↗</span></a
-          >
-          <p class="eyebrow" data-i18n="eyebrow">
-            A LITTLE TOOL. A NATURAL FLOW.
-          </p>
-          <h1>
-            <span data-i18n="headline">Vietnamese.</span><br /><em
-              data-i18n="headlineAccent"
-              >Naturally.</em
+          <p class="release-pill">
+            <a href="{{RELEASE_URL}}"
+              ><span class="dot" aria-hidden="true"></span>VIMEK {{VERSION}}
+              <span data-i18n="releaseNew">— AI suggestions now run inside VIMEK</span></a
             >
-          </h1>
-          <p class="hero-description" data-i18n="description">
-            Your words, without the extra effort. A familiar Vietnamese input
-            method with a quiet interface, for Windows.
           </p>
-          <div class="hero-actions">
-            <a class="button primary hero-download" href="{{WINDOWS_X64_URL}}"
-              ><svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5" /></svg
+          <h1 data-i18n="headline">Type without accents or spaces. VIMEK puts them back.</h1>
+          <p class="lead" data-i18n="lead">
+            A Vietnamese input method for Windows with an AI model that runs on your computer. Type
+            xinchao, pick 1, get xin chào. Nothing you type leaves your machine.
+          </p>
+          <div class="actions">
+            <a class="button primary" data-download="windows-x64" href="{{WINDOWS_X64_URL}}"
+              ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5" /></svg
               ><span data-i18n="downloadWindows">Download for Windows</span></a
-            ><a class="text-link" href="#download"
-              ><span data-i18n="otherPlatforms">All downloads</span
-              ><span aria-hidden="true">↗</span></a
             >
+            <a class="button" href="#ai" data-i18n="seeHow">See how it works</a>
           </div>
-          <p class="hero-note">
-            <span data-i18n="free">Free for noncommercial use</span
-            ><span aria-hidden="true">·</span><span>PolyForm NC</span>
-          </p>
+          <p class="fine" data-i18n="heroFine">Windows 10 and 11 · x64 with AI, x86 without · Free for noncommercial use</p>
         </div>
 
-        <div class="hero-visual">
-          <div class="visual-caption">
-            <span data-i18n="inYourElement">IN YOUR ELEMENT</span
-            ><span aria-hidden="true">01 / VIMEK</span>
-          </div>
-          <div class="app-frame">
-            <div class="frame-bar" aria-hidden="true">
-              <div class="window-dots"><i></i><i></i><i></i></div>
-              <span>VIMEK</span><span class="frame-symbol">⌘</span>
+        <figure class="demo" aria-label="Typing demo" data-i18n-aria="demoLabel">
+          <div class="demo-window">
+            <div class="demo-bar" aria-hidden="true">
+              <span data-i18n="demoTitle">Untitled — Notepad</span>
             </div>
-            <img
-              class="app-screenshot"
-              src="images/dashboard-light.png"
-              width="680"
-              height="589"
-              alt="VIMEK control panel with input methods and Vietnamese/English switching"
-              data-i18n-alt="screenshot"
-            />
+            <div class="demo-body">
+              <p class="demo-line" aria-live="off"
+                ><span class="demo-before"></span
+                ><span class="demo-chunk-wrap"
+                  ><span class="demo-chunk"></span><span class="caret" aria-hidden="true"></span
+                  ><span class="demo-popup" hidden></span></span
+              ></p>
+            </div>
           </div>
-          <div class="floating-switch" aria-hidden="true">
-            <span class="mode-tile"
-              ><svg viewBox="0 0 64 64"><polygon points="14,13 23,13 32,40 41,13 50,13 36,51 28,51" transform="translate(32 32) scale(1.0442) translate(-32 -32)" /></svg></span
-            ><span class="switch-line">⇄</span
-            ><span class="mode-tile muted"
-              ><svg viewBox="0 0 64 64"><polygon points="17,13 48,13 48,20 25,20 25,29 45,29 45,36 25,36 25,44 48,44 48,51 17,51" transform="translate(32 32) scale(1.0442) translate(-32 -32)" /></svg></span>
-          </div>
-          <p class="visual-note">
-            <span class="small-rule" aria-hidden="true"></span
-            ><span data-i18n="visualNote"
-              >Less in the way. More room for your words.</span
-            >
-          </p>
-        </div>
+          <figcaption class="demo-keys" data-i18n-html="demoKeys">
+            <kbd>1</kbd>–<kbd>5</kbd> pick a suggestion · <kbd>Esc</kbd> keep what you typed ·
+            <kbd>Space</kbd> is just a space
+          </figcaption>
+        </figure>
       </section>
 
-      <section
-        class="typing-strip wrap"
-        aria-label="Typing example"
-        data-i18n-aria="typingExample"
-      >
-        <div class="strip-heading">
-          <span class="eyebrow" data-i18n="familiarRhythm"
-            >A FAMILIAR RHYTHM</span
-          ><span data-i18n="sameKeystrokes"
-            >The keystrokes you already know.</span
-          >
-        </div>
-        <div class="typing-example">
-          <code id="example-input">tieengs Vieetj</code
-          ><span class="typing-arrow" aria-hidden="true">→</span
-          ><span id="example-output" lang="vi">tiếng Việt</span>
-        </div>
-        <div
-          class="method-toggle"
-          role="group"
-          aria-label="Example input method"
-          data-i18n-aria="exampleMethod"
-        >
-          <button type="button" data-method="telex" aria-pressed="true">
-            Telex</button
-          ><button type="button" data-method="vni" aria-pressed="false">
-            VNI
-          </button>
+      <section class="ai" id="ai">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 data-i18n="aiTitle">How the suggestions work</h2>
+            <p data-i18n="aiLead">
+              One chunk at a time: whatever you typed since the last space. Telex keeps working as
+              usual; the model only steps in when a chunk has no accents.
+            </p>
+          </div>
+          <ol class="steps">
+            <li>
+              <h3 data-i18n="step1Title">Type the way you think</h3>
+              <p data-i18n="step1Body">
+                Run words together without accents or spaces: homnaytroidepqua. Words you already
+                accent with Telex are left alone.
+              </p>
+              <code class="sample">homnaytroidepqua</code>
+            </li>
+            <li>
+              <h3 data-i18n="step2Title">The model reads it</h3>
+              <p data-i18n="step2Body">
+                It finds the word boundaries, adds the accents and ranks the readings with a
+                Vietnamese syllable language model, in tens of milliseconds.
+              </p>
+              <code class="sample">hôm nay trời đẹp quá</code>
+            </li>
+            <li>
+              <h3 data-i18n="step3Title">You choose</h3>
+              <p data-i18n="step3Body">
+                Up to five readings appear next to the caret. A digit takes one, Esc keeps what you
+                typed, Space types a space as always.
+              </p>
+              <code class="sample"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd></code>
+            </li>
+          </ol>
+
+          <div class="facts">
+            <div>
+              <strong data-i18n="factLocal">On your computer</strong>
+              <span data-i18n="factLocalBody">The model runs inside VIMEK through ONNX Runtime. No account, no internet connection, nothing sent anywhere.</span>
+            </div>
+            <div>
+              <strong data-i18n="factFast">Fast enough to keep typing</strong>
+              <span data-i18n="factFastBody">Suggestions are computed off the keyboard path, in tens of milliseconds on an ordinary laptop.</span>
+            </div>
+            <div>
+              <strong data-i18n="factOff">Off until you want it</strong>
+              <span data-i18n="factOffBody">Turn on “Suggest accents and word breaks” in the control panel. Telex and Unicode, x64 only.</span>
+            </div>
+          </div>
         </div>
       </section>
 
       <section class="features wrap" id="features">
-        <div class="section-heading">
-          <p class="eyebrow" data-i18n="designedForEveryday">
-            DESIGNED FOR EVERYDAY
-          </p>
-          <h2 data-i18n="familiarSimple">
-            Familiar by feel.<br />Simple by design.
-          </h2>
+        <div class="section-head">
+          <h2 data-i18n="featuresTitle">Everything you expect from a Vietnamese keyboard</h2>
+          <p data-i18n="featuresLead">The AI is optional. Underneath is a complete input method, written from scratch in Rust.</p>
         </div>
-        <div class="feature-grid">
-          <article>
-            <span class="feature-number">01 /</span>
-            <h3 data-i18n="typeYourWay">Type your way.</h3>
-            <p data-i18n="typeYourWayBody">
-              Telex, VNI, and two Simple Telex variants. Keep the rhythm you've
-              always used. Experimental AI suggestions add the accents and
-              spaces for you: xinchao → xin chào.
-            </p>
-            <div class="feature-detail">
-              <span>Telex</span><span>VNI</span><span>Simple Telex</span>
-            </div>
-          </article>
-          <article>
-            <span class="feature-number">02 /</span>
-            <h3 data-i18n="oneEasySwitch">One easy switch.</h3>
-            <p data-i18n="oneEasySwitchBody">
-              Hold Ctrl, tap Alt. Switch between Vietnamese and English as often
-              as you need, with an optional system sound.
-            </p>
-            <div class="feature-detail shortcut">
-              <kbd>Ctrl</kbd><span>+</span><kbd>Alt</kbd>
-            </div>
-          </article>
-          <article>
-            <span class="feature-number">03 /</span>
-            <h3 data-i18n="smallDetails">Small details. Less effort.</h3>
-            <p data-i18n="smallDetailsBody">
-              Spell checking that leaves English alone, text expansion,
-              per-app input mode memory and a quiet light or dark interface.
-            </p>
-            <div class="feature-detail">
-              <span class="appearance-dot" aria-hidden="true"></span
-              ><span data-i18n="followsSystem"
-                >Follows your system appearance</span
-              >
-            </div>
-          </article>
+        <div class="feature-layout">
+          <ul class="feature-list">
+            <li>
+              <h3 data-i18n="fMethods">Telex, VNI, Simple Telex</h3>
+              <p data-i18n="fMethodsBody">Accents anywhere in the word; old or modern tone placement (hòa / hoà).</p>
+            </li>
+            <li>
+              <h3 data-i18n="fSpell">English stays English</h3>
+              <p data-i18n="fSpellBody">Spell checking puts back the keys of words that are not Vietnamese: windows, what, were.</p>
+            </li>
+            <li>
+              <h3 data-i18n="fSwitch">One switch</h3>
+              <p data-i18n="fSwitchBody">Hold Ctrl and tap Alt, or choose your own shortcut. VIMEK can remember the mode per app.</p>
+            </li>
+            <li>
+              <h3 data-i18n="fCharsets">Every common charset</h3>
+              <p data-i18n="fCharsetsBody">Unicode, combining, CP1258, TCVN3, VNI Windows; convert text and the clipboard, VIQR included.</p>
+            </li>
+            <li>
+              <h3 data-i18n="fMacros">Text expansion</h3>
+              <p data-i18n="fMacrosBody">Short abbreviations for long phrases, with import and export.</p>
+            </li>
+            <li>
+              <h3 data-i18n="fLight">Small and quiet</h3>
+              <p data-i18n="fLightBody">One program. The part that stays running is tiny; the control panel opens only when you need it.</p>
+            </li>
+          </ul>
+          <figure class="screenshot">
+            <img
+              class="app-screenshot"
+              src="images/dashboard-light.png"
+              width="916"
+              height="679"
+              loading="lazy"
+              alt="The VIMEK control panel"
+              data-i18n-alt="screenshot"
+            />
+          </figure>
         </div>
       </section>
 
-      <section class="download-section" id="download">
+      <section class="download" id="download">
         <div class="wrap">
-          <div class="download-heading">
-            <div>
-              <p class="eyebrow" data-i18n="makeYourselfAtHome">
-                MAKE YOURSELF AT HOME
-              </p>
-              <h2 data-i18n="readyWhenYouAre">Ready when you are.</h2>
-            </div>
-            <a class="text-link" href="{{RELEASE_URL}}"
-              ><span data-i18n="releaseNotes">Release notes</span
-              ><span aria-hidden="true">↗</span></a
-            >
+          <div class="section-head">
+            <h2 data-i18n="downloadTitle">Download VIMEK</h2>
+            <p>
+              <span data-i18n="downloadLead">Unzip the whole folder and run VIMEK.</span>
+              <a href="{{RELEASE_URL}}" data-i18n="releaseNotes">Release notes</a>
+            </p>
           </div>
           <div class="download-grid">
-            <article class="download-card">
-              <div class="platform-title">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    d="m3 5 8-1v7H3Zm10-1 8-1v8h-8ZM3 13h8v7l-8-1Zm10 0h8v8l-8-1Z"
-                  />
-                </svg>
-                <h3>Windows</h3>
-                <span class="platform-kind">x64 / x86</span>
+            <article class="download-card main">
+              <div class="card-head">
+                <h3>Windows x64</h3>
+                <span class="badge" data-i18n="withAi">With AI suggestions</span>
               </div>
-              <p data-i18n="windowsDescription">
-                Unzip, open VIMEK, and start typing.
-              </p>
-              <a
-                class="button primary"
-                data-download="windows-x64"
-                href="{{WINDOWS_X64_URL}}"
-                ><span data-i18n="downloadX64">Download for Windows x64</span
-                ><span aria-hidden="true">↓</span></a
+              <p data-i18n="x64Body">For almost every PC. Includes the AI model, ONNX Runtime and everything it needs.</p>
+              <a class="button primary" data-download="windows-x64" href="{{WINDOWS_X64_URL}}"
+                ><span data-i18n="downloadX64">Download x64</span></a
               >
-              <div class="card-bottom">
-                <span>{{WINDOWS_X64_SIZE}} · ZIP</span
-                ><a
-                  data-download="windows-x86"
-                  href="{{WINDOWS_X86_URL}}"
-                  data-i18n="windows32"
-                  >Windows 32-bit (x86) ↗</a
-                >
+              <span class="size">{{WINDOWS_X64_SIZE}} · ZIP</span>
+            </article>
+            <article class="download-card">
+              <div class="card-head">
+                <h3>Windows x86</h3>
+                <span class="badge muted" data-i18n="withoutAi">Without AI suggestions</span>
               </div>
+              <p data-i18n="x86Body">For 32-bit Windows. The full input method, without the model.</p>
+              <a class="button" data-download="windows-x86" href="{{WINDOWS_X86_URL}}"
+                ><span data-i18n="downloadX86">Download x86</span></a
+              >
+              <span class="size">{{WINDOWS_X86_SIZE}} · ZIP</span>
             </article>
           </div>
-          <div class="release-meta">
-            <span
-              ><span class="status-dot" aria-hidden="true"></span>{{VERSION}} ·
-              <span data-i18n="releaseChannel">{{RELEASE_CHANNEL}}</span></span
-            >
-            <div>
-              <a href="{{SOURCE_URL}}" data-i18n="sourceCode">Source code ↗</a
-              ><a href="{{CHECKSUM_URL}}" data-i18n="checksums"
-                >SHA-256 checksums ↗</a
-              >
-            </div>
+          <div class="download-notes">
+            <p data-i18n="signingNote">
+              VIMEK is not code-signed yet, so Windows may show a security warning. Check that the
+              download comes from this site or GitHub before running it.
+            </p>
+            <p data-i18n="setupNote">
+              Select the ENG keyboard and turn off other Vietnamese input methods to avoid conflicts.
+            </p>
+            <p class="links">
+              <span>{{VERSION}} · <span data-i18n="releaseChannel">{{RELEASE_CHANNEL}}</span></span>
+              <a href="{{SOURCE_URL}}" data-i18n="sourceCode">Source code</a>
+              <a href="{{CHECKSUM_URL}}" data-i18n="checksums">SHA-256 checksums</a>
+            </p>
           </div>
-          <details class="install-note">
-            <summary data-i18n="firstTime">Before your first launch</summary>
-            <div>
-              <p data-i18n="signingNote">
-                VIMEK is currently unsigned, so Windows may show a security
-                warning. Check the download source and the exact warning before
-                proceeding.
-              </p>
-              <p data-i18n="setupNote">
-                Unzip the whole folder and open VIMEK. Select the ENG keyboard
-                and turn off other Vietnamese input methods to avoid conflicts.
-              </p>
-              <a
-                href="https://github.com/dinhgia2106/VIMEK/issues"
-                data-i18n="reportIssue"
-                >Something not working? Report an issue ↗</a
-              >
-            </div>
-          </details>
         </div>
-      </section>
-
-      <section class="closing wrap">
-        <span class="eyebrow" data-i18n="builtInTheOpen"
-          >BUILT IN THE OPEN</span
-        >
-        <h2 data-i18n="yourWords">Your words. Your way.</h2>
-        <p data-i18n="openSourceBody">
-          Free to use, open to explore. Help shape what VIMEK becomes next.
-        </p>
-        <a class="text-link" href="https://github.com/dinhgia2106/VIMEK"
-          ><span data-i18n="exploreGithub">Explore on GitHub</span
-          ><span aria-hidden="true">↗</span></a
-        >
       </section>
     </main>
 
-    <footer class="footer wrap">
-      <a class="brand footer-brand" href="./">VIMEK</a
-      ><span
-        ><span data-i18n="madeBy">Made by</span>
-        <a href="https://github.com/dinhgia2106">GrazT</a></span
-      >
-      <div>
-        <a href="https://github.com/dinhgia2106/VIMEK/blob/main/LICENSE.md"
-          >PolyForm NC</a
-        ><a
-          href="https://github.com/dinhgia2106/VIMEK/blob/main/NOTICE.md"
-          data-i18n="credits"
-          >Credits</a
-        ><a
-          href="https://github.com/dinhgia2106/VIMEK/issues"
-          data-i18n="feedback"
-          >Feedback ↗</a
+    <footer class="footer">
+      <div class="wrap footer-row">
+        <span
+          ><span data-i18n="madeBy">Made by</span>
+          <a href="https://github.com/dinhgia2106">GrazT</a></span
         >
+        <span class="footer-links">
+          <a href="https://github.com/dinhgia2106/VIMEK/blob/main/LICENSE.md">PolyForm Noncommercial</a>
+          <a href="https://github.com/dinhgia2106/VIMEK/blob/main/NOTICE.md" data-i18n="credits">Credits</a>
+          <a href="https://github.com/dinhgia2106/VIMEK/issues" data-i18n="feedback">Report an issue</a>
+        </span>
       </div>
     </footer>
   </body>

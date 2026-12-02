@@ -32,7 +32,3 @@ license texts in `native-licenses/`. Its generated Unicode property/mapping tabl
 Unicode Character Database, as documented in `crates/vimek-onnx/src/unicode.rs`.
 The Unicode permission notice is in `crates/vimek-onnx/UNICODE-LICENSE.txt` and is copied into
 native build packages.
-
-The website includes unmodified [Lora](https://github.com/google/fonts/tree/main/ofl/lora)
-font files. Copyright 2011 The Lora Project Authors, with Reserved Font Name "Lora". These fonts
-use the SIL Open Font License 1.1; see [site/fonts/OFL.txt](site/fonts/OFL.txt).

@@ -59,6 +59,7 @@ const values = {
   SOURCE_URL: source.browser_download_url,
   CHECKSUM_URL: checksums.browser_download_url,
   WINDOWS_X64_SIZE: size(windows64),
+  WINDOWS_X86_SIZE: size(windows32),
 };
 const escape = (value) =>
   String(value).replace(
