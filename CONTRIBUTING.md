@@ -35,15 +35,17 @@ Thay đổi hook hoặc giao diện cần được thử trên hệ điều hàn
 VIMEK đánh số theo [SemVer](https://semver.org/lang/vi/): `MAJOR.MINOR.PATCH`.
 [version.json](version.json) là nguồn duy nhất; không sửa số phiên bản bằng tay ở chỗ khác.
 
-Trước 1.0 (giai đoạn alpha hiện nay):
+Từ 1.0.0:
 
-- **MINOR** (`0.2.0` → `0.3.0`): có tính năng mới hoặc hành vi người dùng thấy được thay đổi
-  (phím tắt, mặc định, cấu hình cũ cần chuyển đổi).
-- **PATCH** (`0.2.0` → `0.2.1`): chỉ sửa lỗi, không thêm tính năng.
-- **MAJOR** lên `1.0.0` khi VIMEK đủ ổn định để dùng hằng ngày: bản phát hành có chữ ký số,
-  không còn thay đổi lớn về cách gõ.
-- Hậu tố `-rc.N` (`0.3.0-rc.1`) chỉ dùng khi cần cho người khác thử trước một bản MINOR, và
-  chỉ vài bản. Không dùng chuỗi `-alpha.N` kéo dài; bản có hậu tố được đánh dấu pre-release.
+- **PATCH** (`1.0.0` → `1.0.1`): chỉ sửa lỗi. Không thêm tính năng, không đổi mặc định; cùng chuỗi
+  phím vẫn ra cùng kết quả (trừ khi kết quả cũ là lỗi).
+- **MINOR** (`1.0.0` → `1.1.0`): thêm tính năng hoặc tuỳ chọn mà vẫn tương thích ngược: cài đặt và
+  tệp gõ tắt cũ vẫn đọc được, cách gõ cũ vẫn cho kết quả cũ. Đổi bộ model gợi ý AI cũng là MINOR.
+- **MAJOR** (`1.x` → `2.0.0`): thay đổi phá vỡ: cùng chuỗi phím ra kết quả khác theo mặc định, cài
+  đặt hoặc gõ tắt cũ không còn đọc được, bỏ tính năng, đổi giấy phép hoặc yêu cầu hệ thống.
+- Hậu tố `-rc.N` (`1.1.0-rc.1`) chỉ dùng khi cần cho người khác thử trước, và chỉ vài bản; bản có
+  hậu tố được đánh dấu pre-release.
+- Không tăng số khi chỉ đổi tài liệu, website, CI hay test mà không phát hành.
 
 Quy trình phát hành:
 

@@ -8,11 +8,14 @@ on:
 permissions:
   contents: read
 env:
-  # Bundled AI suggestion server: vi-restore-llm code and the models built from it
-  # (release asset of this repository, see scripts/build-suggest-server.ps1).
+  # AI suggestions (x64): OmniIME models (release asset of this repository) run natively inside
+  # VIMEK through ONNX Runtime; the bundled vi-restore-llm server is the fallback.
   VIRESTORE_REF: 070195d9891a5d23ee3d378eb32763ea9f649cac
-  SUGGEST_MODELS_TAG: suggest-models-1
-  SUGGEST_MODELS_SHA256: 1EFB3044FD67825519071952243090255CB9A82E1B5280877ED6167453DF3FA4
+  SUGGEST_MODELS_TAG: suggest-models-2
+  SUGGEST_MODELS_FILE: vimek-suggest-models-2.zip
+  SUGGEST_MODELS_SHA256: 748A819AB89265A92ADFF2065C5917B3ED69ADD1A5EFBEE5FE440A092857209E
+  ORT_VERSION: 1.24.4
+  ORT_SHA256: 4B978D5065B85E7004B6C6F60CA494BD978FBE6836CBF0A0B52D82B61AB99638
 jobs:
   windows:
     runs-on: windows-latest
@@ -31,13 +34,24 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
-      - name: Test and build (Rust)
-        shell: pwsh
-        run: ./scripts/build-windows.ps1 -Platform ${{ matrix.platform }}
-      - name: Test optional native backend
+      - name: Download ONNX Runtime (official NuGet package)
         if: matrix.platform == 'x64'
         shell: pwsh
-        run: ./scripts/build-windows.ps1 -Platform x64 -NativeOnnx -TestsOnly
+        run: |
+          New-Item -ItemType Directory -Force .build | Out-Null
+          $nupkg = ".build/onnxruntime.$env:ORT_VERSION.nupkg"
+          Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/$env:ORT_VERSION/microsoft.ml.onnxruntime.$env:ORT_VERSION.nupkg" -OutFile $nupkg
+          $hash = (Get-FileHash $nupkg -Algorithm SHA256).Hash
+          if ($hash -ne $env:ORT_SHA256) { throw "ONNX Runtime package hash $hash does not match." }
+          Expand-Archive $nupkg -DestinationPath .build/ort
+      - name: Test and build (Rust)
+        shell: pwsh
+        run: |
+          if ('${{ matrix.platform }}' -eq 'x64') {
+            ./scripts/build-windows.ps1 -Platform x64 -NativeOnnx -OnnxRuntimePackage .build/ort
+          } else {
+            ./scripts/build-windows.ps1 -Platform x86
+          }
       # AI suggestion server, bundled with the x64 package only (onnxruntime has no 32-bit build).
       - name: Check out vi-restore-llm
         if: matrix.platform == 'x64'
@@ -56,11 +70,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download $env:SUGGEST_MODELS_TAG -p vimek-suggest-models-1.zip -D .build -R $env:GITHUB_REPOSITORY
-          $hash = (Get-FileHash .build/vimek-suggest-models-1.zip -Algorithm SHA256).Hash
+          gh release download $env:SUGGEST_MODELS_TAG -p $env:SUGGEST_MODELS_FILE -D .build -R $env:GITHUB_REPOSITORY
+          $hash = (Get-FileHash ".build/$env:SUGGEST_MODELS_FILE" -Algorithm SHA256).Hash
           if ($hash -ne $env:SUGGEST_MODELS_SHA256) { throw "Model archive hash $hash does not match." }
-          Expand-Archive .build/vimek-suggest-models-1.zip -DestinationPath .build/models
-          ./scripts/build-suggest-server.ps1 -Virestore .build/vi-restore-llm -Models .build/models
+          Expand-Archive ".build/$env:SUGGEST_MODELS_FILE" -DestinationPath .build/models
+          ./scripts/build-suggest-server.ps1 -Virestore .build/vi-restore-llm -Models .build/models -Omni
       - name: Package Windows
         shell: pwsh
         run: |

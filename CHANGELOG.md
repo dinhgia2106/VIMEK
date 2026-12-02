@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0 (2026-12-03)
+
+- Gợi ý dấu bằng AI chạy thẳng trong VIMEK (Rust + ONNX Runtime 1.24), không cần server Python: gõ liền không dấu, không cách (`xinchao` → `xin chào`, `homnaytroidepqua` → `hôm nay trời đẹp quá`), mỗi gợi ý vài chục mili giây. Bản x64 kèm ONNX Runtime và bộ model OmniIME mới (boundary v2, tagger large, mô hình ngôn ngữ âm tiết); server Python đi kèm chỉ còn là đường dự phòng khi backend native không khởi động được.
+- Bộ model gợi ý mới thay cho bộ cũ (`suggest-models-2`). Gói x64 lớn hơn vì có thêm mô hình ngôn ngữ và ONNX Runtime.
+- Phiên bản 1.0.0: từ bản này VIMEK tăng số theo SemVer cho bản ổn định (xem CONTRIBUTING).
+
 ## 0.3.0 (2026-12-02)
 
 - Windows: VIMEK được viết lại hoàn toàn bằng Rust, độc lập, không còn dùng mã nguồn OpenKey. Engine gõ mới (`crates/vimek-core`) được viết từ quy tắc chính tả tiếng Việt và [đặc tả hành vi](docs/spec/engine.md), không dịch từ mã nguồn khác.

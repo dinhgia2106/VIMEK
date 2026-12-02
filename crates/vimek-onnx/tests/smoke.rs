@@ -1,0 +1,44 @@
+//! A release check with the real OmniIME models: the backend loads, proposes the expected words for
+//! unspaced input without accents, and answers quickly enough for typing.
+//!
+//! Set VIMEK_MODEL_RUNS to a folder holding ds-boundary-v2, ds-tagger-large and ds-syllable-lm,
+//! and put onnxruntime.dll beside the test executable. Without VIMEK_MODEL_RUNS the test does
+//! nothing.
+
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+use vimek_onnx::{Backend, Paths};
+
+#[test]
+fn real_models_segment_and_mark_unspaced_input() {
+    let Some(runs) = std::env::var_os("VIMEK_MODEL_RUNS").map(PathBuf::from) else { return };
+    let mut backend = Backend::load(Paths {
+        boundary: runs.join("ds-boundary-v2"),
+        tagger: runs.join("ds-tagger-large"),
+        lm: runs.join("ds-syllable-lm"),
+        history: None,
+        weights: None,
+        threads: 4,
+    })
+    .expect("native backend loads with the real models");
+
+    let cases = [
+        ("", "xinchao", "xin chào"),
+        ("", "homnaytroidepqua", "hôm nay trời đẹp quá"),
+        ("Tôi ", "yeuvietnam", "yêu việt nam"),
+    ];
+    let mut slowest = Duration::ZERO;
+    for (context, typed, expected) in cases {
+        let start = Instant::now();
+        let candidates = backend.suggest(context, typed, typed, 5).expect("suggest");
+        let took = start.elapsed();
+        slowest = slowest.max(took);
+        println!("{typed:>18} -> {candidates:?} ({} ms)", took.as_millis());
+        assert!(
+            candidates.iter().any(|c| c.to_lowercase() == expected),
+            "{typed}: expected {expected:?} among {candidates:?}"
+        );
+    }
+    // The worker answers off the keyboard hook; a reply should still come well within a second.
+    assert!(slowest < Duration::from_millis(800), "slowest request took {slowest:?}");
+}

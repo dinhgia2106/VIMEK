@@ -4,8 +4,9 @@ Suggestions preserve Telex and operate on the current unspaced chunk. Digits pic
 candidate for that exact input; Space types a space, and Esc keeps the typed text. Candidate
 requests and feedback run on a worker, with a bounded queue of explicit choices.
 
-The default Rust build uses the bundled local Python/ONNX server. The optional `native-onnx`
-feature runs boundary inference, lexicon segmentation, the character tagger's syllable lattice
+Release packages (x64, from 1.0.0) are built with the `native-onnx` feature and the OmniIME
+models; the bundled Python server is kept as the fallback. A build without that feature uses the
+server only. The `native-onnx` feature runs boundary inference, lexicon segmentation, the character tagger's syllable lattice
 and the syllable LM directly in Rust through ONNX Runtime. It uses the same full graphs and
 ranking defaults as the Python pipeline. Each boundary/tagger input runs at its own length;
 padding a batch can change dynamic int8 outputs.
@@ -33,9 +34,13 @@ suggest/models/lm/        config.json, syllables.json, lm.int8.onnx
 ```
 
 `-Weights <dev-result.tuning.json>` copies explicitly fitted ranking weights into the bundle.
-The legacy server bundle remains available without `-Omni`. CI checks the optional native
-feature, while normal packages retain the default HTTP backend and their existing model assets.
-New model assets and releases require a separate publication decision.
+The legacy server bundle remains available without `-Omni`. CI builds the x64 package with
+`-NativeOnnx` against ONNX Runtime 1.24.4 from NuGet and the `suggest-models-2` release asset
+(boundary v2, tagger large, syllable LM), and builds the fallback server with `-Omni`.
+
+`crates/vimek-onnx/tests/smoke.rs` checks the real models end to end (load, `xinchao` →
+`xin chào`, latency) when `VIMEK_MODEL_RUNS` is set and `onnxruntime.dll` is beside the test
+executable.
 
 Native initialization occurs on the first suggestion request. Missing or incompatible runtime,
 models, unsupported Unicode or inference errors fall back to the local server. The native
