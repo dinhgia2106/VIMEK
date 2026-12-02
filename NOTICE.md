@@ -26,6 +26,13 @@ run by Python (PSF License), NumPy (BSD-3-Clause, with OpenBLAS) and ONNX Runtim
 with PyInstaller (GPL-2.0 with the bootloader exception). Their license texts are in
 `suggest/licenses/`.
 
+The optional native suggestion backend ports the inference pipeline from vi-restore-llm
+(MIT, by GrazT) and uses ONNX Runtime through the Rust `ort` crate. Native builds carry runtime
+license texts in `native-licenses/`. Its generated Unicode property/mapping tables use the
+Unicode Character Database, as documented in `crates/vimek-onnx/src/unicode.rs`.
+The Unicode permission notice is in `crates/vimek-onnx/UNICODE-LICENSE.txt` and is copied into
+native build packages.
+
 The website includes unmodified [Lora](https://github.com/google/fonts/tree/main/ofl/lora)
 font files. Copyright 2011 The Lora Project Authors, with Reserved Font Name "Lora". These fonts
 use the SIL Open Font License 1.1; see [site/fonts/OFL.txt](site/fonts/OFL.txt).

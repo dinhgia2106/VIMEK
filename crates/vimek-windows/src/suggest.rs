@@ -8,12 +8,13 @@
 
 use crate::state;
 use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
-use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicIsize, AtomicU8, Ordering};
 use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use vimek_core::suggest::{chunk_json, parse_candidates, SuggestRun};
+use vimek_core::suggest::{chunk_json, selection_json, parse_candidates, SuggestRun};
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
@@ -76,6 +77,26 @@ struct Shared {
     wanted_window: String,
     latest: Option<Reply>,
     worker: bool,
+    selections: VecDeque<Selection>,
+}
+
+struct Selection { context: String, raw: String, candidate: String }
+
+// Native builds defer starting Python until the worker chooses its backend.
+// 0: not initialized, 1: native owns history, 2: HTTP owns history.
+static BACKEND_MODE: AtomicU8 = AtomicU8::new(if cfg!(feature = "native-onnx") { 0 } else { 2 });
+
+#[cfg(feature = "native-onnx")]
+fn load_native() -> Option<vimek_onnx::Backend> {
+    let directory = std::env::current_exe().ok()?.parent()?.join("suggest").join("models");
+    let history = if directory.join("personalization.enabled").is_file() {
+        std::env::var_os("LOCALAPPDATA").map(|p| std::path::PathBuf::from(p).join("VIMEK").join("suggest-history.json"))
+    } else { None };
+    let weights = directory.join("weights.json");
+    vimek_onnx::Backend::load(vimek_onnx::Paths {
+        boundary: directory.join("boundary"), tagger: directory.join("tagger"), lm: directory.join("lm"),
+        history, weights: weights.is_file().then_some(weights), threads: 4,
+    }).ok()
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -91,6 +112,7 @@ static POPUP: AtomicIsize = AtomicIsize::new(0);
 
 struct Popup {
     shown: Vec<String>,
+    shown_key: String,
     text_font: HFONT,
     number_font: HFONT,
     dpi: i32,
@@ -244,28 +266,63 @@ unsafe fn caret_rect(uia: Option<&IUIAutomation>, dpi: i32) -> RECT {
 // ---------------------------------------------------------------- worker
 
 fn worker_loop() {
+    #[cfg(feature = "native-onnx")]
+    let mut native = load_native();
+    #[cfg(feature = "native-onnx")]
+    BACKEND_MODE.store(if native.is_some() { 1 } else { 2 }, Ordering::Release);
+    server_changed();
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
         let uia: Option<IUIAutomation> = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).ok();
         let (mu, cv) = client();
         loop {
-            let job = {
+            let (job, selection) = {
                 let mut s = lock(mu);
-                while !s.stopping && s.queued.is_none() {
+                while !s.stopping && s.queued.is_none() && s.selections.is_empty() {
                     s = cv.wait(s).unwrap_or_else(|e| e.into_inner());
                 }
                 if s.stopping {
                     break;
                 }
-                s.queued.take().unwrap()
+                match s.selections.pop_front() {
+                    Some(selection) => (None, Some(selection)),
+                    None => (s.queued.take(), None),
+                }
             };
             let port = state::settings().ai_suggest_port;
+            if let Some(selection) = selection {
+                #[cfg(feature = "native-onnx")]
+                if let Some(backend) = native.as_mut() {
+                    let _ = backend.select(&selection.context, &selection.raw, &selection.candidate);
+                    continue;
+                }
+                let body = selection_json(&selection.context, &selection.raw, &selection.candidate);
+                let _ = http(port, "POST", "/select", &body, Duration::from_millis(1000));
+                continue;
+            }
+            let Some(job) = job else { continue };
             let body = chunk_json(&job.context, &job.screen, &job.raw, REQUEST_K);
+            #[cfg(feature = "native-onnx")]
+            let native_result = native.as_mut().map(|b| b.suggest(&job.context, &job.screen, &job.raw, REQUEST_K));
+            #[cfg(feature = "native-onnx")]
+            let native_candidates = match native_result {
+                Some(Ok(candidates)) => Some(candidates),
+                Some(Err(_)) => {
+                    // Close the owning writer before the fallback server reads its history.
+                    native = None;
+                    BACKEND_MODE.store(2, Ordering::Release);
+                    server_changed();
+                    None
+                }
+                None => None,
+            };
+            #[cfg(not(feature = "native-onnx"))]
+            let native_candidates: Option<Vec<String>> = None;
             // A local server answers in tens of milliseconds; never let a dead one pile up requests.
-            let candidates = http(port, "POST", "/chunk", &body, Duration::from_millis(1000))
+            let candidates = native_candidates.unwrap_or_else(|| http(port, "POST", "/chunk", &body, Duration::from_millis(1000))
                 .filter(|(status, _)| *status == 200)
                 .and_then(|(_, body)| parse_candidates(&body))
-                .unwrap_or_default();
+                .unwrap_or_default());
             let windows = SuggestRun::distinct(&candidates, SHOWN);
             let dpi = GetDpiForSystem() as i32;
             let caret = if windows.is_empty() { RECT::default() } else { caret_rect(uia.as_ref(), dpi) };
@@ -409,6 +466,7 @@ fn refresh() {
     POPUP_STATE.with(|cell| {
         if let Some(p) = cell.borrow_mut().as_mut() {
             p.shown = reply.windows.clone();
+            p.shown_key = reply.key.clone();
         }
     });
     unsafe { show_near_caret(reply.caret) };
@@ -467,6 +525,7 @@ pub fn init_popup() {
         POPUP_STATE.with(|cell| {
             *cell.borrow_mut() = Some(Popup {
                 shown: Vec::new(),
+                shown_key: String::new(),
                 text_font: font(11, FW_NORMAL.0),
                 number_font: font(10, FW_SEMIBOLD.0),
                 dpi,
@@ -480,8 +539,16 @@ pub fn visible() -> bool {
     !window.is_invalid() && unsafe { IsWindowVisible(window).as_bool() }
 }
 
-pub fn shown() -> Vec<String> {
-    POPUP_STATE.with(|cell| cell.try_borrow().ok().and_then(|s| s.as_ref().map(|p| p.shown.clone())).unwrap_or_default())
+fn candidates_for(wanted: &str, key: &str, displayed_key: &str, displayed: &[String]) -> Vec<String> {
+    if key == wanted && key == displayed_key { displayed.to_vec() } else { Vec::new() }
+}
+
+/// Only allow a digit to choose a reply for the exact run currently on screen.
+pub fn shown_for(run: &SuggestRun) -> Vec<String> {
+    let key = run.request_key();
+    let wanted = lock(&client().0).wanted.clone();
+    POPUP_STATE.with(|cell| cell.try_borrow().ok().and_then(|s| s.as_ref()
+        .map(|p| candidates_for(&wanted, &key, &p.shown_key, &p.shown))).unwrap_or_default())
 }
 
 pub fn hide() {
@@ -499,6 +566,7 @@ pub fn hide() {
         if let Ok(mut state) = cell.try_borrow_mut() {
             if let Some(p) = state.as_mut() {
                 p.shown.clear();
+                p.shown_key.clear();
             }
         }
     });
@@ -523,6 +591,16 @@ pub fn changed(run: &SuggestRun) {
         s.worker = true;
         std::thread::Builder::new().name("vimek-suggest".into()).spawn(worker_loop).ok();
     }
+    cv.notify_all();
+}
+
+/// Snapshot an explicit digit choice before the run is replaced. No network on the hook thread.
+pub fn selected(run: &SuggestRun, candidate: &str) {
+    if candidate.is_empty() || run.raw().is_empty() { return; }
+    let (mu, cv) = client();
+    let mut s = lock(mu);
+    if s.selections.len() >= 64 { s.selections.pop_front(); }
+    s.selections.push_back(Selection { context: run.context(), raw: run.raw(), candidate: candidate.into() });
     cv.notify_all();
 }
 
@@ -649,7 +727,7 @@ mod server {
                 let s = state::settings();
                 (s.ai_suggest, s.ai_suggest_port)
             };
-            if !enabled {
+            if !enabled || BACKEND_MODE.load(Ordering::Acquire) != 2 {
                 stop(&mut child);
                 continue;
             }
@@ -710,6 +788,17 @@ pub fn shutdown() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_digit_cannot_choose_a_stale_reply() {
+        let displayed = vec!["old candidate".into()];
+        assert!(candidates_for("new-run", "new-run", "old-run", &displayed).is_empty());
+        assert!(candidates_for("new-run", "old-run", "old-run", &displayed).is_empty());
+        // A worker may have posted a new reply before its paint message is handled.
+        // Selection stays tied to the popup the user actually saw.
+        let current = vec!["tôi đi học".into()];
+        assert_eq!(candidates_for("current", "current", "current", &current), current);
+    }
 
     #[test]
     fn chunked_bodies() {

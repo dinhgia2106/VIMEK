@@ -20,6 +20,11 @@ try {
     if ($Platform -eq 'x64') {
         if (-not (Test-Path -LiteralPath 'dist/suggest/vimek-suggest.exe')) { throw 'Run build-suggest-server.ps1 first: the x64 package carries the suggestion server.' }
         $vimekItems += (Resolve-Path 'dist/suggest').Path
+        $vimekNativeDll = Join-Path $vimekBinaryDir 'onnxruntime.dll'
+        if (Test-Path -LiteralPath $vimekNativeDll) {
+            $vimekItems += @(Get-ChildItem -LiteralPath $vimekBinaryDir -Filter 'onnxruntime*.dll' | ForEach-Object FullName)
+            $vimekItems += (Resolve-Path (Join-Path $vimekBinaryDir 'native-licenses')).Path
+        }
     }
     Compress-Archive -Path $vimekItems -DestinationPath "dist/VIMEK-$Version-Windows-$Platform.zip" -Force
 

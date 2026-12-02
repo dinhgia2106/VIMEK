@@ -10,7 +10,7 @@ permissions:
 env:
   # Bundled AI suggestion server: vi-restore-llm code and the models built from it
   # (release asset of this repository, see scripts/build-suggest-server.ps1).
-  VIRESTORE_REF: 766813201b1bf5d45a69cf56cbd73a88140b5efb
+  VIRESTORE_REF: 070195d9891a5d23ee3d378eb32763ea9f649cac
   SUGGEST_MODELS_TAG: suggest-models-1
   SUGGEST_MODELS_SHA256: 1EFB3044FD67825519071952243090255CB9A82E1B5280877ED6167453DF3FA4
 jobs:
@@ -34,6 +34,10 @@ jobs:
       - name: Test and build (Rust)
         shell: pwsh
         run: ./scripts/build-windows.ps1 -Platform ${{ matrix.platform }}
+      - name: Test optional native backend
+        if: matrix.platform == 'x64'
+        shell: pwsh
+        run: ./scripts/build-windows.ps1 -Platform x64 -NativeOnnx -TestsOnly
       # AI suggestion server, bundled with the x64 package only (onnxruntime has no 32-bit build).
       - name: Check out vi-restore-llm
         if: matrix.platform == 'x64'

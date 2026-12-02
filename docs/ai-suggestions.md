@@ -1,0 +1,70 @@
+# AI suggestion backends
+
+Suggestions preserve Telex and operate on the current unspaced chunk. Digits pick a displayed
+candidate for that exact input; Space types a space, and Esc keeps the typed text. Candidate
+requests and feedback run on a worker, with a bounded queue of explicit choices.
+
+The default Rust build uses the bundled local Python/ONNX server. The optional `native-onnx`
+feature runs boundary inference, lexicon segmentation, the character tagger's syllable lattice
+and the syllable LM directly in Rust through ONNX Runtime. It uses the same full graphs and
+ranking defaults as the Python pipeline. Each boundary/tagger input runs at its own length;
+padding a batch can change dynamic int8 outputs.
+
+## Local native build
+
+Use the MSVC Rust toolchain and Visual Studio build tools. Extract the official
+`Microsoft.ML.OnnxRuntime` NuGet package, including its license and native libraries. The native
+feature uses the API declared in `crates/vimek-onnx/Cargo.toml`; the build script validates the
+runtime's minimum version. It copies the runtime DLLs and license notices beside VIMEK.
+
+```powershell
+./scripts/build-windows.ps1 -Platform x64 -NativeOnnx -OnnxRuntimePackage <extracted-package>
+./scripts/build-suggest-server.ps1 -Virestore E:\vi-restore-llm -Models E:\vi-restore-llm\runs -Omni
+```
+
+The server build's `-Omni` option uses `ds-boundary-v2`, `ds-tagger-large` and `ds-syllable-lm`.
+`-LmModel` selects another already trained LM explicitly. It does not train or publish models.
+Keep the complete `suggest` folder beside the built VIMEK executable, containing:
+
+```text
+suggest/models/boundary/  config.json, lexicon.json, boundary.int8.onnx
+suggest/models/tagger/    config.json, tagger.int8.onnx
+suggest/models/lm/        config.json, syllables.json, lm.int8.onnx
+```
+
+`-Weights <dev-result.tuning.json>` copies explicitly fitted ranking weights into the bundle.
+The legacy server bundle remains available without `-Omni`. CI checks the optional native
+feature, while normal packages retain the default HTTP backend and their existing model assets.
+New model assets and releases require a separate publication decision.
+
+Native initialization occurs on the first suggestion request. Missing or incompatible runtime,
+models, unsupported Unicode or inference errors fall back to the local server. The native
+backend supports full LM graphs; KV graphs, fuzzy recovery and nonzero EOS scoring currently
+use the Python server instead. Advanced Python configurations should use the default HTTP build.
+The native path remains off after an inference failure until VIMEK restarts.
+
+## Optional personal history
+
+Add `-Personalize` to the server build to create `suggest/models/personalization.enabled`.
+This enables a local history at `%LOCALAPPDATA%\VIMEK\suggest-history.json`. It learns only
+explicit digit choices and only reorders generated candidates; showing a suggestion, Space and
+Esc do not create learning records. History is bounded, decays over time and is saved atomically.
+The marker is absent by default.
+
+The native worker owns this file while native inference is active. Before switching to HTTP it
+closes the native backend; the server then loads the current file. VIMEK does not send one choice
+to both writers. A failed save does not interrupt typing. To disable learning, close VIMEK,
+remove the marker and restart. To reset it, also delete the history while VIMEK and its server
+are stopped. Do not run a second manually configured server writing the same history file.
+
+## Verification scope
+
+The model-free tests cover feedback serialization and safe initialization failures. Optional
+tests in `crates/vimek-onnx/tests/pipeline.rs` run against real models and Python-generated
+candidate fixtures when `VIMEK_MODEL_RUNS` and `VIMEK_PARITY_FIXTURES` are supplied; otherwise
+their model-dependent bodies are skipped. `VIMEK_PYTHON` additionally enables history interchange
+checks. The test executable needs the compatible runtime beside it.
+
+These checks establish candidate and history compatibility for the exercised fixtures. They do
+not establish quality on a new corpus, latency inside the keyboard hook or caret placement in
+Chrome/Office. No desktop automation is needed for the tests.

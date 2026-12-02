@@ -207,7 +207,8 @@ impl HookState {
         if suggest::visible() {
             match kind {
                 KeyKind::Char(c @ '1'..='5') => {
-                    if let Some(choice) = suggest::shown().get((c as u8 - b'1') as usize).cloned() {
+                    if let Some(choice) = suggest::shown_for(&self.run).get((c as u8 - b'1') as usize).cloned() {
+                        suggest::selected(&self.run, &choice);
                         let r = self.run.replace_window(&choice);
                         self.run.lock_all();
                         self.engine.reset();

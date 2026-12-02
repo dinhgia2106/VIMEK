@@ -64,6 +64,9 @@ control panel in its own process. The typing engine is `crates/vimek-core`; its 
 specified in [docs/spec/engine.md](docs/spec/engine.md).
 Close any running VIMEK instance before building into the same directory.
 
+See [AI suggestion backends](docs/ai-suggestions.md) for the optional native ONNX build,
+OmniIME model bundle and local learning from explicit candidate choices.
+
 ## Contributing
 
 Bug reports, feature suggestions, and pull requests are welcome.
