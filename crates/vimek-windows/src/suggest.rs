@@ -62,8 +62,8 @@ struct Job {
     raw: String,
     /// The control with the keyboard focus when the chunk was typed.
     focus: isize,
-    /// Typed in a game's chat: UI Automation cannot see inside a game, so a game that it cannot
-    /// read is not taken for a password field.
+    /// Typed in a game's chat: UI Automation cannot see inside a game and answers slowly there,
+    /// so it is not asked; a game's chat is not a password field.
     game: bool,
 }
 
@@ -445,11 +445,11 @@ fn worker_loop() {
             // never from a password field (browsers and modern apps report it through UI
             // Automation; when UI Automation cannot tell, nothing is sent, except from a game's chat,
             // which UI Automation never sees into).
+            // A game answers UI Automation late or never, and has no password field in its chat:
+            // asking it would hold every suggestion back.
+            let uia_here = if job.game { None } else { uia.as_ref() };
             let current = lock(mu).wanted == job.key && focused_control().0 == job.focus;
-            let password = uia.as_ref().is_some_and(|u| match focused_is_password(u) {
-                Some(p) => p,
-                None => !job.game,
-            });
+            let password = uia_here.is_some_and(|u| focused_is_password(u).unwrap_or(true));
             if !current || password {
                 lock(mu).latest = Some(Reply { key: job.key, windows: Vec::new(), caret: RECT::default() });
                 let window = popup();
@@ -494,7 +494,7 @@ fn worker_loop() {
                 .take(SHOWN)
                 .collect();
             let dpi = GetDpiForSystem() as i32;
-            let caret = if windows.is_empty() { RECT::default() } else { caret_rect(uia.as_ref(), dpi) };
+            let caret = if windows.is_empty() { RECT::default() } else { caret_rect(uia_here, dpi) };
             lock(mu).latest = Some(Reply { key: job.key, windows, caret });
             let window = popup();
             if !window.is_invalid() {

@@ -44,6 +44,11 @@ struct HookState {
     /// Keys pressed and not yet released, one bit per virtual key: pressed again, a key repeats
     /// (held down).
     down_keys: [u64; 4],
+    /// Keys whose last key-down reached Windows (passed on, or sent to a game by VIMEK), so that
+    /// Windows' own key state tells whether they are still held.
+    reached_keys: [u64; 4],
+    /// The key being handled was sent on to the game.
+    sent_to_game: bool,
     run: SuggestRun,
     /// A space VIMEK typed after a chosen suggestion; a punctuation mark typed next replaces it.
     auto_space: bool,
@@ -83,6 +88,8 @@ impl HookState {
             game_app: false,
             game_chat: false,
             down_keys: [0; 4],
+            reached_keys: [0; 4],
+            sent_to_game: false,
             run,
             auto_space: false,
             focus: 0,
@@ -168,6 +175,7 @@ impl HookState {
         self.insight_excluded = insights::excluded(&self.settings, &exe);
         // A key released in another application, or on the secure desktop, was not seen here.
         self.down_keys = [0; 4];
+        self.reached_keys = [0; 4];
         if exe == self.exe {
             return;
         }
@@ -237,6 +245,18 @@ impl HookState {
 
     /// Returns true to swallow the key.
     fn key(&mut self, vk: u16, scan: u16, extended: bool, down: bool) -> bool {
+        self.sent_to_game = false;
+        let swallowed = self.handle_key(vk, scan, extended, down);
+        let bit = (usize::from(vk & 0xFF) / 64, 1u64 << (vk & 0x3F));
+        if down && (!swallowed || self.sent_to_game) {
+            self.reached_keys[bit.0] |= bit.1;
+        } else {
+            self.reached_keys[bit.0] &= !bit.1;
+        }
+        swallowed
+    }
+
+    fn handle_key(&mut self, vk: u16, scan: u16, extended: bool, down: bool) -> bool {
         self.sync();
         // AltGr sends a made-up left Ctrl before the right Alt: it is not Ctrl+Alt.
         if vk == 0xA2 && scan == 0x21D {
@@ -264,7 +284,12 @@ impl HookState {
             self.down_keys[bit.0] &= !bit.1;
             return false;
         }
-        let repeat = self.down_keys[bit.0] & bit.1 != 0;
+        // A key-up the hook missed would leave the key "held" until the next window switch, and in
+        // a game every later press of it would pass through untyped (`w` instead of `ư`). When the
+        // key's last press reached Windows, Windows knows whether it is really still down; a key
+        // VIMEK swallowed (Esc closing the popup, a digit choosing a suggestion) it never saw.
+        let reached = self.reached_keys[bit.0] & bit.1 != 0;
+        let repeat = self.down_keys[bit.0] & bit.1 != 0 && (!self.game_app || !reached || key_down(vk));
         self.down_keys[bit.0] |= bit.1;
         // A modifier released where the hook could not see it (the lock screen, UAC, an elevated
         // window) would otherwise stay "held" and turn every key into a shortcut.
@@ -416,6 +441,7 @@ impl HookState {
                 }
                 let mut inputs = Vec::new();
                 system::game_key(vk, scan, extended, &mut inputs);
+                self.sent_to_game = true;
                 inputs.extend(self.change_inputs(out.backspaces + 1, &text));
                 emit(&inputs);
                 true
@@ -532,6 +558,24 @@ fn listed(list: &[String], exe: &str) -> bool {
 fn caps_lock() -> bool {
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CAPITAL};
     unsafe { GetKeyState(VK_CAPITAL.0 as i32) & 1 != 0 }
+}
+
+/// Whether `vk` is down as far as Windows knows, before the key event being handled.
+#[cfg(not(test))]
+fn key_down(vk: u16) -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+    unsafe { GetAsyncKeyState(i32::from(vk)) < 0 }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Tests pretend Windows saw a key released that the hook did not.
+    pub(crate) static KEY_RELEASED_UNSEEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+fn key_down(_vk: u16) -> bool {
+    !KEY_RELEASED_UNSEEN.with(|k| k.get())
 }
 
 /// The focused control, and whether it is a classic password edit box (`ES_PASSWORD`). Browsers

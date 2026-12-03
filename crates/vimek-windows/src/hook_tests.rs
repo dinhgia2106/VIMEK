@@ -648,6 +648,165 @@ fn game_mode_held_w_auto_repeat_passes_through_and_resets_word() {
     assert_eq!(f.text(), "ưwwwá");
 }
 
+struct KeyReleasedUnseenGuard;
+
+impl KeyReleasedUnseenGuard {
+    fn set(value: bool) -> Self {
+        KEY_RELEASED_UNSEEN.with(|k| k.set(value));
+        Self
+    }
+}
+
+impl Drop for KeyReleasedUnseenGuard {
+    fn drop(&mut self) {
+        KEY_RELEASED_UNSEEN.with(|k| k.set(false));
+    }
+}
+
+#[test]
+fn game_consumed_suggestion_digit_stays_held_when_windows_reports_up() {
+    let mut f = game_ai_field();
+    crate::suggest::hide();
+    f.tap(0x0D);
+    f.type_text("hello");
+    crate::suggest::test_show(&f.hook.run, &["chosen"]);
+    let reached_before = f.reached.len();
+
+    assert!(f.event(0x31, true), "selection digit must be consumed");
+    assert_eq!(f.text(), "\nchosen ");
+    assert!(!f.reached[reached_before..].contains(&0x31), "selection must not inject the digit into the game");
+    assert!(f.hook.game_chat);
+
+    let _guard = KeyReleasedUnseenGuard::set(true);
+    assert!(!f.event(0x31, true), "the consumed digit is still physically held");
+    assert_eq!(f.reached.last(), Some(&0x31));
+    assert_eq!(f.text(), "\nchosen 1");
+    assert!(!f.hook.game_chat, "a raw held repeat ends tracked game chat");
+    assert!(f.hook.run.is_empty());
+    f.event(0x31, false);
+    crate::suggest::hide();
+}
+
+#[test]
+fn game_consumed_popup_escape_stays_held_when_windows_reports_up() {
+    let mut f = Field::new(Settings {
+        ai_suggest: true,
+        escape_restores: true,
+        game_apps: vec!["game.exe".into()],
+        ..settings()
+    });
+    f.hook.exe = "game.exe".into();
+    f.hook.game_app = true;
+    crate::suggest::hide();
+    f.tap(0x0D);
+    f.type_text("w");
+    assert_eq!(f.text(), "\n\u{01b0}");
+    crate::suggest::test_show(&f.hook.run, &["chosen"]);
+    let reached_before = f.reached.len();
+
+    assert!(f.event(0x1B, true), "first Esc dismisses the popup");
+    assert_eq!(f.reached.len(), reached_before, "popup Esc must not reach the game");
+    assert_eq!(f.text(), "\n\u{01b0}", "dismissing the popup must not restore text");
+    assert!(f.hook.game_chat);
+
+    let _guard = KeyReleasedUnseenGuard::set(true);
+    assert!(!f.event(0x1B, true), "held Esc must pass through instead of restoring text");
+    assert_eq!(f.reached.last(), Some(&0x1B));
+    assert_eq!(f.text(), "\n\u{01b0}");
+    assert!(f.hook.run.is_empty());
+    f.event(0x1B, false);
+    crate::suggest::hide();
+}
+
+#[test]
+fn game_forwarded_w_recovers_fresh_chat_input_when_windows_reports_up() {
+    let mut f = game_ai_field();
+    crate::suggest::hide();
+    f.tap(0x0D);
+    assert!(f.event(0x57, true), "first W is processed and re-injected");
+    assert_eq!(f.reached.last(), Some(&0x57), "the game receives the physical W as an injected key");
+    assert_eq!(f.text(), "\n\u{01b0}");
+    f.tap(0x20);
+
+    let _guard = KeyReleasedUnseenGuard::set(true);
+    assert!(f.event(0x57, true), "forwarded W recovers as a fresh press after a missed release");
+    assert_eq!(f.reached.last(), Some(&0x57));
+    assert_eq!(f.text(), "\n\u{01b0} \u{01b0}", "fresh W must produce Vietnamese text");
+    assert!(f.hook.game_chat, "fresh input keeps tracked chat active");
+    assert!(!f.hook.run.is_empty());
+    f.event(0x57, false);
+    crate::suggest::hide();
+}
+
+#[test]
+fn game_mode_missed_w_keyup_handles_next_press_as_fresh() {
+    let mut f = game_field();
+    assert!(f.key_reaches(0x57), "the game must get the first W");
+    assert_eq!(f.text(), "ư");
+    f.tap(0x20);
+    assert_eq!(f.text(), "ư ");
+    let _guard = KeyReleasedUnseenGuard::set(true);
+    assert!(f.key_reaches(0x57), "the game must get the fresh W after a missed keyup");
+    assert_eq!(
+        f.text(),
+        "ư ư",
+        "second W after missed keyup must be handled as a fresh press producing ư"
+    );
+    assert!(!f.event(0x57, false), "W keyup must not be swallowed in game mode");
+    drop(f);
+    drop(_guard);
+
+    let mut baseline = game_field();
+    baseline.tap(0x57);
+    baseline.tap(0x57);
+    let expected_two_fresh = baseline.text();
+    drop(baseline);
+    assert_ne!(expected_two_fresh, "ưw", "two fresh W presses must differ from held-repeat passthrough");
+
+    let mut f2 = game_field();
+    assert!(f2.key_reaches(0x57), "the game must get the first W");
+    assert_eq!(f2.text(), "ư");
+    let _guard2 = KeyReleasedUnseenGuard::set(true);
+    assert!(f2.key_reaches(0x57), "the game must get the second fresh W");
+    assert_eq!(
+        f2.text(),
+        expected_two_fresh,
+        "immediate second W after missed keyup must match a fresh press, not held repeat"
+    );
+    assert!(!f2.event(0x57, false), "W keyup must not be swallowed in game mode");
+}
+
+#[test]
+fn game_mode_held_w_repeat_unchanged_when_key_released_unseen_is_false() {
+    assert!(!KEY_RELEASED_UNSEEN.with(|k| k.get()), "KEY_RELEASED_UNSEEN must default to false");
+    let _guard = KeyReleasedUnseenGuard::set(false);
+
+    let mut f = game_field();
+    assert!(f.key_reaches(0x57), "the game must get the first W");
+    assert_eq!(f.text(), "ư");
+    assert!(!f.event(0x57, true), "held W repeat must not be swallowed");
+    assert_eq!(
+        f.text(),
+        "ưw",
+        "second W down must pass through untouched when KEY_RELEASED_UNSEEN is false"
+    );
+    assert!(!f.event(0x57, false), "W keyup must not be swallowed");
+    drop(f);
+
+    let mut f2 = game_field();
+    assert!(f2.key_reaches(0x57));
+    assert_eq!(f2.text(), "ư");
+    f2.tap(0x20);
+    assert_eq!(f2.text(), "ư ");
+    assert!(!f2.event(0x57, true), "held W repeat must not be swallowed");
+    assert_eq!(
+        f2.text(),
+        "ư w",
+        "second W down after space without keyup must still pass through when KEY_RELEASED_UNSEEN is false"
+    );
+    assert!(!f2.event(0x57, false));
+}
+
 #[test]
 fn non_game_app_still_swallows_w_and_produces_u_horn() {
     let mut f = Field::new(Settings { game_apps: vec!["game.exe".into()], ..settings() });
@@ -731,6 +890,22 @@ fn game_ai_resets_when_held_w_repeats() {
     f.event(0x57, true);
     assert!(!f.hook.game_chat, "A repeated held W keydown must close game chat");
     assert!(f.hook.run.is_empty(), "A repeated held W keydown must reset the AI run");
+    f.event(0x57, false);
+    crate::suggest::hide();
+}
+
+#[test]
+fn game_ai_chat_stays_open_after_missed_w_keyup() {
+    let mut f = game_ai_field();
+    f.tap(0x0D);
+    assert!(f.hook.game_chat, "Enter must open game chat");
+    f.type_text("xin");
+    assert!(!f.hook.run.is_empty(), "Open chat must have an active AI run");
+    f.event(0x57, true);
+    let _guard = KeyReleasedUnseenGuard::set(true);
+    f.event(0x57, true);
+    assert!(f.hook.game_chat, "A fresh W after a missed keyup must keep game chat open");
+    assert!(!f.hook.run.is_empty(), "A fresh W after a missed keyup must keep the AI run active");
     f.event(0x57, false);
     crate::suggest::hide();
 }

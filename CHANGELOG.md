@@ -1,5 +1,10 @@
 # Changelog
 
+## Chưa phát hành
+
+- Sửa: trong game, thỉnh thoảng phím W bị "kẹt": bấm W ra `w` thay vì `ư`, khung chat bị coi là đã đóng, phải Alt+Tab ra vào mới hết. VIMEK giờ hỏi Windows xem phím có thật đang được giữ không, nên một lần nhả phím bị lỡ không còn làm kẹt phím đó nữa.
+- Sửa: gợi ý AI trong game hiện chậm. VIMEK không còn hỏi game qua UI Automation (game trả lời rất chậm hoặc không trả lời), nên gợi ý hiện ngay khi model có kết quả.
+
 ## 1.7.1 (2026-12-03)
 
 - Sửa: trên máy thiếu Microsoft Visual C++ Redistributable (x64) hoặc có bản quá cũ, gợi ý AI không bao giờ hiện dù bảng điều khiển vẫn báo "Sẵn sàng". Gói x64 giờ kèm sẵn các tệp Visual C++ mà ONNX Runtime cần (`msvcp140.dll`, `msvcp140_1.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`) cạnh VIMEK, nên không phải tự cài nữa. Khi model vẫn không chạy được, mục "Trạng thái" hiện "Lỗi" kèm lý do thay vì "Sẵn sàng".
