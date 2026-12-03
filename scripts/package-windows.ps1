@@ -21,7 +21,7 @@ try {
     if ($Platform -eq 'x64') {
         $vimekModelFiles = @('models/boundary/config.json', 'models/boundary/lexicon.json', 'models/boundary/boundary.int8.onnx',
             'models/tagger/config.json', 'models/tagger/tagger.int8.onnx',
-            'models/lm/config.json', 'models/lm/syllables.json', 'models/lm/lm.int8.onnx', 'licenses/vi-restore-llm-models.txt')
+            'models/lm/config.json', 'models/lm/syllables.json', 'models/lm/lm.int8.onnx', 'licenses/vimek-models.txt')
         foreach ($vimekFile in $vimekModelFiles) {
             if (-not (Test-Path -LiteralPath "dist/suggest/$vimekFile")) { throw "dist/suggest/$vimekFile is missing: run prepare-suggest-models.ps1 first." }
         }

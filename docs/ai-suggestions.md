@@ -21,7 +21,7 @@ runtime's minimum version. It copies the runtime DLLs and license notices beside
 
 ```powershell
 ./scripts/build-windows.ps1 -Platform x64 -NativeOnnx -OnnxRuntimePackage <extracted-package>
-./scripts/prepare-suggest-models.ps1 -Models <extracted suggest-models-2 asset>
+./scripts/prepare-suggest-models.ps1 -Models <extracted suggest-models-3 asset>
 ./scripts/package-windows.ps1 -Platform x64
 ```
 
@@ -46,8 +46,9 @@ An EOS weight stored in that JSON is also used by the Python server; an explicit
 `--lm-eos-weight` server argument overrides it. Both `eos_weight` and its alias
 `lm_eos_weight` are recognized; `eos_weight` takes precedence when both are present.
 The legacy server bundle remains available without `-Omni`. CI builds the x64 package with
-`-NativeOnnx` against ONNX Runtime 1.24.4 from NuGet and the `suggest-models-2` release asset
-(boundary v2, tagger large, syllable LM), which `scripts/prepare-suggest-models.ps1` puts in
+`-NativeOnnx` against ONNX Runtime 1.24.4 from NuGet and the `suggest-models-3` release asset
+(boundary v2, tagger large, syllable LM; PolyForm Noncommercial 1.0.0), which
+`scripts/prepare-suggest-models.ps1` puts in
 `dist/suggest/models`. The server below is not part of release packages; building it needs
 access to the private vi-restore-llm repository.
 

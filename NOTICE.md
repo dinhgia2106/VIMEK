@@ -20,11 +20,17 @@ The Rust crates VIMEK depends on are listed in `Cargo.lock`; their licenses (MIT
 BSD, Zlib and similar permissive licenses) allow this use. The control panel uses the Segoe UI
 font installed with Windows; it is not distributed with VIMEK.
 
-The Windows x64 package includes the AI suggestion models in `suggest/models/` (MIT, by GrazT;
-the license text is in `suggest/licenses/`) and ONNX Runtime (MIT; see `native-licenses/`).
+The Windows x64 package includes the AI suggestion models in `suggest/models/` by GrazT,
+licensed under the PolyForm Noncommercial License 1.0.0 (the text is in
+`suggest/licenses/vimek-models.txt`; copies received earlier under the MIT License remain under
+it), and ONNX Runtime (MIT; see `native-licenses/`). The models were trained on sentence pairs
+derived from [WanJuan-Vietnamese](https://huggingface.co/datasets/opendatalab/WanJuan-Vietnamese),
+the Vietnamese subset of WanJuan3.0 by OpenDataLab (Shanghai AI Laboratory), licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (Yu et al., 2025,
+arXiv:2501.14506); the corpus is not distributed with VIMEK.
 
-The optional native suggestion backend ports the inference pipeline from vi-restore-llm
-(MIT, by GrazT) and uses ONNX Runtime through the Rust `ort` crate. Native builds carry runtime
+The native suggestion backend ports the inference pipeline from vi-restore-llm by GrazT and
+uses ONNX Runtime through the Rust `ort` crate. Native builds carry runtime
 license texts in `native-licenses/`. Its generated Unicode property/mapping tables use the
 Unicode Character Database, as documented in `crates/vimek-onnx/src/unicode.rs`.
 The Unicode permission notice is in `crates/vimek-onnx/UNICODE-LICENSE.txt` and is copied into

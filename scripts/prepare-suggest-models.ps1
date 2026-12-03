@@ -3,7 +3,7 @@
 #
 #   ./scripts/prepare-suggest-models.ps1 -Models .build/models
 #
-# -Models: the extracted suggest-models-2 release asset (or a vi-restore-llm runs folder) holding
+# -Models: the extracted suggest-models-3 release asset (or a vi-restore-llm runs folder) holding
 #   ds-boundary-v2/{config.json,lexicon.json,boundary.int8.onnx}, ds-tagger-large/{config.json,
 #   tagger.int8.onnx} and ds-syllable-lm/{config.json,syllables.json,lm.int8.onnx}.
 param(
@@ -36,7 +36,7 @@ try {
     $license = Join-Path $Models 'LICENSE'
     if (-not (Test-Path -LiteralPath $license)) { throw 'The model archive must include its LICENSE.' }
     New-Item -ItemType Directory -Force (Join-Path $outPath 'licenses') | Out-Null
-    Copy-Item -LiteralPath $license -Destination (Join-Path $outPath 'licenses/vi-restore-llm-models.txt')
+    Copy-Item -LiteralPath $license -Destination (Join-Path $outPath 'licenses/vimek-models.txt')
     $mb = [math]::Round(((Get-ChildItem -Recurse -File $outPath | Measure-Object Length -Sum).Sum) / 1MB, 1)
     Write-Host "Prepared $OutDir ($mb MB)."
 } finally { Pop-Location }
