@@ -1,6 +1,12 @@
 VIMEK là bộ gõ tiếng Việt cho Windows, do GrazT phát triển, viết bằng Rust.
 
-**VIMEK 1.3.0: cùng làm gợi ý AI tốt hơn (tự chọn).**
+**VIMEK 1.4.0: tự cập nhật.**
+
+- VIMEK kiểm tra bản mới trên GitHub mỗi ngày một lần và báo ở khay hệ thống. Bấm "Cập nhật ngay" trong Cài đặt > Thông tin: VIMEK tải gói, kiểm tra SHA-256, thay file rồi tự mở lại; có lỗi thì giữ nguyên bản cũ. Tắt bằng công tắc "Tự kiểm tra bản mới mỗi ngày".
+- Từ 1.3.0 trở về trước chưa có tính năng này: cập nhật lên 1.4.0 bằng tay một lần (tải gói, giải nén đè lên thư mục cũ), các bản sau VIMEK tự lo.
+- Model gợi ý AI dùng giấy phép PolyForm Noncommercial 1.0.0 như mã nguồn VIMEK, kèm ghi nguồn dữ liệu huấn luyện WanJuan-Vietnamese (CC BY 4.0).
+
+**Từ 1.3.0: cùng làm gợi ý AI tốt hơn (tự chọn).**
 
 - Khi bật gợi ý AI, VIMEK hỏi bạn có muốn chia sẻ số liệu thống kê ẩn danh để cải thiện model không. Mặc định là không; gợi ý AI hoạt động như nhau dù bạn chọn gì.
 - Nếu đồng ý, VIMEK chỉ gửi số đếm, mỗi ngày một lần: từ và cụm từ hay dùng, lỗi gõ hay sửa, gợi ý bạn chọn, thói quen gõ. Không bao giờ gửi đoạn văn bạn gõ, mật khẩu, số, email, địa chỉ web hay tên ứng dụng.

@@ -1,6 +1,6 @@
 # Changelog
 
-## Chưa phát hành
+## 1.4.0 (2026-12-03)
 
 - Tự cập nhật: VIMEK kiểm tra GitHub mỗi ngày một lần, có bản mới thì báo ở khay hệ thống và trong Cài đặt > Thông tin. Bấm "Cập nhật ngay" là VIMEK tải gói, kiểm tra SHA-256, thay file rồi tự mở lại; có lỗi thì giữ nguyên bản cũ. Tắt việc kiểm tra bằng công tắc "Tự kiểm tra bản mới mỗi ngày".
 - Model gợi ý AI chuyển sang giấy phép PolyForm Noncommercial 1.0.0 (chỉ dùng cho mục đích phi thương mại), giống mã nguồn VIMEK; kèm ghi nguồn dữ liệu huấn luyện WanJuan-Vietnamese (CC BY 4.0). Bản model đã nhận trước đây theo MIT vẫn giữ MIT. Tệp giấy phép trong gói đổi tên thành `suggest/licenses/vimek-models.txt`.
