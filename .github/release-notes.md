@@ -1,6 +1,11 @@
 VIMEK là bộ gõ tiếng Việt cho Windows, do GrazT phát triển, viết bằng Rust.
 
-**VIMEK 1.4.0: tự cập nhật.**
+**Bản này: gợi ý AI cho kiểu gõ VNI.**
+
+- Gợi ý AI hỗ trợ VNI với bảng mã Unicode. Dùng F1–F5 để chọn gợi ý; các phím số vẫn dùng để gõ dấu như bình thường. Telex tiếp tục chọn bằng phím 1–5.
+- Bảng gợi ý hiển thị phím chọn tương ứng. Khi kết quả đang cập nhật hoặc không có mục tương ứng, phím F1–F5 không lọt xuống ứng dụng để mở trợ giúp hay tải lại trang.
+
+**Từ 1.4.0: tự cập nhật.**
 
 - VIMEK kiểm tra bản mới trên GitHub mỗi ngày một lần và báo ở khay hệ thống. Bấm "Cập nhật ngay" trong Cài đặt > Thông tin: VIMEK tải gói, kiểm tra SHA-256, thay file rồi tự mở lại; có lỗi thì giữ nguyên bản cũ. Tắt bằng công tắc "Tự kiểm tra bản mới mỗi ngày".
 - Từ 1.3.0 trở về trước chưa có tính năng này: cập nhật lên 1.4.0 bằng tay một lần (tải gói, giải nén đè lên thư mục cũ), các bản sau VIMEK tự lo.
@@ -30,7 +35,7 @@ VIMEK là bộ gõ tiếng Việt cho Windows, do GrazT phát triển, viết b�
 
 **Gợi ý dấu bằng AI chạy ngay trong VIMEK** (từ 1.0.0):
 
-- Gõ liền không dấu, không cách rồi chọn gợi ý bằng phím 1-5: `xinchao` → `xin chào`, `homnaytroidepqua` → `hôm nay trời đẹp quá`. Esc giữ chữ đã gõ.
+- Gõ liền không dấu, không cách rồi chọn gợi ý bằng phím 1-5 (Telex) hoặc F1-F5 (VNI): `xinchao` → `xin chào`, `homnaytroidepqua` → `hôm nay trời đẹp quá`. Esc giữ chữ đã gõ.
 - Model chạy thẳng trong VIMEK qua ONNX Runtime, mỗi gợi ý vài chục mili giây, không cần server hay Python và không gửi gì ra ngoài.
 - Bộ model OmniIME mới: tách từ (boundary v2), gắn dấu (tagger large) và mô hình ngôn ngữ âm tiết.
 - Bật trong bảng điều khiển, mục "Gợi ý dấu và tách từ" (tắt mặc định). Chỉ có ở bản x64.

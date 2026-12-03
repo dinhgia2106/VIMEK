@@ -1,6 +1,6 @@
 # Changelog
 
-## Chưa phát hành
+## 1.5.0 (2026-12-03)
 
 - Gợi ý AI hỗ trợ kiểu gõ VNI với bảng mã Unicode: F1–F5 chọn gợi ý, các phím số vẫn dùng để gõ dấu như bình thường. Bảng gợi ý hiển thị phím chọn tương ứng; Telex tiếp tục dùng phím 1–5.
 
