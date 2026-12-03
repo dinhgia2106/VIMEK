@@ -2,8 +2,8 @@
 //! settings window. Keys are handled on the hook thread (`hook.rs`).
 
 use crate::settings::Settings;
-use crate::state::{self, WM_VIMEK_CONVERT, WM_VIMEK_STATE, WM_VIMEK_TRAY};
-use crate::{hook, icons, insights, ipc, suggest, system, theme};
+use crate::state::{self, WM_VIMEK_CONVERT, WM_VIMEK_STATE, WM_VIMEK_TRAY, WM_VIMEK_UPDATE};
+use crate::{hook, icons, insights, ipc, suggest, system, theme, update};
 use vimek_core::convert::{convert, ConvertOptions};
 use vimek_core::{Charset, InputMethod};
 use windows::core::{w, PCWSTR};
@@ -14,8 +14,8 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::{CreateMutexW, ReleaseMutex, WaitForSingleObject};
 use windows::Win32::UI::HiDpi::{GetDpiForSystem, GetSystemMetricsForDpi};
 use windows::Win32::UI::Shell::{
-    Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NIM_SETVERSION,
-    NOTIFYICONDATAW, NOTIFYICON_VERSION_4,
+    Shell_NotifyIconW, NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIIF_INFO, NIM_ADD, NIM_DELETE, NIM_MODIFY,
+    NIM_SETVERSION, NOTIFYICONDATAW, NOTIFYICON_VERSION_4,
 };
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 use windows::Win32::UI::WindowsAndMessaging::{ChangeWindowMessageFilterEx, MSGFLT_ALLOW};
@@ -40,6 +40,7 @@ const MENU_SETTINGS: u32 = 140;
 const MENU_MACRO_PAGE: u32 = 141;
 const MENU_CONVERT: u32 = 142;
 const MENU_QUIT: u32 = 150;
+const MENU_UPDATE: u32 = 160;
 
 /// Typing charsets offered in the menu (VIQR is for conversion).
 const TYPING_CHARSETS: [Charset; 5] = [Charset::Unicode, Charset::UnicodeCombining, Charset::Cp1258, Charset::Tcvn3, Charset::VniWindows];
@@ -102,6 +103,34 @@ fn update_tray(add: bool) {
         if old != 0 && old != new_raw {
             let _ = DestroyIcon(HICON(old as *mut _));
         }
+    }
+}
+
+/// Tells the person, once per version, that a newer release is ready (a tray notification; a
+/// click on it opens the settings window on the update).
+fn announce_update() {
+    static ANNOUNCED: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+    let Some(release) = update::available() else { return };
+    let mut last = ANNOUNCED.lock().unwrap_or_else(|e| e.into_inner());
+    if *last == release.version || NO_TRAY.load(Ordering::Relaxed) {
+        return;
+    }
+    *last = release.version.clone();
+    let mut data = notify_data(state::main_window());
+    data.uFlags = NIF_INFO;
+    data.dwInfoFlags = NIIF_INFO;
+    // Whole arrays assigned by value: the structure is packed on 32-bit Windows.
+    fn buffer<const N: usize>(text: &str) -> [u16; N] {
+        let mut out = [0u16; N];
+        for (d, s) in out.iter_mut().zip(text.encode_utf16().take(N - 1)) {
+            *d = s;
+        }
+        out
+    }
+    data.szInfoTitle = buffer(&format!("VIMEK {} đã có", release.version));
+    data.szInfo = buffer("Bấm vào đây hoặc mở menu VIMEK để cập nhật.");
+    unsafe {
+        let _ = Shell_NotifyIconW(NIM_MODIFY, &data);
     }
 }
 
@@ -234,6 +263,9 @@ fn show_menu(window: HWND) {
         item(menu, MENU_MACROS, "Gõ tắt", s.macros_enabled);
         item(menu, MENU_SUGGEST, "Gợi ý dấu bằng AI (thử nghiệm)", s.ai_suggest);
         sep(menu);
+        if let Some(release) = update::available() {
+            item(menu, MENU_UPDATE, &format!("Cập nhật lên VIMEK {}…", release.version), false);
+        }
         item(menu, MENU_SETTINGS, "Bảng điều khiển…", false);
         item(menu, MENU_MACRO_PAGE, "Bảng gõ tắt…", false);
         item(menu, MENU_CONVERT, "Chuyển mã clipboard", false);
@@ -266,6 +298,7 @@ fn command(id: u32) {
         MENU_MACROS => toggle(|s| s.macros_enabled = !s.macros_enabled),
         MENU_SUGGEST => toggle(|s| s.ai_suggest = !s.ai_suggest),
         MENU_SETTINGS => open_settings(""),
+        MENU_UPDATE => open_settings("update"),
         MENU_MACRO_PAGE => open_settings("macros"),
         MENU_CONVERT => convert_clipboard(),
         MENU_QUIT => unsafe {
@@ -286,6 +319,8 @@ unsafe extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM
                     set_vietnamese(on, true);
                 }
                 WM_CONTEXTMENU => show_menu(window),
+                // NIN_BALLOONUSERCLICK: the update notification was clicked.
+                0x405 => open_settings("update"),
                 _ => {}
             }
             LRESULT(0)
@@ -296,6 +331,10 @@ unsafe extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM
                 beep();
             }
             schedule_save();
+            LRESULT(0)
+        }
+        WM_VIMEK_UPDATE => {
+            announce_update();
             LRESULT(0)
         }
         WM_VIMEK_CONVERT => {
@@ -439,6 +478,8 @@ pub fn run(options: Options) -> i32 {
         hook::start(options.test_input);
         if !options.test_input {
             insights::start();
+            update::clean_up();
+            update::start_checks();
         }
         if settings.ai_suggest && !options.test_input {
             suggest::server_changed();

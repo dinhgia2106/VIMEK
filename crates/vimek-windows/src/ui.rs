@@ -51,7 +51,7 @@ impl Page {
             "macros" => Page::Macros,
             "convert" => Page::Convert,
             "apps" => Page::Apps,
-            "about" => Page::About,
+            "about" | "update" => Page::About,
             _ => Page::General,
         }
     }
@@ -182,12 +182,14 @@ struct App {
     consent_open: bool,
     preview: Option<String>,
     forget: Option<std::sync::mpsc::Receiver<Result<(), String>>>,
+    /// The update card.
+    update: UpdateUi,
     /// The V/E mark shown in the sidebar, for (Vietnamese, dark).
     mark: Option<((bool, bool), egui::TextureHandle)>,
 }
 
 impl App {
-    fn new(page: Page, ask_consent: bool) -> App {
+    fn new(page: Page, ask_consent: bool, check_update: bool) -> App {
         let dark = theme::is_dark();
         let settings = Settings::load();
         // Ask when the tray turned AI suggestions on, or when they are on and no answer was given.
@@ -212,6 +214,7 @@ impl App {
             consent_open,
             preview: None,
             forget: None,
+            update: if check_update { UpdateUi::check() } else { UpdateUi::Idle },
             mark: None,
         }
     }
@@ -756,6 +759,8 @@ impl App {
             });
         });
         ui.add_space(8.0);
+        self.card(ui, "Cập nhật", |app, ui| app.update_card(ui));
+        ui.add_space(8.0);
         self.card(ui, "", |_, ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("Tắt VIMEK cho đến lần mở sau.").color(p.muted));
@@ -767,6 +772,65 @@ impl App {
                 });
             });
         });
+    }
+
+    fn update_card(&mut self, ui: &mut Ui) {
+        let p = self.palette;
+        let current = crate::update::current_version();
+        let mut action = None;
+        match &self.update {
+            UpdateUi::Idle | UpdateUi::UpToDate | UpdateUi::Failed(_) => {
+                let text = match &self.update {
+                    UpdateUi::UpToDate => "Bạn đang dùng bản mới nhất.".to_string(),
+                    UpdateUi::Failed(e) => format!("Chưa cập nhật được: {e}"),
+                    _ => "Bản mới được tải từ GitHub.".to_string(),
+                };
+                self.row(ui, &format!("VIMEK {current}"), &text, |ui| {
+                    if ui.button("Kiểm tra bản mới").clicked() {
+                        action = Some(UpdateAction::Check);
+                    }
+                });
+            }
+            UpdateUi::Checking(_) => {
+                self.row(ui, &format!("VIMEK {current}"), "Đang kiểm tra…", |ui| {
+                    ui.spinner();
+                });
+            }
+            UpdateUi::Available(release) => {
+                let release = release.clone();
+                self.row(ui, &format!("Có VIMEK {}", release.version), &format!("Bạn đang dùng {current}. VIMEK sẽ tải bản mới, kiểm tra rồi tự khởi động lại."), |ui| {
+                    if ui.add(primary_button("Cập nhật ngay", &p)).clicked() {
+                        action = Some(UpdateAction::Install(release.clone()));
+                    }
+                    if !release.page_url.is_empty() {
+                        ui.hyperlink_to("Xem thay đổi", &release.page_url);
+                    }
+                });
+            }
+            UpdateUi::Downloading { done, total, version, .. } => {
+                let done = done.load(std::sync::atomic::Ordering::Relaxed);
+                let mb = |b: u64| b as f64 / 1_048_576.0;
+                if *total > 0 && done >= *total {
+                    ui.label(RichText::new(format!("Đang cài VIMEK {version}… VIMEK sẽ tự mở lại.")).color(p.ink));
+                    ui.spinner();
+                } else {
+                    let fraction = if *total > 0 { (done as f32 / *total as f32).min(1.0) } else { 0.0 };
+                    ui.label(RichText::new(format!("Đang tải VIMEK {version}… {:.1} / {:.1} MB", mb(done), mb(*total))).color(p.ink));
+                    ui.add(egui::ProgressBar::new(fraction));
+                }
+            }
+        }
+        match action {
+            Some(UpdateAction::Check) => self.update = UpdateUi::check(),
+            Some(UpdateAction::Install(release)) => self.update = UpdateUi::install(release),
+            None => {}
+        }
+        if matches!(self.update, UpdateUi::Downloading { .. }) {
+            // VIMEK is being replaced: nothing to change meanwhile.
+            return;
+        }
+        self.separator(ui);
+        self.toggle_row(ui, "Tự kiểm tra bản mới mỗi ngày", "VIMEK hỏi GitHub có bản mới không và báo ở khay hệ thống. Không gửi gì khác.", |s| &mut s.check_updates);
     }
 
     fn sharing_card(&mut self, ui: &mut Ui) {
@@ -947,6 +1011,12 @@ impl eframe::App for App {
             });
         });
         self.sharing_dialogs(&ctx);
+        // Update work goes on whatever page is shown, and the window stays open until it is done.
+        self.update.poll(&ctx);
+        if matches!(self.update, UpdateUi::Downloading { .. }) && ctx.input(|i| i.viewport().close_requested()) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            self.flash("Đang cập nhật VIMEK, chờ một chút.");
+        }
         if let Some((text, at)) = &self.status {
             if at.elapsed() > Duration::from_secs(3) {
                 self.status = None;
@@ -962,6 +1032,87 @@ impl eframe::App for App {
                             .show(ui, |ui| ui.label(RichText::new(text).color(p.background)));
                     });
             }
+        }
+    }
+}
+
+// ------------------------------------------------------------ updates
+
+enum UpdateAction {
+    Check,
+    Install(crate::update::Release),
+}
+
+/// The update card's state; the network work runs on its own threads.
+enum UpdateUi {
+    Idle,
+    Checking(std::sync::mpsc::Receiver<Result<Option<crate::update::Release>, String>>),
+    UpToDate,
+    Available(crate::update::Release),
+    Downloading {
+        /// The installed executable to start, or why not.
+        rx: std::sync::mpsc::Receiver<Result<std::path::PathBuf, String>>,
+        done: std::sync::Arc<std::sync::atomic::AtomicU64>,
+        total: u64,
+        version: String,
+    },
+    Failed(String),
+}
+
+impl UpdateUi {
+    fn check() -> UpdateUi {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(crate::update::check());
+        });
+        UpdateUi::Checking(rx)
+    }
+
+    fn install(release: crate::update::Release) -> UpdateUi {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let done = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let counter = done.clone();
+        let (total, version) = (release.zip_size, release.version.clone());
+        std::thread::spawn(move || {
+            let result = crate::update::download(&release, &counter).and_then(|files| crate::update::install(&files));
+            let _ = tx.send(result);
+        });
+        UpdateUi::Downloading { rx, done, total, version }
+    }
+
+    /// Picks up finished work. A package ready to install starts the installer and closes this window.
+    fn poll(&mut self, ctx: &egui::Context) {
+        let next = match self {
+            UpdateUi::Checking(rx) => match rx.try_recv() {
+                Ok(Ok(Some(release))) => Some(UpdateUi::Available(release)),
+                Ok(Ok(None)) => Some(UpdateUi::UpToDate),
+                Ok(Err(e)) => Some(UpdateUi::Failed(e)),
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => Some(UpdateUi::Failed("lỗi không rõ".into())),
+                Err(_) => {
+                    ctx.request_repaint_after(Duration::from_millis(200));
+                    None
+                }
+            },
+            UpdateUi::Downloading { rx, .. } => match rx.try_recv() {
+                // Installed: start the new VIMEK and close this (old) window.
+                Ok(Ok(exe)) => match crate::update::start(&exe) {
+                    Ok(_) => {
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                        Some(UpdateUi::Idle)
+                    }
+                    Err(e) => Some(UpdateUi::Failed(format!("đã cài nhưng không mở được VIMEK: {e}"))),
+                },
+                Ok(Err(e)) => Some(UpdateUi::Failed(e)),
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => Some(UpdateUi::Failed("lỗi không rõ".into())),
+                Err(_) => {
+                    ctx.request_repaint_after(Duration::from_millis(200));
+                    None
+                }
+            },
+            _ => None,
+        };
+        if let Some(n) = next {
+            *self = n;
         }
     }
 }
@@ -1135,13 +1286,14 @@ pub fn run(page: String) -> i32 {
     }
     let options = eframe::NativeOptions { viewport, centered: true, ..Default::default() };
     let ask_consent = page == "consent";
+    let check_update = page == "update";
     let page = Page::from_arg(&page);
     let result = eframe::run_native(
         TITLE,
         options,
         Box::new(move |cc| {
             install_fonts(&cc.egui_ctx);
-            let app = App::new(page, ask_consent);
+            let app = App::new(page, ask_consent, check_update);
             apply_style(&cc.egui_ctx, &app.palette, app.dark);
             Ok(Box::new(app))
         }),

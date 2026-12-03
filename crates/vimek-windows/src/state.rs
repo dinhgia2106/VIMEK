@@ -12,6 +12,8 @@ pub const WM_VIMEK_STATE: u32 = WM_APP + 1;
 pub const WM_VIMEK_CONVERT: u32 = WM_APP + 2;
 /// Tray icon callback.
 pub const WM_VIMEK_TRAY: u32 = WM_APP + 3;
+/// A newer release was found.
+pub const WM_VIMEK_UPDATE: u32 = WM_APP + 4;
 
 static SETTINGS: OnceLock<Mutex<Settings>> = OnceLock::new();
 static VERSION: AtomicU64 = AtomicU64::new(1);

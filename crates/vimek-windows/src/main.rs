@@ -11,6 +11,7 @@ mod icons;
 mod insights;
 mod ipc;
 mod keymap;
+mod net;
 mod resident;
 mod settings;
 mod state;
@@ -18,6 +19,7 @@ mod suggest;
 mod system;
 mod theme;
 mod ui;
+mod update;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();

@@ -630,71 +630,14 @@ fn worker() {
 
 // ---------------------------------------------------------------- network
 
-/// Splits `https://host[:port]/prefix` into (secure, host, port, prefix).
-fn parse_base(url: &str) -> Option<(bool, String, u16, String)> {
-    let (secure, rest) = if let Some(r) = url.strip_prefix("https://") {
-        (true, r)
-    } else if let Some(r) = url.strip_prefix("http://") {
-        (false, r)
-    } else {
-        return None;
-    };
-    let (authority, path) = match rest.split_once('/') {
-        Some((a, p)) if !p.trim_end_matches('/').is_empty() => (a, format!("/{}", p.trim_end_matches('/'))),
-        Some((a, _)) => (a, String::new()),
-        None => (rest, String::new()),
-    };
-    let (host, port) = match authority.rsplit_once(':') {
-        Some((h, p)) => (h, p.parse().ok()?),
-        None => (authority, if secure { 443 } else { 80 }),
-    };
-    if host.is_empty() {
-        return None;
-    }
-    Some((secure, host.into(), port, path))
-}
-
 fn base_url() -> String {
     std::env::var("VIMEK_INSIGHTS_URL").ok().filter(|u| !u.is_empty()).unwrap_or_else(|| DEFAULT_URL.into())
 }
 
 /// POSTs JSON to `base + path` with the install token; the HTTP status, `None` on a network error.
 pub fn post(path: &str, token: &str, body: &str) -> Option<u16> {
-    use windows::core::{HSTRING, PCWSTR};
-    use windows::Win32::Networking::WinHttp::*;
-    let (secure, host, port, prefix) = parse_base(&base_url())?;
-    let wide = |s: &str| -> Vec<u16> { s.encode_utf16().chain([0]).collect() };
-    unsafe {
-        let session = WinHttpOpen(&HSTRING::from(format!("VIMEK/{}", env!("CARGO_PKG_VERSION"))), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, PCWSTR::null(), PCWSTR::null(), 0);
-        if session.is_null() {
-            return None;
-        }
-        let _ = WinHttpSetTimeouts(session, 5_000, 5_000, 15_000, 15_000);
-        let mut status = None;
-        let connect = WinHttpConnect(session, &HSTRING::from(host), port, 0);
-        if !connect.is_null() {
-            let object = wide(&format!("{prefix}{path}"));
-            let flags = if secure { WINHTTP_FLAG_SECURE } else { WINHTTP_OPEN_REQUEST_FLAGS(0) };
-            let request = WinHttpOpenRequest(connect, windows::core::w!("POST"), PCWSTR(object.as_ptr()), PCWSTR::null(), PCWSTR::null(), std::ptr::null(), flags);
-            if !request.is_null() {
-                let headers: Vec<u16> = format!("Content-Type: application/json\r\nX-Vimek-Token: {token}\r\n").encode_utf16().collect();
-                let sent = WinHttpSendRequest(request, Some(&headers), Some(body.as_ptr() as *const _), body.len() as u32, body.len() as u32, 0).is_ok()
-                    && WinHttpReceiveResponse(request, std::ptr::null_mut()).is_ok();
-                if sent {
-                    let mut code = 0u32;
-                    let mut size = std::mem::size_of::<u32>() as u32;
-                    let mut index = 0u32;
-                    if WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, PCWSTR::null(), Some(&mut code as *mut u32 as *mut _), &mut size, &mut index).is_ok() {
-                        status = u16::try_from(code).ok();
-                    }
-                }
-                let _ = WinHttpCloseHandle(request);
-            }
-            let _ = WinHttpCloseHandle(connect);
-        }
-        let _ = WinHttpCloseHandle(session);
-        status
-    }
+    let url = format!("{}{path}", base_url().trim_end_matches('/'));
+    crate::net::post_json(&url, &format!("X-Vimek-Token: {token}\r\n"), body)
 }
 
 /// Asks the server to delete this install and its linked batches, then deletes everything kept
@@ -744,15 +687,6 @@ mod tests {
         assert_eq!(unprotect(&p).unwrap(), data);
     }
 
-    #[test]
-    fn base_urls() {
-        assert_eq!(parse_base(DEFAULT_URL), Some((true, "msnbmxzqrdvkyjaoadlc.supabase.co".into(), 443, "/functions/v1".into())));
-        assert_eq!(parse_base("http://127.0.0.1:9000/"), Some((false, "127.0.0.1".into(), 9000, String::new())));
-        assert_eq!(parse_base("ftp://x"), None);
-    }
-
-    /// Sends a real batch to a test server: `VIMEK_INSIGHTS_URL=http://127.0.0.1:PORT cargo test
-    /// -p vimek-windows live_ -- --ignored` (for example the vimek-server handler under Node).
     #[test]
     #[ignore]
     fn live_ingest_then_forget() {

@@ -151,6 +151,8 @@ pub struct Settings {
     // AI suggestions
     pub ai_suggest: bool,
     pub ai_suggest_port: u16,
+    /// Check GitHub once a day for a newer release and offer it.
+    pub check_updates: bool,
     /// Opt-in anonymous data sharing (`docs/data-sharing.md`).
     pub sharing: vimek_insights::Sharing,
     pub convert: ConvertSettings,
@@ -187,6 +189,7 @@ impl Default for Settings {
             run_as_admin: false,
             ai_suggest: false,
             ai_suggest_port: 8765,
+            check_updates: true,
             sharing: vimek_insights::Sharing::default(),
             convert: ConvertSettings::default(),
         }
