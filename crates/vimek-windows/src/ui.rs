@@ -375,7 +375,7 @@ impl App {
             let changed = app.toggle_row(
                 ui,
                 "Gợi ý dấu và tách từ",
-                "Gõ liền không dấu, không cách, ví dụ xinchao → xin chào. Phím 1-5 chọn gợi ý, Esc giữ chữ đã gõ. Chỉ với Telex và Unicode. Model chạy ngay trên máy; chữ bạn gõ không được gửi đi.",
+                "Gõ liền không dấu, không cách, ví dụ xinchao → xin chào. Telex: phím 1-5 chọn gợi ý; VNI: F1-F5 (phím số vẫn gõ dấu). Esc giữ chữ đã gõ. Chỉ với bảng mã Unicode. Model chạy ngay trên máy; chữ bạn gõ không được gửi đi.",
                 |s| &mut s.ai_suggest,
             );
             if changed && app.settings.ai_suggest && app.settings.sharing.should_prompt(insights::now()) {

@@ -28,8 +28,8 @@ impl Field {
         Field { hook: HookState::new(false), text: Vec::new(), shift: false, command: false, _serial: serial }
     }
 
-    /// One physical key event, as the hook gets it.
-    fn event(&mut self, vk: u16, down: bool) {
+    /// One physical key event, as the hook gets it. Returns whether the hook swallowed it.
+    fn event(&mut self, vk: u16, down: bool) -> bool {
         if vk == SHIFT_VK {
             self.shift = down;
         }
@@ -53,6 +53,7 @@ impl Field {
                 self.natural(ki.wVk.0);
             }
         }
+        swallowed
     }
 
     /// What the field does with a key VIMEK let through or sent.
@@ -69,9 +70,10 @@ impl Field {
         }
     }
 
-    fn tap(&mut self, vk: u16) {
-        self.event(vk, true);
+    fn tap(&mut self, vk: u16) -> bool {
+        let swallowed = self.event(vk, true);
         self.event(vk, false);
+        swallowed
     }
 
     fn chord(&mut self, a: u16, b: u16) {
@@ -83,19 +85,19 @@ impl Field {
 
     fn type_text(&mut self, text: &str) {
         for c in text.chars() {
-            match c {
+            let _ = match c {
                 'a'..='z' => self.tap(c.to_ascii_uppercase() as u16),
                 'A'..='Z' => {
                     self.event(SHIFT_VK, true);
                     self.tap(c as u16);
-                    self.event(SHIFT_VK, false);
+                    self.event(SHIFT_VK, false)
                 }
                 '0'..='9' => self.tap(c as u16),
                 ' ' => self.tap(0x20),
                 '.' => self.tap(0xBE),
                 '\u{8}' => self.tap(0x08),
                 _ => panic!("no key for {c:?}"),
-            }
+            };
         }
     }
 
@@ -298,4 +300,269 @@ fn password_fields_get_no_suggestions() {
     // Nothing typed in the field is kept for a suggestion request; typing itself is unchanged.
     assert!(kept);
     assert_eq!(f.text(), "xinchao");
+}
+
+const WIN_VK: u16 = 0x5B;
+const F1_VK: u16 = 0x70;
+const F2_VK: u16 = 0x71;
+const F3_VK: u16 = 0x72;
+const F4_VK: u16 = 0x73;
+const F5_VK: u16 = 0x74;
+const ESC_VK: u16 = 0x1B;
+
+fn vni_ai_settings() -> Settings {
+    Settings {
+        method: vimek_core::InputMethod::Vni,
+        ai_suggest: true,
+        charset: vimek_core::Charset::Unicode,
+        ..settings()
+    }
+}
+
+#[test]
+fn vni_ai_enabled_vietnamese_unicode_collects_run() {
+    let mut f = Field::new(vni_ai_settings());
+    f.type_text("To6i ye6u tie6ng1");
+    assert_eq!(f.text(), "Tôi yêu tiếng");
+    assert_eq!(f.hook.run.context(), "Tôi yêu ");
+    assert_eq!(f.hook.run.window(), "tiếng");
+    assert_eq!(f.hook.run.model_raw(), "tieng");
+    crate::suggest::hide();
+}
+
+#[test]
+fn vni_ai_disabled_english_and_non_unicode_collect_no_run() {
+    // AI disabled.
+    {
+        let mut f = Field::new(Settings { ai_suggest: false, ..vni_ai_settings() });
+        f.type_text("tie6ng1");
+        assert_eq!(f.text(), "tiếng");
+        assert!(f.hook.run.is_empty());
+        crate::suggest::hide();
+    }
+    // English mode (toggled via Ctrl+Alt).
+    {
+        let mut f = Field::new(vni_ai_settings());
+        f.chord(CTRL_VK, ALT_VK);
+        f.type_text("tie6ng1");
+        assert_eq!(f.text(), "tie6ng1");
+        assert!(f.hook.run.is_empty());
+        crate::suggest::hide();
+    }
+    // Non-Unicode charset.
+    for charset in [vimek_core::Charset::VniWindows, vimek_core::Charset::Tcvn3] {
+        let mut f = Field::new(Settings { charset, ..vni_ai_settings() });
+        f.type_text("tie6ng1");
+        assert!(f.hook.run.is_empty(), "charset {charset:?} should not collect run");
+        crate::suggest::hide();
+    }
+}
+
+#[test]
+fn vni_digits_remain_normal_keys_when_suggestions_are_shown() {
+    let candidates = ["cand1", "cand2", "cand3", "cand4", "cand5"];
+    let cases = [
+        ("tie6ng", '1', "tiếng"),
+        ("ta", '2', "tà"),
+        ("ta", '3', "tả"),
+        ("ta", '4', "tã"),
+        ("ta", '5', "tạ"),
+        ("ta", '6', "tâ"),
+        ("to", '7', "tơ"),
+        ("ta", '8', "tă"),
+        ("d", '9', "đ"),
+        ("ta1", '0', "ta"),
+        ("v", '1', "v1"),
+    ];
+
+    for (prefix, digit, want) in cases {
+        let mut f = Field::new(vni_ai_settings());
+        f.type_text(prefix);
+        crate::suggest::test_show(&f.hook.run, &candidates);
+        f.tap(digit as u16);
+        assert_eq!(f.text(), want, "prefix={prefix:?} digit={digit:?}");
+        crate::suggest::hide();
+    }
+}
+
+#[test]
+fn vni_bare_f1_to_f5_select_all_five_candidates() {
+    let candidates = ["xin chào", "xín chảo", "xìn chào", "xin chảo", "xin cháo"];
+    let keys = [F1_VK, F2_VK, F3_VK, F4_VK, F5_VK];
+
+    for (vk, cand) in keys.into_iter().zip(candidates) {
+        let mut f = Field::new(vni_ai_settings());
+        f.type_text("xinchao");
+        crate::suggest::test_show(&f.hook.run, &candidates);
+        f.tap(vk);
+        assert_eq!(f.text(), format!("{cand} "), "vk={vk:#x}");
+        crate::suggest::hide();
+    }
+}
+
+#[test]
+fn vni_modified_fn_keys_do_not_select() {
+    let candidates = ["xin chào", "xin cháo"];
+    for modifier in [SHIFT_VK, CTRL_VK, ALT_VK, WIN_VK] {
+        let mut f = Field::new(vni_ai_settings());
+        f.type_text("xinchao");
+        crate::suggest::test_show(&f.hook.run, &candidates);
+        f.chord(modifier, F1_VK);
+        assert_eq!(f.text(), "xinchao", "modifier={modifier:#x} + F1 must not select");
+        crate::suggest::hide();
+    }
+}
+
+#[test]
+fn telex_f1_does_not_select_and_digits_1_to_5_still_select() {
+    let candidates = ["xin chào", "xín chảo", "xìn chào", "xin chảo", "xin cháo"];
+    // F1 must not select in Telex.
+    {
+        let mut f = Field::new(Settings { ai_suggest: true, ..settings() });
+        f.type_text("xinchao");
+        crate::suggest::test_show(&f.hook.run, &candidates);
+        f.tap(F1_VK);
+        assert_eq!(f.text(), "xinchao");
+        crate::suggest::hide();
+    }
+    // Digits 1-5 still select in Telex.
+    for (digit, cand) in ('1'..='5').zip(candidates) {
+        let mut f = Field::new(Settings { ai_suggest: true, ..settings() });
+        f.type_text("xinchao");
+        crate::suggest::test_show(&f.hook.run, &candidates);
+        f.tap(digit as u16);
+        assert_eq!(f.text(), format!("{cand} "), "telex digit={digit}");
+        crate::suggest::hide();
+    }
+}
+
+#[test]
+fn vni_esc_keeps_typed_text_and_dismisses_popup() {
+    let mut f = Field::new(vni_ai_settings());
+    f.type_text("xinchao");
+    crate::suggest::test_show(&f.hook.run, &["xin chào", "xin cháo"]);
+    f.tap(ESC_VK);
+    assert_eq!(f.text(), "xinchao");
+    // Popup is dismissed, so a subsequent F1 must not replace text.
+    f.tap(F1_VK);
+    assert_eq!(f.text(), "xinchao");
+    crate::suggest::hide();
+}
+
+#[test]
+fn vni_space_acts_normally_when_suggestions_shown() {
+    let mut f = Field::new(vni_ai_settings());
+    f.type_text("xinchao");
+    crate::suggest::test_show(&f.hook.run, &["xin chào"]);
+    f.tap(0x20);
+    assert_eq!(f.text(), "xinchao ");
+    crate::suggest::hide();
+}
+
+#[test]
+fn vni_selection_handles_double_space_suppression_and_punctuation_substitution() {
+    // Double-space suppression right after VNI F1 selection.
+    {
+        let mut f = Field::new(vni_ai_settings());
+        f.type_text("xinchao");
+        crate::suggest::test_show(&f.hook.run, &["xin chào"]);
+        f.tap(F1_VK);
+        assert_eq!(f.text(), "xin chào ");
+        f.type_text(" ba6n");
+        assert_eq!(f.text(), "xin chào bân");
+        crate::suggest::hide();
+    }
+    // Punctuation substitution right after VNI F1 selection.
+    {
+        let mut f = Field::new(vni_ai_settings());
+        f.type_text("xinchao");
+        crate::suggest::test_show(&f.hook.run, &["xin chào"]);
+        f.tap(F1_VK);
+        assert_eq!(f.text(), "xin chào ");
+        f.type_text(".");
+        assert_eq!(f.text(), "xin chào.");
+        crate::suggest::hide();
+    }
+}
+
+#[test]
+fn vni_missing_index_and_stale_popup_do_not_replace_text() {
+    // Missing candidate index (only 2 candidates shown, press F3/F4/F5):
+    // keys must be swallowed and leave both text and run unchanged.
+    {
+        let mut f = Field::new(vni_ai_settings());
+        f.type_text("xinchao");
+        crate::suggest::test_show(&f.hook.run, &["xin chào", "xin cháo"]);
+        assert!(f.tap(F3_VK), "missing-index F3 must be swallowed while popup is visible");
+        assert!(f.tap(F4_VK), "missing-index F4 must be swallowed while popup is visible");
+        assert!(f.tap(F5_VK), "missing-index F5 must be swallowed while popup is visible");
+        assert_eq!(f.text(), "xinchao");
+        assert_eq!(f.hook.run.window(), "xinchao");
+        assert_eq!(f.hook.run.model_raw(), "xinchao");
+        crate::suggest::hide();
+    }
+    // Stale popup snapshot (run advanced after test_show):
+    // bare F1/F5 must still be swallowed and leave both text and run unchanged.
+    {
+        let mut f = Field::new(vni_ai_settings());
+        f.type_text("xin");
+        crate::suggest::test_show(&f.hook.run, &["xịn", "xỉn"]);
+        f.type_text("chao");
+        assert!(f.tap(F1_VK), "stale-popup F1 must be swallowed while popup is visible");
+        assert!(f.tap(F5_VK), "stale-popup F5 must be swallowed while popup is visible");
+        assert_eq!(f.text(), "xinchao");
+        assert_eq!(f.hook.run.window(), "xinchao");
+        assert_eq!(f.hook.run.model_raw(), "xinchao");
+        crate::suggest::hide();
+    }
+}
+
+#[test]
+fn vni_fn_keys_pass_through_when_no_popup_visible() {
+    let mut f = Field::new(vni_ai_settings());
+    crate::suggest::hide();
+    f.type_text("tie6ng1");
+    assert!(!f.tap(F1_VK), "F1 must pass through when no popup is visible");
+    assert!(!f.tap(F5_VK), "F5 must pass through when no popup is visible");
+    assert_eq!(f.text(), "tiếng");
+    crate::suggest::hide();
+}
+
+#[test]
+fn switching_input_method_mid_chunk_clears_suggestion_run() {
+    // VNI -> Telex mid-chunk.
+    {
+        let mut f = Field::new(vni_ai_settings());
+        f.type_text("xinchao");
+        assert_eq!(f.hook.run.window(), "xinchao");
+        crate::state::update(|s| s.method = vimek_core::InputMethod::Telex);
+        f.type_text("ta");
+        assert_eq!(f.hook.run.window(), "ta");
+        crate::suggest::hide();
+    }
+    // Telex -> VNI mid-chunk.
+    {
+        let mut f = Field::new(Settings { ai_suggest: true, ..settings() });
+        f.type_text("xinchao");
+        assert_eq!(f.hook.run.window(), "xinchao");
+        crate::state::update(|s| s.method = vimek_core::InputMethod::Vni);
+        f.type_text("ta1");
+        assert_eq!(f.hook.run.window(), "tá");
+        assert_eq!(f.hook.run.model_raw(), "ta");
+        crate::suggest::hide();
+    }
+}
+
+#[test]
+fn vni_password_fields_never_collect_suggestion_runs() {
+    let mut f = Field::new(vni_ai_settings());
+    f.type_text("tie6ng1 ");
+    assert_eq!(f.hook.run.context(), "tiếng ");
+    PASSWORD_FOCUS.with(|p| p.set(true));
+    f.type_text("Vie6t5");
+    let empty = f.hook.run.is_empty();
+    PASSWORD_FOCUS.with(|p| p.set(false));
+    crate::suggest::hide();
+    assert!(empty);
+    assert_eq!(f.text(), "tiếng Việt");
 }

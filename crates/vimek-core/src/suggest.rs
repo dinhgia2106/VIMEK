@@ -1,4 +1,4 @@
-//! Model suggestions next to Telex: platform-independent state.
+//! Model suggestions next to Telex and VNI: platform-independent state.
 //!
 //! The user types a chunk (the text since the last space): one word without marks, or several
 //! words without spaces (`homnaytroidepqua`). A local model proposes the segmented, marked forms
@@ -20,6 +20,7 @@ fn is_letter(c: char) -> bool {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SuggestRun {
+    method: crate::InputMethod,
     screen: Vec<char>,
     raw: Vec<char>,
     locked: usize,
@@ -35,6 +36,14 @@ pub struct Replacement {
 impl SuggestRun {
     pub fn new() -> SuggestRun {
         SuggestRun::default()
+    }
+
+    /// A different input method starts a new run; its keys have a different meaning.
+    pub fn set_method(&mut self, method: crate::InputMethod) {
+        if self.method != method {
+            self.reset();
+            self.method = method;
+        }
     }
 
     pub fn reset(&mut self) {
@@ -98,9 +107,14 @@ impl SuggestRun {
     /// is on screen is what the person meant: Telex keys that undid a mark (`ww` for a plain `w`,
     /// `aaa` for `aa`) must not reach the model twice. When the screen carries marks the engine may
     /// have made from letters of an unspaced chunk (`anhsang` shows as `ánhang`), the keys tell more.
+    /// VNI instead reads the screen without marks, since its digit keys are composition commands.
     pub fn model_raw(&self) -> String {
         let window = self.window();
-        if !window.is_empty() && window.is_ascii() {
+        if self.method == crate::InputMethod::Vni {
+            // VNI mark keys are digits, not letters in an unspaced chunk. Read the composed
+            // screen so consumed digits disappear and literal digits/undo keys stay literal.
+            crate::convert::strip_marks(&window)
+        } else if !window.is_empty() && window.is_ascii() {
             window
         } else {
             self.raw()
@@ -136,9 +150,9 @@ impl SuggestRun {
         self.screen[start.saturating_sub(CONTEXT_CHARS)..start].iter().collect()
     }
 
-    /// Identifies one request: context, chunk on screen and keys.
+    /// Identifies one request: input method, context, chunk on screen and keys.
     pub fn request_key(&self) -> String {
-        format!("{}\u{1f}{}\u{1f}{}", self.context(), self.window(), self.raw())
+        format!("{}\u{1f}{}\u{1f}{}\u{1f}{}", self.method.name(), self.context(), self.window(), self.raw())
     }
 
     /// Distinct non-empty candidates, at most `limit`, best first.

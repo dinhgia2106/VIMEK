@@ -1,8 +1,8 @@
-//! Model suggestions next to Telex on Windows (experimental).
+//! Model suggestions next to Telex and VNI on Windows (experimental).
 //!
 //! A local virestore server proposes marked forms of the chunk being typed. VIMEK starts the
 //! bundled one (`suggest\vimek-suggest.exe` next to VIMEK) while suggestions are on, unless a
-//! server already answers on the port. A small window near the caret lists them: 1-5 take one,
+//! server already answers on the port. A small window near the caret lists them: 1-5 (F1-F5 in VNI) take one,
 //! Esc keeps what was typed, and Space is an ordinary space. Requests run on a worker thread; the
 //! keyboard hook never waits on the network.
 
@@ -51,7 +51,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 const WM_SUGGEST_REPLY: u32 = WM_APP + 0x51;
-const SHOWN: usize = 5; // digits 1-5
+const SHOWN: usize = 5;
 const REQUEST_K: usize = 5;
 
 #[derive(Clone, Default)]
@@ -465,9 +465,10 @@ unsafe fn layout(dc: HDC, p: &Popup, draw: bool) -> (i32, i32) {
     let (pad, gap_number, gap_item) = (px(8, p.dpi), px(4, p.dpi), px(14, p.dpi));
     let c = colors();
     let (mut x, mut height) = (pad, 0);
+    let vni = state::settings().method == vimek_core::InputMethod::Vni;
     for (i, item) in p.shown.iter().enumerate() {
         for (text, font, color, gap) in [
-            (wide(&(i + 1).to_string()), p.number_font, c.number, gap_number),
+            (wide(&format!("{}{n}", if vni { "F" } else { "" }, n = i + 1)), p.number_font, c.number, gap_number),
             (wide(&vimek_core::suggest::proper_case(item)), p.text_font, c.text, if i + 1 < p.shown.len() { gap_item } else { 0 }),
         ] {
             SelectObject(dc, font.into());
@@ -638,6 +639,8 @@ pub fn init_popup() {
 }
 
 pub fn visible() -> bool {
+    #[cfg(test)]
+    if TEST_SHOWN.with(|s| s.borrow().is_some()) { return true; }
     let window = popup();
     !window.is_invalid() && unsafe { IsWindowVisible(window).as_bool() }
 }
@@ -650,11 +653,18 @@ fn candidates_for(wanted: &str, key: &str, displayed_key: &str, displayed: &[Str
 pub fn shown_for(run: &SuggestRun) -> Vec<String> {
     let key = run.request_key();
     let wanted = lock(&client().0).wanted.clone();
+    #[cfg(test)]
+    if let Some(shown) = TEST_SHOWN.with(|s| s.borrow().as_ref()
+        .map(|(displayed_key, displayed)| candidates_for(&wanted, &key, displayed_key, displayed))) {
+        return shown;
+    }
     POPUP_STATE.with(|cell| cell.try_borrow().ok().and_then(|s| s.as_ref()
         .map(|p| candidates_for(&wanted, &key, &p.shown_key, &p.shown))).unwrap_or_default())
 }
 
 pub fn hide() {
+    #[cfg(test)]
+    TEST_SHOWN.with(|s| *s.borrow_mut() = None);
     {
         let mut s = lock(&client().0);
         s.wanted.clear();
@@ -674,6 +684,19 @@ pub fn hide() {
             }
         }
     });
+}
+
+#[cfg(test)]
+thread_local! {
+    static TEST_SHOWN: RefCell<Option<(String, Vec<String>)>> = const { RefCell::new(None) };
+}
+
+/// A displayed model reply without a native window or model, for hook contract tests.
+#[cfg(test)]
+pub(crate) fn test_show(run: &SuggestRun, candidates: &[&str]) {
+    let key = run.request_key();
+    lock(&client().0).wanted = key.clone();
+    TEST_SHOWN.with(|s| *s.borrow_mut() = Some((key, candidates.iter().map(|s| (*s).to_string()).collect())));
 }
 
 /// The run changed: ask for suggestions for its chunk, or hide.

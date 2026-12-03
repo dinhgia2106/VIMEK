@@ -61,6 +61,8 @@ impl HookState {
         let mut engine = Engine::new(settings.options());
         engine.set_macros(settings.macro_table());
         engine.set_vietnamese(settings.vietnamese);
+        let mut run = SuggestRun::new();
+        run.set_method(settings.method);
         HookState {
             engine,
             settings,
@@ -69,7 +71,7 @@ impl HookState {
             chord: ModifierChord::default(),
             exe: String::new(),
             english_app: false,
-            run: SuggestRun::new(),
+            run,
             auto_space: false,
             focus: 0,
             test_input,
@@ -90,6 +92,9 @@ impl HookState {
             return;
         }
         let (settings, version) = state::snapshot();
+        if settings.options() != *self.engine.options() || settings.ai_suggest != self.settings.ai_suggest {
+            self.reset_suggest();
+        }
         if settings.options() != *self.engine.options() {
             self.engine.set_options(settings.options());
         }
@@ -97,6 +102,7 @@ impl HookState {
             self.engine.set_macros(settings.macro_table());
         }
         self.settings = settings;
+        self.run.set_method(self.settings.method);
         self.version = version;
         self.insight_excluded = insights::excluded(&self.settings, &self.exe);
         let vn = self.vietnamese();
@@ -158,7 +164,6 @@ impl HookState {
         self.settings.ai_suggest
             && self.vietnamese()
             && self.settings.charset == vimek_core::Charset::Unicode
-            && self.settings.method != InputMethod::Vni
     }
 
     /// Whether keys typed now may be counted for data sharing. A key that reaches another control
@@ -260,16 +265,25 @@ impl HookState {
             }
         }
 
-        // Suggestions: 1-5 take one, Esc keeps what was typed.
+        // VNI keeps its digit mark keys; F1-F5 choose instead. Esc keeps what was typed.
         if suggest::visible() {
-            match kind {
-                KeyKind::Char(c @ '1'..='5') => {
-                    if let Some(choice) = suggest::shown_for(&self.run).get((c as u8 - b'1') as usize).cloned() {
+            let (focus, password) = focus_state();
+            if !self.suggest_active() || password || focus != self.focus {
+                self.reset_suggest();
+            } else {
+                let index = match (self.settings.method, kind) {
+                    (InputMethod::Vni, _) if mods == 0 && (0x70..=0x74).contains(&vk) => Some((vk - 0x70) as usize),
+                    (InputMethod::Vni, _) => None,
+                    (_, KeyKind::Char(c @ '1'..='5')) => Some((c as u8 - b'1') as usize),
+                    _ => None,
+                };
+                if let Some(index) = index {
+                    if let Some(choice) = suggest::shown_for(&self.run).get(index).cloned() {
                         suggest::selected(&self.run, &choice);
                         // The chosen text replaces the run's window: count it only when that window
                         // is exactly the token being counted.
                         if self.collecting() && insights::current_is(&self.run.window()) {
-                            insights::suggestion_accepted(&choice, c as u8 - b'0');
+                            insights::suggestion_accepted(&choice, (index + 1) as u8);
                         } else {
                             insights::discard();
                         }
@@ -284,8 +298,13 @@ impl HookState {
                         self.auto_space = true;
                         return true;
                     }
-                }
-                KeyKind::Escape => {
+                    if self.settings.method == InputMethod::Vni {
+                        // While the popup is visible these are selection keys, even if its
+                        // reply is stale or has fewer items. Do not trigger the app's Help,
+                        // reload, etc. while the user is trying to choose a suggestion.
+                        return true;
+                    }
+                } else if kind == KeyKind::Escape {
                     if self.collecting() {
                         insights::suggestion_dismissed();
                     }
@@ -293,7 +312,6 @@ impl HookState {
                     suggest::hide();
                     return true;
                 }
-                _ => {}
             }
         }
 

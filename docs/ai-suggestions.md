@@ -1,8 +1,13 @@
 # AI suggestion backends
 
-Suggestions preserve Telex and operate on the current unspaced chunk. Digits pick a displayed
-candidate for that exact input; Space types a space, and Esc keeps the typed text. Candidate
+Suggestions preserve Telex and VNI and operate on the current unspaced chunk. Telex uses 1-5
+to pick a displayed candidate; VNI uses F1-F5 so digits still compose tones and marks. Selection
+only applies to the exact input displayed. Space types a space, and Esc keeps the typed text. Candidate
 requests and feedback run on a worker, with a bounded queue of explicit choices.
+
+Suggestions require Vietnamese mode and the Unicode charset. In VNI, the model reads the
+current screen chunk with Vietnamese marks removed (`tie6ng1` displays `tiếng`, model input
+`tieng`); digit keys consumed by composition are never sent as text. Literal digits remain.
 
 Release packages (x64) are built with the `native-onnx` feature and the OmniIME models. From
 1.2.0 they no longer include the Python server: suggestions run only inside VIMEK, and the

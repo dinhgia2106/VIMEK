@@ -1,5 +1,9 @@
 # Changelog
 
+## Chưa phát hành
+
+- Gợi ý AI hỗ trợ kiểu gõ VNI với bảng mã Unicode: F1–F5 chọn gợi ý, các phím số vẫn dùng để gõ dấu như bình thường. Bảng gợi ý hiển thị phím chọn tương ứng; Telex tiếp tục dùng phím 1–5.
+
 ## 1.4.0 (2026-12-03)
 
 - Tự cập nhật: VIMEK kiểm tra GitHub mỗi ngày một lần, có bản mới thì báo ở khay hệ thống và trong Cài đặt > Thông tin. Bấm "Cập nhật ngay" là VIMEK tải gói, kiểm tra SHA-256, thay file rồi tự mở lại; có lỗi thì giữ nguyên bản cũ. Tắt việc kiểm tra bằng công tắc "Tự kiểm tra bản mới mỗi ngày".
