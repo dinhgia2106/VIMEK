@@ -4,9 +4,10 @@ Suggestions preserve Telex and operate on the current unspaced chunk. Digits pic
 candidate for that exact input; Space types a space, and Esc keeps the typed text. Candidate
 requests and feedback run on a worker, with a bounded queue of explicit choices.
 
-Release packages (x64, from 1.0.0) are built with the `native-onnx` feature and the OmniIME
-models; the bundled Python server is kept as the fallback. A build without that feature uses the
-server only. The `native-onnx` feature runs boundary inference, lexicon segmentation, the character tagger's syllable lattice
+Release packages (x64) are built with the `native-onnx` feature and the OmniIME models. From
+1.2.0 they no longer include the Python server: suggestions run only inside VIMEK, and the
+control panel reports missing model or runtime files. A build without that feature (x86) can use
+a server only if one already runs on 127.0.0.1. The `native-onnx` feature runs boundary inference, lexicon segmentation, the character tagger's syllable lattice
 and the syllable LM directly in Rust through ONNX Runtime. It uses the same full graphs and
 ranking defaults as the Python pipeline. Each boundary/tagger input runs at its own length;
 padding a batch can change dynamic int8 outputs.
@@ -20,6 +21,13 @@ runtime's minimum version. It copies the runtime DLLs and license notices beside
 
 ```powershell
 ./scripts/build-windows.ps1 -Platform x64 -NativeOnnx -OnnxRuntimePackage <extracted-package>
+./scripts/prepare-suggest-models.ps1 -Models <extracted suggest-models-2 asset>
+./scripts/package-windows.ps1 -Platform x64
+```
+
+### Optional Python server (needs the private vi-restore-llm repository)
+
+```powershell
 ./scripts/build-suggest-server.ps1 -Virestore E:\vi-restore-llm -Models E:\vi-restore-llm\runs -Omni
 ```
 
@@ -39,14 +47,17 @@ An EOS weight stored in that JSON is also used by the Python server; an explicit
 `lm_eos_weight` are recognized; `eos_weight` takes precedence when both are present.
 The legacy server bundle remains available without `-Omni`. CI builds the x64 package with
 `-NativeOnnx` against ONNX Runtime 1.24.4 from NuGet and the `suggest-models-2` release asset
-(boundary v2, tagger large, syllable LM), and builds the fallback server with `-Omni`.
+(boundary v2, tagger large, syllable LM), which `scripts/prepare-suggest-models.ps1` puts in
+`dist/suggest/models`. The server below is not part of release packages; building it needs
+access to the private vi-restore-llm repository.
 
 `crates/vimek-onnx/tests/smoke.rs` checks the real models end to end (load, `xinchao` →
 `xin chào`, latency) when `VIMEK_MODEL_RUNS` is set and `onnxruntime.dll` is beside the test
 executable.
 
 Native initialization occurs on the first suggestion request. Missing or incompatible runtime,
-models, unsupported Unicode or inference errors fall back to the local server. The native
+models, unsupported Unicode or inference errors fall back to a local server if one is running;
+release packages have none, so suggestions then stop while typing continues. The native
 backend supports full LM graphs. The following optional bundle modes select the Python server
 automatically, including in a build with `native-onnx` enabled:
 

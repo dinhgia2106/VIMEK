@@ -9,8 +9,7 @@ permissions:
   contents: read
 env:
   # AI suggestions (x64): OmniIME models (release asset of this repository) run natively inside
-  # VIMEK through ONNX Runtime; the bundled vi-restore-llm server is the fallback.
-  VIRESTORE_REF: 070195d9891a5d23ee3d378eb32763ea9f649cac
+  # VIMEK through ONNX Runtime.
   SUGGEST_MODELS_TAG: suggest-models-2
   SUGGEST_MODELS_FILE: vimek-suggest-models-2.zip
   SUGGEST_MODELS_SHA256: 748A819AB89265A92ADFF2065C5917B3ED69ADD1A5EFBEE5FE440A092857209E
@@ -52,19 +51,8 @@ jobs:
           } else {
             ./scripts/build-windows.ps1 -Platform x86
           }
-      # AI suggestion server, bundled with the x64 package only (onnxruntime has no 32-bit build).
-      - name: Check out vi-restore-llm
-        if: matrix.platform == 'x64'
-        uses: actions/checkout@v4
-        with:
-          repository: dinhgia2106/vi-restore-llm
-          ref: ${{ env.VIRESTORE_REF }}
-          path: .build/vi-restore-llm
-      - uses: actions/setup-python@v5
-        if: matrix.platform == 'x64'
-        with:
-          python-version: '3.12'
-      - name: Build the suggestion server
+      # AI suggestion models, shipped with the x64 package (ONNX Runtime has no 32-bit build).
+      - name: Prepare the suggestion models
         if: matrix.platform == 'x64'
         shell: pwsh
         env:
@@ -74,7 +62,7 @@ jobs:
           $hash = (Get-FileHash ".build/$env:SUGGEST_MODELS_FILE" -Algorithm SHA256).Hash
           if ($hash -ne $env:SUGGEST_MODELS_SHA256) { throw "Model archive hash $hash does not match." }
           Expand-Archive ".build/$env:SUGGEST_MODELS_FILE" -DestinationPath .build/models
-          ./scripts/build-suggest-server.ps1 -Virestore .build/vi-restore-llm -Models .build/models -Omni
+          ./scripts/prepare-suggest-models.ps1 -Models .build/models
       - name: Package Windows
         shell: pwsh
         run: |

@@ -1,7 +1,9 @@
 VIMEK là bộ gõ tiếng Việt cho Windows, do GrazT phát triển, viết bằng Rust.
 
-**VIMEK 1.1.2: gợi ý AI không chạy trong ô mật khẩu.**
+**VIMEK 1.2.0: gọn hơn, an toàn hơn.**
 
+- Gói x64 không còn kèm server Python: gợi ý chỉ chạy ngay trong VIMEK qua ONNX Runtime. Gói nhỏ hơn, không còn Python, NumPy hay PyInstaller.
+- Bảng điều khiển cho biết gợi ý AI có sẵn sàng không, và nếu thiếu tệp thì thiếu tệp nào.
 - Những gì gõ vào ô nhập mật khẩu không được gửi cho model, không hiện gợi ý và không được ghi vào lịch sử học. Ô mật khẩu Win32 được nhận ra ngay khi gõ; ô mật khẩu trong trình duyệt và ứng dụng hiện đại được nhận ra qua UI Automation. Gõ Telex trong ô mật khẩu vẫn như cũ.
 
 **Từ 1.1.1: gõ liền cả dấu câu.**
@@ -17,13 +19,13 @@ VIMEK là bộ gõ tiếng Việt cho Windows, do GrazT phát triển, viết b�
 **Gợi ý dấu bằng AI chạy ngay trong VIMEK** (từ 1.0.0):
 
 - Gõ liền không dấu, không cách rồi chọn gợi ý bằng phím 1-5: `xinchao` → `xin chào`, `homnaytroidepqua` → `hôm nay trời đẹp quá`. Esc giữ chữ đã gõ.
-- Model chạy thẳng trong VIMEK qua ONNX Runtime, mỗi gợi ý vài chục mili giây, không cần server hay Python và không gửi gì ra ngoài. Server Python đi kèm chỉ dùng khi backend native không khởi động được.
+- Model chạy thẳng trong VIMEK qua ONNX Runtime, mỗi gợi ý vài chục mili giây, không cần server hay Python và không gửi gì ra ngoài.
 - Bộ model OmniIME mới: tách từ (boundary v2), gắn dấu (tagger large) và mô hình ngôn ngữ âm tiết.
-- Bật trong bảng điều khiển, mục "Gợi ý dấu và tách từ" (tắt mặc định). Chỉ có ở bản x64; bản x86 cần tự chạy server của [vi-restore-llm](https://github.com/dinhgia2106/vi-restore-llm) ở cổng 8765.
+- Bật trong bảng điều khiển, mục "Gợi ý dấu và tách từ" (tắt mặc định). Chỉ có ở bản x64.
 - Vẫn đầy đủ những gì có từ 0.3.0: Telex, VNI, Simple Telex; kiểm tra chính tả giữ nguyên chữ tiếng Anh; 5 bảng mã và chuyển mã; gõ tắt; nhớ chế độ theo ứng dụng; bảng điều khiển sáng/tối.
 
-Tải bản x64 hoặc x86 phù hợp với máy, giải nén **cả thư mục** (giữ `suggest`, `onnxruntime.dll` và các file đi kèm cạnh VIMEK64.exe) rồi chạy VIMEK. Chọn bàn phím ENG và tắt các bộ gõ tiếng Việt khác trước khi dùng.
+Tải bản x64 hoặc x86 phù hợp với máy, giải nén **cả thư mục** (giữ thư mục `suggest`, `onnxruntime.dll` và các file đi kèm cạnh VIMEK64.exe) rồi chạy VIMEK. Chọn bàn phím ENG và tắt các bộ gõ tiếng Việt khác trước khi dùng.
 
 VIMEK hiện chưa có chữ ký số nên Windows có thể hiện cảnh báo bảo mật.
 
-VIMEK dùng giấy phép PolyForm Noncommercial 1.0.0 (công khai mã nguồn, chỉ dùng cho mục đích phi thương mại). Gói x64 kèm giấy phép của ONNX Runtime, dữ liệu Unicode, vi-restore-llm và các thành phần của server dự phòng. Mã nguồn tương ứng và SHA256SUMS được đính kèm.
+VIMEK dùng giấy phép PolyForm Noncommercial 1.0.0 (công khai mã nguồn, chỉ dùng cho mục đích phi thương mại). Gói x64 kèm giấy phép của ONNX Runtime, dữ liệu Unicode và bộ model. Mã nguồn tương ứng và SHA256SUMS được đính kèm.

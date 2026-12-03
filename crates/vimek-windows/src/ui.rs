@@ -175,6 +175,9 @@ struct App {
     new_app: String,
     status: Option<(String, Instant)>,
     suggest_status: Option<bool>,
+    /// Whether the built-in suggestions can run, checked every few seconds.
+    native: crate::suggest::NativeStatus,
+    native_checked: Option<Instant>,
     /// The V/E mark shown in the sidebar, for (Vietnamese, dark).
     mark: Option<((bool, bool), egui::TextureHandle)>,
 }
@@ -197,6 +200,8 @@ impl App {
             new_app: String::new(),
             status: None,
             suggest_status: None,
+            native: crate::suggest::NativeStatus::NotIncluded,
+            native_checked: None,
             mark: None,
         }
     }
@@ -362,19 +367,44 @@ impl App {
             );
             if app.settings.ai_suggest {
                 app.separator(ui);
-                let status = app.suggest_status;
-                let port = app.settings.ai_suggest_port;
-                let mut check = false;
-                app.row(ui, "Máy chủ gợi ý", &format!("127.0.0.1:{port}"), |ui| {
-                    check = ui.button("Kiểm tra").clicked();
-                    match status {
-                        Some(true) => ui.label(RichText::new("Đang chạy").color(p.accent)),
-                        Some(false) => ui.label(RichText::new("Chưa trả lời").color(p.muted)),
-                        None => ui.label(""),
-                    };
-                });
-                if check {
-                    app.suggest_status = Some(crate::suggest::server_answers(port));
+                if app.native_checked.is_none_or(|t| t.elapsed() > Duration::from_secs(2)) {
+                    app.native = crate::suggest::native_status();
+                    app.native_checked = Some(Instant::now());
+                }
+                match app.native.clone() {
+                    crate::suggest::NativeStatus::Ready => {
+                        app.row(ui, "Trạng thái", "Model chạy ngay trong VIMEK qua ONNX Runtime.", |ui| {
+                            ui.label(RichText::new("Sẵn sàng").color(p.accent));
+                        });
+                    }
+                    crate::suggest::NativeStatus::Missing(files) => {
+                        let shown = files.iter().take(3).cloned().collect::<Vec<_>>().join(", ");
+                        let more = if files.len() > 3 { format!(" và {} tệp khác", files.len() - 3) } else { String::new() };
+                        let note = format!(
+                            "Thiếu {shown}{more} cạnh VIMEK nên gợi ý không chạy. Hãy giải nén lại cả thư mục từ bản tải về."
+                        );
+                        app.row(ui, "Trạng thái", &note, |ui| {
+                            ui.label(RichText::new("Thiếu tệp").color(Color32::from_rgb(217, 119, 6)));
+                        });
+                    }
+                    crate::suggest::NativeStatus::NotIncluded => {
+                        // A build without the model (x86): only a server the person runs could answer.
+                        let status = app.suggest_status;
+                        let port = app.settings.ai_suggest_port;
+                        let mut check = false;
+                        let note = format!("Bản này không kèm model (chỉ bản x64 có). VIMEK dùng máy chủ gợi ý ở 127.0.0.1:{port} nếu có.");
+                        app.row(ui, "Trạng thái", &note, |ui| {
+                            check = ui.button("Kiểm tra").clicked();
+                            match status {
+                                Some(true) => ui.label(RichText::new("Đang chạy").color(p.accent)),
+                                Some(false) => ui.label(RichText::new("Không có").color(p.muted)),
+                                None => ui.label(""),
+                            };
+                        });
+                        if check {
+                            app.suggest_status = Some(crate::suggest::server_answers(port));
+                        }
+                    }
                 }
             }
         });

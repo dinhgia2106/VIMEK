@@ -88,6 +88,50 @@ struct Selection { context: String, raw: String, candidate: String }
 // 0: not initialized, 1: native owns history, 2: HTTP owns history.
 static BACKEND_MODE: AtomicU8 = AtomicU8::new(if cfg!(feature = "native-onnx") { 0 } else { 2 });
 
+/// Whether this VIMEK can run suggestions itself, for the control panel.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NativeStatus {
+    /// Built with the model runtime, and every file it needs is next to VIMEK.
+    Ready,
+    /// A build without the model runtime (x86): only a local server could answer.
+    NotIncluded,
+    /// These files are missing next to VIMEK.
+    Missing(Vec<String>),
+}
+
+/// Files the built-in suggestions need, relative to the folder of VIMEK.
+pub const NATIVE_FILES: &[&str] = &[
+    "onnxruntime.dll",
+    "suggest/models/boundary/config.json",
+    "suggest/models/boundary/lexicon.json",
+    "suggest/models/boundary/boundary.int8.onnx",
+    "suggest/models/tagger/config.json",
+    "suggest/models/tagger/tagger.int8.onnx",
+    "suggest/models/lm/config.json",
+    "suggest/models/lm/syllables.json",
+    "suggest/models/lm/lm.int8.onnx",
+];
+
+/// Checks the files only; it does not load anything.
+pub fn native_status() -> NativeStatus {
+    if !cfg!(feature = "native-onnx") {
+        return NativeStatus::NotIncluded;
+    }
+    let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())) else {
+        return NativeStatus::Missing(NATIVE_FILES.iter().map(|f| f.to_string()).collect());
+    };
+    native_status_in(&dir)
+}
+
+pub fn native_status_in(dir: &std::path::Path) -> NativeStatus {
+    let missing: Vec<String> = NATIVE_FILES.iter().filter(|f| !dir.join(f).is_file()).map(|f| f.to_string()).collect();
+    if missing.is_empty() {
+        NativeStatus::Ready
+    } else {
+        NativeStatus::Missing(missing)
+    }
+}
+
 #[cfg(feature = "native-onnx")]
 fn load_native() -> Option<vimek_onnx::Backend> {
     let directory = std::env::current_exe().ok()?.parent()?.join("suggest").join("models");
@@ -861,6 +905,21 @@ mod tests {
         // Selection stays tied to the popup the user actually saw.
         let current = vec!["tôi đi học".into()];
         assert_eq!(candidates_for("current", "current", "current", &current), current);
+    }
+
+    #[test]
+    fn native_files_are_checked() {
+        let dir = std::env::temp_dir().join(format!("vimek-native-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for f in NATIVE_FILES {
+            let path = dir.join(f);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, b"x").unwrap();
+        }
+        assert_eq!(native_status_in(&dir), NativeStatus::Ready);
+        std::fs::remove_file(dir.join("suggest/models/lm/lm.int8.onnx")).unwrap();
+        assert_eq!(native_status_in(&dir), NativeStatus::Missing(vec!["suggest/models/lm/lm.int8.onnx".into()]));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

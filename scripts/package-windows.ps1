@@ -1,7 +1,7 @@
 param(
     [ValidateSet('x64','x86')] [string]$Platform = 'x64',
     [string]$BinaryRoot = 'dist',
-    [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$')] [string]$Version = '1.1.2'
+    [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$')] [string]$Version = '1.2.0'
 )
 $ErrorActionPreference = 'Stop'
 $vimekRoot = Split-Path -Parent $PSScriptRoot
@@ -16,15 +16,21 @@ try {
     Copy-Item README.md "$vimekBinaryDir/README.md"
     Copy-Item README.vi.md "$vimekBinaryDir/README.vi.md"
     $vimekItems = @($vimekBinary,"$vimekBinaryDir/LICENSE.md","$vimekBinaryDir/NOTICE.md","$vimekBinaryDir/README.md","$vimekBinaryDir/README.vi.md")
-    # The AI suggestion server (build-suggest-server.ps1), next to the exe: x64 only, onnxruntime has no 32-bit build.
+    # AI suggestions, x64 only (ONNX Runtime has no 32-bit build): the models
+    # (prepare-suggest-models.ps1) and ONNX Runtime (build-windows.ps1 -NativeOnnx) next to the exe.
     if ($Platform -eq 'x64') {
-        if (-not (Test-Path -LiteralPath 'dist/suggest/vimek-suggest.exe')) { throw 'Run build-suggest-server.ps1 first: the x64 package carries the suggestion server.' }
-        $vimekItems += (Resolve-Path 'dist/suggest').Path
-        $vimekNativeDll = Join-Path $vimekBinaryDir 'onnxruntime.dll'
-        if (Test-Path -LiteralPath $vimekNativeDll) {
-            $vimekItems += @(Get-ChildItem -LiteralPath $vimekBinaryDir -Filter 'onnxruntime*.dll' | ForEach-Object FullName)
-            $vimekItems += (Resolve-Path (Join-Path $vimekBinaryDir 'native-licenses')).Path
+        $vimekModelFiles = @('models/boundary/config.json', 'models/boundary/lexicon.json', 'models/boundary/boundary.int8.onnx',
+            'models/tagger/config.json', 'models/tagger/tagger.int8.onnx',
+            'models/lm/config.json', 'models/lm/syllables.json', 'models/lm/lm.int8.onnx', 'licenses/vi-restore-llm-models.txt')
+        foreach ($vimekFile in $vimekModelFiles) {
+            if (-not (Test-Path -LiteralPath "dist/suggest/$vimekFile")) { throw "dist/suggest/$vimekFile is missing: run prepare-suggest-models.ps1 first." }
         }
+        if (Test-Path -LiteralPath 'dist/suggest/vimek-suggest.exe') { throw 'dist/suggest holds an old suggestion server: run prepare-suggest-models.ps1 again.' }
+        $vimekNativeDll = Join-Path $vimekBinaryDir 'onnxruntime.dll'
+        if (-not (Test-Path -LiteralPath $vimekNativeDll)) { throw 'Build with -NativeOnnx first: the x64 package carries ONNX Runtime.' }
+        $vimekItems += (Resolve-Path 'dist/suggest').Path
+        $vimekItems += @(Get-ChildItem -LiteralPath $vimekBinaryDir -Filter 'onnxruntime*.dll' | ForEach-Object FullName)
+        $vimekItems += (Resolve-Path (Join-Path $vimekBinaryDir 'native-licenses')).Path
     }
     Compress-Archive -Path $vimekItems -DestinationPath "dist/VIMEK-$Version-Windows-$Platform.zip" -Force
 

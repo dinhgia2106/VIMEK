@@ -20,11 +20,8 @@ The Rust crates VIMEK depends on are listed in `Cargo.lock`; their licenses (MIT
 BSD, Zlib and similar permissive licenses) allow this use. The control panel uses the Segoe UI
 font installed with Windows; it is not distributed with VIMEK.
 
-The Windows x64 package includes the AI suggestion server in `suggest/`: code from
-[vi-restore-llm](https://github.com/dinhgia2106/vi-restore-llm) and its models (MIT, by GrazT),
-run by Python (PSF License), NumPy (BSD-3-Clause, with OpenBLAS) and ONNX Runtime (MIT), frozen
-with PyInstaller (GPL-2.0 with the bootloader exception). Their license texts are in
-`suggest/licenses/`.
+The Windows x64 package includes the AI suggestion models in `suggest/models/` (MIT, by GrazT;
+the license text is in `suggest/licenses/`) and ONNX Runtime (MIT; see `native-licenses/`).
 
 The optional native suggestion backend ports the inference pipeline from vi-restore-llm
 (MIT, by GrazT) and uses ONNX Runtime through the Rust `ort` crate. Native builds carry runtime

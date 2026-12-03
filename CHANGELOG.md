@@ -1,7 +1,9 @@
 # Changelog
 
-## 1.1.2 (2026-12-03)
+## 1.2.0 (2026-12-03)
 
+- Gói x64 không còn kèm server gợi ý bằng Python: gợi ý chỉ chạy ngay trong VIMEK (Rust + ONNX Runtime). Gói nhỏ hơn, không còn Python, NumPy hay PyInstaller.
+- Bảng điều khiển cho biết gợi ý AI có chạy được không: "Sẵn sàng", hoặc tên các tệp model/ONNX Runtime bị thiếu cạnh VIMEK; bản x86 ghi rõ là không kèm model.
 - Gợi ý AI không chạy trong ô nhập mật khẩu: những gì gõ vào đó không được gửi cho model, không hiện gợi ý và không được ghi vào lịch sử học. Ô mật khẩu Win32 được nhận ra ngay khi gõ; ô mật khẩu trong trình duyệt và ứng dụng hiện đại được nhận ra qua UI Automation.
 
 ## 1.1.1 (2026-12-03)
