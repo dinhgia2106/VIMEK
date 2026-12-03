@@ -1,6 +1,6 @@
 # Changelog
 
-## Chưa phát hành
+## 1.7.2 (2026-12-03)
 
 - Sửa: trong game, thỉnh thoảng phím W bị "kẹt": bấm W ra `w` thay vì `ư`, khung chat bị coi là đã đóng, phải Alt+Tab ra vào mới hết. VIMEK giờ hỏi Windows xem phím có thật đang được giữ không, nên một lần nhả phím bị lỡ không còn làm kẹt phím đó nữa.
 - Sửa: gợi ý AI trong game hiện chậm. VIMEK không còn hỏi game qua UI Automation (game trả lời rất chậm hoặc không trả lời), nên gợi ý hiện ngay khi model có kết quả.
