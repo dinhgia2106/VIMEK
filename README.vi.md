@@ -12,7 +12,7 @@ của hệ thống và chuyển Việt/Anh thuận tiện.
 
 ## Tính năng
 
-- Telex, VNI, Simple Telex 1 và Simple Telex 2, bỏ dấu ở bất kỳ đâu trong từ.
+- Năm kiểu gõ: AI (gõ không dấu, AI gợi ý dấu), Telex + AI, VNI + AI, Telex và VNI; bỏ dấu ở bất kỳ đâu trong từ.
 - Kiểm tra chính tả mà không đụng đến chữ tiếng Anh (`windows`, `what` giữ nguyên).
 - Đặt dấu kiểu cũ hoặc mới (`hòa` / `hoà`), Quick Telex, phụ âm đầu và cuối nhanh, tự viết hoa
   đầu câu.

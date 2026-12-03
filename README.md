@@ -12,7 +12,7 @@ your system's light or dark appearance, and makes switching between Vietnamese a
 
 ## Features
 
-- Telex, VNI, Simple Telex 1 and Simple Telex 2, with tones placed anywhere in the word.
+- Five ways of typing: AI (type without marks, AI suggests them), Telex + AI, VNI + AI, Telex and VNI, with tones placed anywhere in the word.
 - Spell checking that leaves English words alone (`windows`, `what` stay as typed).
 - Old or modern tone placement (`hòa` / `hoà`), Quick Telex, quick initial and final consonants,
   automatic capital at the start of a sentence.

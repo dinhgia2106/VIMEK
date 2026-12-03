@@ -839,3 +839,133 @@ fn escape_that_restores_keeps_the_game_chat_open() {
     assert!(!f.hook.game_chat, "Esc closed the chat");
     crate::suggest::hide();
 }
+
+
+#[test]
+fn ai_only_keeps_physical_text_literal_in_vietnamese_mode() {
+    let mut s = settings();
+    s.vietnamese = true;
+    s.set_typing(crate::settings::Typing::Ai);
+    let mut f = Field::new(s);
+    crate::suggest::hide();
+
+    let typed = "aa w dd tieengs Vieetj AA W DD 12345.";
+    f.type_text(typed);
+    assert_eq!(f.text(), typed, "AI mode must not apply Telex transformations");
+    crate::suggest::hide();
+}
+
+#[test]
+fn ai_only_collects_literal_input_for_suggestions() {
+    let mut s = settings();
+    s.vietnamese = true;
+    s.set_typing(crate::settings::Typing::Ai);
+    let mut f = Field::new(s);
+    crate::suggest::hide();
+
+    f.type_text("aawwdd");
+    assert_eq!(f.text(), "aawwdd");
+    assert!(!f.hook.run.is_empty(), "AI mode must still collect a suggestion run");
+    crate::suggest::hide();
+}
+
+#[test]
+fn ai_only_digits_select_all_five_visible_suggestions() {
+    let candidates = ["xin chào", "xín chảo", "xìn chào", "xin chảo", "xin cháo"];
+    for (digit, candidate) in ('1'..='5').zip(candidates) {
+        let mut s = settings();
+        s.vietnamese = true;
+        s.set_typing(crate::settings::Typing::Ai);
+        let mut f = Field::new(s);
+        crate::suggest::hide();
+
+        f.type_text("aawwdd");
+        assert_eq!(f.text(), "aawwdd");
+        assert!(!f.hook.run.is_empty(), "AI must collect text before showing suggestions");
+        crate::suggest::test_show(&f.hook.run, &candidates);
+        f.tap(digit as u16);
+        assert_eq!(f.text(), format!("{candidate} "), "AI suggestion digit={digit}");
+        crate::suggest::hide();
+    }
+}
+
+#[test]
+fn switching_from_ai_only_to_telex_restores_composition() {
+    let mut s = settings();
+    s.vietnamese = true;
+    s.set_typing(crate::settings::Typing::Ai);
+    let mut f = Field::new(s);
+    crate::suggest::hide();
+
+    f.type_text("aa w dd ");
+    assert_eq!(f.text(), "aa w dd ");
+    crate::state::update(|s| s.set_typing(crate::settings::Typing::Telex));
+    // "â" alone is not a word, so spell checking would give "aa" back on Space: use real words.
+    f.type_text("tieengs Vieetj");
+    assert_eq!(f.text(), "aa w dd tiếng Việt", "Telex must resume after leaving AI mode");
+    crate::suggest::hide();
+}
+
+#[test]
+fn right_and_middle_mouse_down_keep_game_chat_open_and_end_the_word() {
+    // Both right and middle buttons use the public mouse_down(false) contract.
+    for button in ["right", "middle"] {
+        let mut f = game_ai_field();
+        crate::suggest::hide();
+        f.tap(0x0D);
+        assert!(f.hook.game_chat, "chat must be open before the {button} click");
+        let before_chat = f.text();
+        f.type_text("a");
+        assert!(!f.hook.run.is_empty());
+
+        f.hook.mouse_down(false);
+        assert!(f.hook.game_chat, "{button} click must keep chat open");
+        assert!(f.hook.run.is_empty(), "{button} click must end the suggestion run");
+        f.type_text("a");
+        assert_eq!(f.text(), format!("{before_chat}aa"), "{button} click must end the Telex word");
+        assert!(!f.hook.run.is_empty(), "AI must remain active after the {button} click");
+        f.type_text("a");
+        assert_eq!(f.text(), format!("{before_chat}aâ"), "Telex must still work in chat");
+        crate::suggest::hide();
+    }
+}
+
+#[test]
+fn left_mouse_down_closes_game_chat_and_ends_the_word() {
+    let mut f = game_ai_field();
+    crate::suggest::hide();
+    f.tap(0x0D);
+    assert!(f.hook.game_chat);
+    let before_chat = f.text();
+    f.type_text("a");
+    assert!(!f.hook.run.is_empty());
+
+    f.hook.mouse_down(true);
+    assert!(!f.hook.game_chat, "left click must close game chat");
+    assert!(f.hook.run.is_empty(), "left click must end the suggestion run");
+    f.type_text("a");
+    assert_eq!(f.text(), format!("{before_chat}aa"), "left click must end the Telex word");
+    assert!(f.hook.run.is_empty(), "AI must stay inactive until chat opens again");
+    crate::suggest::hide();
+}
+
+#[test]
+fn every_mouse_down_ends_the_word_outside_games_too() {
+    for left in [false, true] {
+        let mut s = settings();
+        s.vietnamese = true;
+        s.set_typing(crate::settings::Typing::TelexAi);
+        let mut f = Field::new(s);
+        crate::suggest::hide();
+        f.type_text("a");
+        assert!(!f.hook.run.is_empty());
+
+        f.hook.mouse_down(left);
+        assert!(f.hook.run.is_empty(), "mouse down must end the suggestion run (left={left})");
+        f.type_text("a");
+        assert_eq!(f.text(), "aa", "mouse down must end the Telex word (left={left})");
+        assert!(!f.hook.run.is_empty(), "AI must remain active outside games");
+        crate::suggest::hide();
+    }
+}
+

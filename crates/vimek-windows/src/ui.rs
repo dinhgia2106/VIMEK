@@ -2,7 +2,7 @@
 //! dark appearance. It runs as its own process (`VIMEK.exe --settings`), reads the settings
 //! file, and sends every change to the resident VIMEK, which applies and saves it.
 
-use crate::settings::{CaseMode, Hotkey, Settings};
+use crate::settings::{CaseMode, Hotkey, Settings, Typing};
 use crate::{icons, insights, ipc, system, theme};
 use egui::{
     vec2, Align, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Frame, Layout, Margin,
@@ -11,7 +11,7 @@ use egui::{
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 use vimek_core::convert::{convert, ConvertOptions};
-use vimek_core::{Charset, InputMethod, MacroTable};
+use vimek_core::{Charset, MacroTable};
 use windows::Win32::Foundation::GetLastError;
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, SetForegroundWindow, ShowWindow, SW_RESTORE};
@@ -338,17 +338,32 @@ impl App {
         });
         ui.add_space(8.0);
         self.card(ui, "Kiểu gõ", |app, ui| {
-            let mut method = app.settings.method;
-            let items: Vec<(InputMethod, &str)> = InputMethod::ALL.iter().map(|m| (*m, m.name())).collect();
-            if segmented(ui, &mut method, &items, &p, 0.0) {
-                app.settings.method = method;
+            let mut typing = app.settings.typing();
+            let items: Vec<(Typing, &str)> = Typing::ALL.iter().map(|t| (*t, t.name())).collect();
+            if segmented(ui, &mut typing, &items, &p, 0.0) {
+                let had_ai = app.settings.ai_suggest;
+                app.settings.set_typing(typing);
+                if typing.has_ai() && !had_ai && app.settings.sharing.should_prompt(insights::now()) {
+                    app.consent_open = true;
+                }
                 app.commit();
             }
-            let sample = match method {
-                InputMethod::Vni => "Ví dụ: tie6ng1 Vie6t5 → tiếng Việt",
-                _ => "Ví dụ: tieengs Vieetj → tiếng Việt",
+            let sample = match typing {
+                Typing::Ai => "Gõ không dấu, AI gợi ý dấu: xinchao → 1. xin chào (phím 1-5 chọn)",
+                Typing::TelexAi => "Ví dụ: tieengs Vieetj → tiếng Việt; gõ liền không dấu xinchao để AI gợi ý",
+                Typing::VniAi => "Ví dụ: tie6ng1 Vie6t5 → tiếng Việt; gõ liền không dấu để AI gợi ý (F1-F5 chọn)",
+                Typing::Telex => "Ví dụ: tieengs Vieetj → tiếng Việt",
+                Typing::Vni => "Ví dụ: tie6ng1 Vie6t5 → tiếng Việt",
             };
             ui.label(RichText::new(sample).small().color(p.muted));
+            if typing.has_ai() && app.settings.charset != Charset::Unicode {
+                let warn = if typing == Typing::Ai {
+                    "Gợi ý AI chỉ chạy với bảng mã Unicode: với bảng mã này kiểu AI gõ ra chữ không dấu."
+                } else {
+                    "Gợi ý AI chỉ chạy với bảng mã Unicode."
+                };
+                ui.label(RichText::new(warn).small().color(Color32::from_rgb(217, 119, 6)));
+            }
             app.separator(ui);
             let mut charset = app.settings.charset;
             app.row(ui, "Bảng mã", "Unicode cho hầu hết ứng dụng; bảng mã cũ cho phông VNI, TCVN3.", |ui| {
@@ -374,15 +389,12 @@ impl App {
         });
         ui.add_space(8.0);
         self.card(ui, "Gợi ý dấu bằng AI (thử nghiệm)", |app, ui| {
-            let changed = app.toggle_row(
-                ui,
-                "Gợi ý dấu và tách từ",
-                "Gõ liền không dấu, không cách, ví dụ xinchao → xin chào. Telex: phím 1-5 chọn gợi ý; VNI: F1-F5 (phím số vẫn gõ dấu). Esc giữ chữ đã gõ. Chỉ với bảng mã Unicode. Model chạy ngay trên máy; chữ bạn gõ không được gửi đi.",
-                |s| &mut s.ai_suggest,
-            );
-            if changed && app.settings.ai_suggest && app.settings.sharing.should_prompt(insights::now()) {
-                app.consent_open = true;
-            }
+            let about = if app.settings.ai_suggest {
+                "Gõ liền không dấu, không cách, ví dụ xinchao → xin chào. Phím 1-5 chọn gợi ý (VNI + AI: F1-F5, phím số vẫn gõ dấu). Esc giữ chữ đã gõ. Chỉ với bảng mã Unicode. Model chạy ngay trên máy; chữ bạn gõ không được gửi đi."
+            } else {
+                "Đang tắt. Chọn AI, Telex + AI hoặc VNI + AI ở mục Kiểu gõ để bật."
+            };
+            ui.label(RichText::new(about).small().color(p.muted));
             if app.settings.ai_suggest {
                 app.separator(ui);
                 if app.native_checked.is_none_or(|t| t.elapsed() > Duration::from_secs(2)) {

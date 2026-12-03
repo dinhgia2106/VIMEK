@@ -1,5 +1,10 @@
 # Changelog
 
+## Chưa phát hành
+
+- Kiểu gõ gộp lại thành năm lựa chọn, ở Cài đặt > Chung và menu khay: AI, Telex + AI, VNI + AI, Telex, VNI. Kiểu gõ "AI" mới cho gõ không dấu như bàn phím tiếng Anh, AI gợi ý chữ có dấu (`xinchao` → `xin chào`, phím 1-5 chọn). Công tắc "Gợi ý dấu bằng AI" riêng được bỏ vì đã nằm trong kiểu gõ; cài đặt cũ vẫn đọc được (đang bật gợi ý thì hiện là Telex + AI hoặc VNI + AI). Simple Telex 1 và 2 không còn trong danh sách; ai đang dùng vẫn gõ như cũ cho đến khi chọn kiểu khác.
+- Sửa: trong League of Legends và các game MOBA, bấm chuột phải để di chuyển lúc đang chat làm VIMEK tưởng chat đã đóng, nên gợi ý AI không hiện và trạng thái chat bị đảo sau khi gửi tin. Giờ chỉ bấm chuột trái mới coi là rời khung chat.
+
 ## 1.6.0 (2026-12-03)
 
 - Chế độ game (Cài đặt > Ứng dụng > Chế độ game): bật sẵn cho các game phổ biến (League of Legends, Valorant, CS2, Dota 2, PUBG, Fortnite, Genshin Impact, FC Online, Đột Kích, Roblox…; tắt được bằng công tắc "Tự nhận các game phổ biến"), game khác thì thêm tên tệp (ví dụ `game.exe`) vào danh sách. Trong game, phím chữ bạn bấm luôn đến thẳng game nên W/A/S/D di chuyển bình thường, còn VIMEK sửa chữ ngay sau phím nên khung chat trong game vẫn gõ tiếng Việt như cũ (`w` → `ư`, `dduwowngf` → `đường`). Giữ phím để chạy hay bấm Esc thì phím đi thẳng, không bị đổi chữ. Gợi ý AI chạy trong khung chat của game: VIMEK coi chat là đang mở sau khi bấm Enter (hoặc `/` như trong Roblox, Minecraft), và đóng khi bấm Enter gửi tin, Esc, bấm chuột hoặc giữ phím; lúc đang chơi không có gợi ý nên các phím số vẫn của game. Bảng gợi ý hiện cạnh con trỏ chuột; game chạy toàn màn hình độc quyền (Fullscreen) có thể che mất bảng, khi đó hãy chọn chế độ Không viền (Borderless) hoặc Cửa sổ.

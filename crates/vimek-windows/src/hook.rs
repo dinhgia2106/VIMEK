@@ -38,7 +38,7 @@ struct HookState {
     /// The foreground application is in `game_apps`.
     game_app: bool,
     /// Game mode: the game's chat is taken to be open. Enter opens and sends it, Esc closes it;
-    /// a mouse click or a held key means the game is being played. Suggestions run only here,
+    /// a left click or a held key means the game is being played. Suggestions run only here,
     /// so their number keys never take a key meant for the game.
     game_chat: bool,
     /// Keys pressed and not yet released, one bit per virtual key: pressed again, a key repeats
@@ -69,7 +69,7 @@ impl HookState {
         let (settings, version) = state::snapshot();
         let mut engine = Engine::new(settings.options());
         engine.set_macros(settings.macro_table());
-        engine.set_vietnamese(settings.vietnamese);
+        engine.set_vietnamese(settings.vietnamese && !settings.ai_only);
         let mut run = SuggestRun::new();
         run.set_method(settings.method);
         HookState {
@@ -97,6 +97,12 @@ impl HookState {
         self.settings.vietnamese && !self.english_app
     }
 
+    /// Whether the engine adds marks: Vietnamese, unless typing "AI", where keys reach the screen
+    /// as typed and only the suggestions add them.
+    fn composing(&self) -> bool {
+        self.vietnamese() && !self.settings.ai_only
+    }
+
     /// Picks up settings changed by another thread.
     fn sync(&mut self) {
         let v = state::version();
@@ -104,7 +110,13 @@ impl HookState {
             return;
         }
         let (settings, version) = state::snapshot();
-        if settings.options() != *self.engine.options() || settings.ai_suggest != self.settings.ai_suggest {
+        if settings.options() != *self.engine.options()
+            || settings.vietnamese != self.settings.vietnamese
+            || settings.ai_suggest != self.settings.ai_suggest
+            || settings.ai_only != self.settings.ai_only
+        {
+            // The run must start with the engine's word, or a later Backspace would not match.
+            self.engine.reset();
             self.reset_suggest();
         }
         if settings.options() != *self.engine.options() {
@@ -118,7 +130,7 @@ impl HookState {
         self.version = version;
         self.insight_excluded = insights::excluded(&self.settings, &self.exe);
         self.game_app = self.is_game(&self.exe);
-        let vn = self.vietnamese();
+        let vn = self.composing();
         if vn != self.engine.is_vietnamese() {
             self.engine.set_vietnamese(vn);
             self.reset_suggest();
@@ -171,8 +183,8 @@ impl HookState {
                 }
             }
         }
-        if self.engine.is_vietnamese() != self.vietnamese() {
-            self.engine.set_vietnamese(self.vietnamese());
+        if self.engine.is_vietnamese() != self.composing() {
+            self.engine.set_vietnamese(self.composing());
         }
     }
 
@@ -202,6 +214,19 @@ impl HookState {
             return false;
         }
         !password && insights::focus_safe()
+    }
+
+    /// A mouse button went down: the word ends. In a game a left click leaves the chat (League of
+    /// Legends unfocuses it, most games close it); a right click moves the champion in a MOBA
+    /// while the chat stays open, so it does not.
+    fn mouse_down(&mut self, left: bool) {
+        if left {
+            self.game_chat = false;
+        }
+        self.engine.reset();
+        self.reset_suggest();
+        insights::boundary();
+        insights::focus_moved();
     }
 
     fn reset_suggest(&mut self) {
@@ -612,11 +637,7 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
             STATE.with(|cell| {
                 if let Ok(mut guard) = cell.try_borrow_mut() {
                     if let Some(state) = guard.as_mut() {
-                        state.game_chat = false;
-                        state.engine.reset();
-                        state.reset_suggest();
-                        insights::boundary();
-                        insights::focus_moved();
+                        state.mouse_down(m == WM_LBUTTONDOWN);
                     }
                 }
             });

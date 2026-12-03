@@ -1,6 +1,13 @@
 VIMEK là bộ gõ tiếng Việt cho Windows, do GrazT phát triển, viết bằng Rust.
 
-**Bản này: chơi game không còn bị cấn chữ ư.**
+**Bản này: năm kiểu gõ, có kiểu gõ không dấu để AI thêm dấu.**
+
+- Kiểu gõ giờ có năm lựa chọn, ở Cài đặt > Chung và menu khay: AI, Telex + AI, VNI + AI, Telex, VNI.
+- Kiểu "AI" mới: gõ không dấu như bàn phím tiếng Anh, AI gợi ý chữ có dấu (`xinchao` → `xin chào`), bấm 1–5 để chọn. Gõ tắt vẫn chạy.
+- Công tắc "Gợi ý dấu bằng AI" riêng được gộp vào kiểu gõ. Cài đặt cũ vẫn giữ nguyên: đang bật gợi ý thì hiện là Telex + AI hoặc VNI + AI. Simple Telex không còn trong danh sách, nhưng ai đang dùng vẫn gõ như cũ cho đến khi chọn kiểu khác.
+- Sửa lỗi League of Legends và các game MOBA: bấm chuột phải để di chuyển lúc đang chat không còn làm mất gợi ý AI hay đảo trạng thái khung chat.
+
+**Từ 1.6.0: chơi game không còn bị cấn chữ ư.**
 
 - Chế độ game: trong game, phím chữ bạn bấm luôn đến thẳng game nên W/A/S/D di chuyển bình thường, không còn bị biến thành `ư`. VIMEK sửa chữ ngay sau phím, nên khung chat trong game vẫn gõ tiếng Việt như cũ (`w` → `ư`, `dduwowngf` → `đường`). Giữ phím để chạy hay bấm Esc thì phím đi thẳng vào game.
 - Bật sẵn cho các game phổ biến: League of Legends, Valorant, CS2, Dota 2, PUBG, Fortnite, Apex Legends, Overwatch, Genshin Impact, Honkai: Star Rail, FC Online, Đột Kích, Roblox, Minecraft (Windows), GTA V… Game khác thì thêm tên tệp trong Cài đặt > Ứng dụng > Chế độ game; tắt danh sách có sẵn bằng công tắc "Tự nhận các game phổ biến".

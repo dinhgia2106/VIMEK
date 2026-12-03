@@ -112,6 +112,35 @@ impl Default for ConvertSettings {
     }
 }
 
+/// The ways of typing offered in the settings and the tray: Telex or VNI, each with or without
+/// AI suggestions, or AI alone. Stored as `method`, `ai_suggest` and `ai_only`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Typing {
+    Ai,
+    TelexAi,
+    VniAi,
+    Telex,
+    Vni,
+}
+
+impl Typing {
+    pub const ALL: [Typing; 5] = [Typing::Ai, Typing::TelexAi, Typing::VniAi, Typing::Telex, Typing::Vni];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Typing::Ai => "AI",
+            Typing::TelexAi => "Telex + AI",
+            Typing::VniAi => "VNI + AI",
+            Typing::Telex => "Telex",
+            Typing::Vni => "VNI",
+        }
+    }
+
+    pub fn has_ai(self) -> bool {
+        !matches!(self, Typing::Telex | Typing::Vni)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -155,6 +184,9 @@ pub struct Settings {
     pub run_as_admin: bool,
     // AI suggestions
     pub ai_suggest: bool,
+    /// Typing "AI": keys reach the screen as typed, without Telex or VNI, and AI suggestions add
+    /// the marks. `ai_suggest` is on with it.
+    pub ai_only: bool,
     pub ai_suggest_port: u16,
     /// Check GitHub once a day for a newer release and offer it.
     pub check_updates: bool,
@@ -195,6 +227,7 @@ impl Default for Settings {
             start_with_windows: false,
             run_as_admin: false,
             ai_suggest: false,
+            ai_only: false,
             ai_suggest_port: 8765,
             check_updates: true,
             sharing: vimek_insights::Sharing::default(),
@@ -204,6 +237,27 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// The way of typing chosen. Simple Telex, which is no longer offered, shows as Telex.
+    pub fn typing(&self) -> Typing {
+        match (self.ai_only, self.method == InputMethod::Vni, self.ai_suggest) {
+            (true, _, _) => Typing::Ai,
+            (false, true, true) => Typing::VniAi,
+            (false, true, false) => Typing::Vni,
+            (false, false, true) => Typing::TelexAi,
+            (false, false, false) => Typing::Telex,
+        }
+    }
+
+    /// AI alone reads the keys as Telex does, so suggestions are chosen with 1-5.
+    pub fn set_typing(&mut self, typing: Typing) {
+        self.ai_only = typing == Typing::Ai;
+        self.ai_suggest = typing.has_ai();
+        self.method = match typing {
+            Typing::VniAi | Typing::Vni => InputMethod::Vni,
+            _ => InputMethod::Telex,
+        };
+    }
+
     pub fn options(&self) -> Options {
         Options {
             method: self.method,
@@ -218,7 +272,9 @@ impl Settings {
             auto_capitalize: self.auto_capitalize,
             escape_restores: self.escape_restores,
             macros: self.macros_enabled,
-            macro_in_english: self.macro_in_english,
+            // Typing "AI" turns composition off, as English does; text expansion still belongs
+            // to Vietnamese there.
+            macro_in_english: self.macro_in_english || (self.ai_only && self.vietnamese),
             macro_auto_caps: self.macro_auto_caps,
         }
     }
@@ -248,8 +304,14 @@ impl Settings {
     pub fn load() -> Settings {
         let path = Settings::path();
         let Ok(text) = std::fs::read_to_string(&path) else { return Settings::default() };
-        match serde_json::from_str(&text) {
-            Ok(s) => s,
+        match serde_json::from_str::<Settings>(&text) {
+            Ok(mut s) => {
+                // A file edited by hand: "AI" always suggests and reads keys as Telex does.
+                if s.ai_only {
+                    s.set_typing(Typing::Ai);
+                }
+                s
+            }
             Err(_) => {
                 let _ = std::fs::copy(&path, path.with_extension("json.bak"));
                 Settings::default()
@@ -304,8 +366,108 @@ mod tests {
     }
 
     #[test]
+    fn typing_round_trip() {
+        let mut s = Settings::default();
+        assert_eq!(s.typing(), Typing::Telex);
+        for t in Typing::ALL {
+            s.set_typing(t);
+            assert_eq!(s.typing(), t);
+            assert_eq!(s.ai_suggest, t.has_ai());
+        }
+        s.method = InputMethod::SimpleTelex1;
+        s.ai_only = false;
+        s.ai_suggest = true;
+        assert_eq!(s.typing(), Typing::TelexAi);
+    }
+
+    #[test]
     fn hotkey_labels() {
         assert_eq!(Hotkey::CTRL_ALT.label(), "Ctrl + Alt");
         assert_eq!(Hotkey { modifiers: 1 | 8, key: 0x5A }.label(), "Ctrl + Shift + Z");
+    }
+
+    fn typing_contract_cases() -> [(Typing, InputMethod, bool, bool); 5] {
+        [
+            (Typing::Ai, InputMethod::Telex, true, true),
+            (Typing::TelexAi, InputMethod::Telex, false, true),
+            (Typing::VniAi, InputMethod::Vni, false, true),
+            (Typing::Telex, InputMethod::Telex, false, false),
+            (Typing::Vni, InputMethod::Vni, false, false),
+        ]
+    }
+
+    #[test]
+    fn typing_contract_transition_matrix() {
+        for (source, source_method, source_ai_only, source_ai_suggest) in typing_contract_cases() {
+            for (destination, expected_method, expected_ai_only, expected_ai_suggest) in typing_contract_cases() {
+                let mut settings = Settings::default();
+                settings.method = source_method;
+                settings.ai_only = source_ai_only;
+                settings.ai_suggest = source_ai_suggest;
+                assert_eq!(settings.typing(), source);
+
+                settings.set_typing(destination);
+
+                assert_eq!(settings.method, expected_method, "{source:?} -> {destination:?}");
+                assert_eq!(settings.ai_only, expected_ai_only, "{source:?} -> {destination:?}");
+                assert_eq!(settings.ai_suggest, expected_ai_suggest, "{source:?} -> {destination:?}");
+                assert_eq!(settings.typing(), destination, "{source:?} -> {destination:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn typing_contract_all_modes_order() {
+        assert_eq!(Typing::ALL, [Typing::Ai, Typing::TelexAi, Typing::VniAi, Typing::Telex, Typing::Vni]);
+    }
+
+    #[test]
+    fn typing_contract_names_and_ai_classification() {
+        let mut names = std::collections::HashSet::new();
+        for (mode, _, _, expected_has_ai) in typing_contract_cases() {
+            assert_eq!(mode.has_ai(), expected_has_ai, "{mode:?}");
+            assert!(!mode.name().trim().is_empty(), "{mode:?} needs a name");
+            assert!(names.insert(mode.name()), "{mode:?} repeats a name");
+        }
+    }
+
+    #[test]
+    fn typing_contract_default_and_missing_ai_only() {
+        assert!(!Settings::default().ai_only);
+        let settings: Settings = serde_json::from_str("{}").unwrap();
+        assert!(!settings.ai_only);
+    }
+
+    #[test]
+    fn typing_contract_legacy_simple_telex_json() {
+        for (json, expected_mode, expected_ai_suggest) in [
+            (r#"{"method":"SimpleTelex1","ai_suggest":true}"#, Typing::TelexAi, true),
+            (r#"{"method":"SimpleTelex1","ai_suggest":false}"#, Typing::Telex, false),
+        ] {
+            let settings: Settings = serde_json::from_str(json).unwrap();
+            assert_eq!(settings.method, InputMethod::SimpleTelex1);
+            assert!(!settings.ai_only);
+            assert_eq!(settings.ai_suggest, expected_ai_suggest);
+            assert_eq!(settings.typing(), expected_mode);
+        }
+    }
+
+    #[test]
+    fn typing_contract_serde_round_trip_all_modes() {
+        for (mode, expected_method, expected_ai_only, expected_ai_suggest) in typing_contract_cases() {
+            let mut settings = Settings::default();
+            settings.set_typing(mode);
+            assert_eq!(settings.method, expected_method, "{mode:?}");
+            assert_eq!(settings.ai_only, expected_ai_only, "{mode:?}");
+            assert_eq!(settings.ai_suggest, expected_ai_suggest, "{mode:?}");
+
+            let json = serde_json::to_string(&settings).unwrap();
+            let restored: Settings = serde_json::from_str(&json).unwrap();
+            assert_eq!(restored.method, expected_method, "{mode:?}");
+            assert_eq!(restored.ai_only, expected_ai_only, "{mode:?}");
+            assert_eq!(restored.ai_suggest, expected_ai_suggest, "{mode:?}");
+            assert_eq!(restored.typing(), mode, "{mode:?}");
+            assert_eq!(restored, settings, "{mode:?}");
+        }
     }
 }

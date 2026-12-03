@@ -1,11 +1,11 @@
 //! The resident process: tray icon and menu, settings persistence, and commands from the
 //! settings window. Keys are handled on the hook thread (`hook.rs`).
 
-use crate::settings::Settings;
+use crate::settings::{Settings, Typing};
 use crate::state::{self, WM_VIMEK_CONVERT, WM_VIMEK_STATE, WM_VIMEK_TRAY, WM_VIMEK_UPDATE};
 use crate::{hook, icons, insights, ipc, suggest, system, theme, update};
 use vimek_core::convert::{convert, ConvertOptions};
-use vimek_core::{Charset, InputMethod};
+use vimek_core::Charset;
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{GetLastError, ERROR_ACCESS_DENIED, ERROR_ALREADY_EXISTS, HANDLE, HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
@@ -35,7 +35,6 @@ const MENU_METHOD: u32 = 110;
 const MENU_CHARSET: u32 = 120;
 const MENU_SPELL: u32 = 130;
 const MENU_MACROS: u32 = 131;
-const MENU_SUGGEST: u32 = 132;
 const MENU_SETTINGS: u32 = 140;
 const MENU_MACRO_PAGE: u32 = 141;
 const MENU_CONVERT: u32 = 142;
@@ -54,7 +53,7 @@ static NO_TRAY: AtomicBool = AtomicBool::new(false);
 fn tip() -> String {
     let s = state::settings();
     if s.vietnamese {
-        format!("VIMEK: Tiếng Việt ({}, {})", s.method.name(), s.charset.name())
+        format!("VIMEK: Tiếng Việt ({}, {})", s.typing().name(), s.charset.name())
     } else {
         "VIMEK: English".into()
     }
@@ -218,15 +217,18 @@ fn toggle(f: impl FnOnce(&mut Settings)) {
     let was_on = state::settings().ai_suggest;
     state::update(f);
     let s = state::settings().clone();
-    if s.ai_suggest {
+    if s.ai_suggest || was_on {
         suggest::server_changed();
     }
-    // AI suggestions turned on from the tray: ask about data sharing in the settings window.
-    if s.ai_suggest && !was_on && s.sharing.should_prompt(insights::now()) {
-        open_settings("consent");
-    }
     update_tray(false);
-    schedule_save();
+    // AI suggestions turned on from the tray: ask about data sharing in the settings window,
+    // which reads the file, so it is written first.
+    if s.ai_suggest && !was_on && s.sharing.should_prompt(insights::now()) {
+        save_now();
+        open_settings("consent");
+    } else {
+        schedule_save();
+    }
 }
 
 fn show_menu(window: HWND) {
@@ -245,10 +247,10 @@ fn show_menu(window: HWND) {
         item(menu, MENU_ENGLISH, "English", !s.vietnamese);
         sep(menu);
         if let Ok(methods) = CreatePopupMenu() {
-            for (i, m) in InputMethod::ALL.iter().enumerate() {
-                item(methods, MENU_METHOD + i as u32, m.name(), *m == s.method);
+            for (i, t) in Typing::ALL.iter().enumerate() {
+                item(methods, MENU_METHOD + i as u32, t.name(), *t == s.typing());
             }
-            let t: Vec<u16> = format!("Kiểu gõ: {}", s.method.name()).encode_utf16().chain([0]).collect();
+            let t: Vec<u16> = format!("Kiểu gõ: {}", s.typing().name()).encode_utf16().chain([0]).collect();
             let _ = AppendMenuW(menu, MF_POPUP, methods.0 as usize, PCWSTR(t.as_ptr()));
         }
         if let Ok(charsets) = CreatePopupMenu() {
@@ -261,7 +263,6 @@ fn show_menu(window: HWND) {
         sep(menu);
         item(menu, MENU_SPELL, "Kiểm tra chính tả", s.spell_check);
         item(menu, MENU_MACROS, "Gõ tắt", s.macros_enabled);
-        item(menu, MENU_SUGGEST, "Gợi ý dấu bằng AI (thử nghiệm)", s.ai_suggest);
         sep(menu);
         if let Some(release) = update::available() {
             item(menu, MENU_UPDATE, &format!("Cập nhật lên VIMEK {}…", release.version), false);
@@ -288,15 +289,14 @@ fn command(id: u32) {
     match id {
         MENU_VIETNAMESE => set_vietnamese(true, true),
         MENU_ENGLISH => set_vietnamese(false, true),
-        x if (MENU_METHOD..MENU_METHOD + 4).contains(&x) => {
-            toggle(|s| s.method = InputMethod::ALL[(x - MENU_METHOD) as usize])
+        x if (MENU_METHOD..MENU_METHOD + Typing::ALL.len() as u32).contains(&x) => {
+            toggle(|s| s.set_typing(Typing::ALL[(x - MENU_METHOD) as usize]))
         }
         x if (MENU_CHARSET..MENU_CHARSET + 5).contains(&x) => {
             toggle(|s| s.charset = TYPING_CHARSETS[(x - MENU_CHARSET) as usize])
         }
         MENU_SPELL => toggle(|s| s.spell_check = !s.spell_check),
         MENU_MACROS => toggle(|s| s.macros_enabled = !s.macros_enabled),
-        MENU_SUGGEST => toggle(|s| s.ai_suggest = !s.ai_suggest),
         MENU_SETTINGS => open_settings(""),
         MENU_UPDATE => open_settings("update"),
         MENU_MACRO_PAGE => open_settings("macros"),
