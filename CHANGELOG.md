@@ -1,6 +1,6 @@
 # Changelog
 
-## Chưa phát hành
+## 1.7.1 (2026-12-03)
 
 - Sửa: trên máy thiếu Microsoft Visual C++ Redistributable (x64) hoặc có bản quá cũ, gợi ý AI không bao giờ hiện dù bảng điều khiển vẫn báo "Sẵn sàng". Gói x64 giờ kèm sẵn các tệp Visual C++ mà ONNX Runtime cần (`msvcp140.dll`, `msvcp140_1.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`) cạnh VIMEK, nên không phải tự cài nữa. Khi model vẫn không chạy được, mục "Trạng thái" hiện "Lỗi" kèm lý do thay vì "Sẵn sàng".
 
