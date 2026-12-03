@@ -19,6 +19,8 @@ của hệ thống và chuyển Việt/Anh thuận tiện.
 - Unicode, Unicode tổ hợp, CP1258, TCVN3 (ABC) và VNI Windows; chuyển mã văn bản, kể cả VIQR,
   đổi hoa thường và bỏ dấu, kèm phím tắt chuyển mã clipboard.
 - Gõ tắt (nhập/xuất tệp), nhớ chế độ theo ứng dụng và danh sách ứng dụng luôn gõ tiếng Anh.
+- Chế độ game, bật sẵn cho các game phổ biến và cho game bạn tự thêm: game nhận đúng phím chữ bạn bấm (W/A/S/D di chuyển bình thường), VIMEK sửa chữ
+  ngay sau đó nên chat trong game vẫn gõ tiếng Việt (`w` → `ư`).
 - Chuyển Việt/Anh bằng **Ctrl+Alt**, **Ctrl+Shift** hoặc phím tự chọn, hay bấm biểu tượng V/E.
 - Gợi ý dấu bằng AI cho chữ gõ liền không dấu, không cách (`xinchao` → `xin chào`), chạy ngay
   trong VIMEK trên máy bạn (bản x64).

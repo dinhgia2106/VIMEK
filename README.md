@@ -20,6 +20,8 @@ your system's light or dark appearance, and makes switching between Vietnamese a
   VIQR, case changes and accent removal, with a clipboard shortcut.
 - Text expansion with import and export, per-app input mode memory, and a list of apps that
   always type English.
+- Game mode, on by default for popular games and for any game you add: letter keys reach the game as pressed (W/A/S/D move), and VIMEK
+  fixes the text right after, so in-game chat still types Vietnamese (`w` → `ư`).
 - Switch with **Ctrl+Alt**, **Ctrl+Shift** or your own shortcut, or click the V/E tray icon.
 - AI suggestions for text typed without accents or spaces (`xinchao` → `xin chào`), running
   inside VIMEK on your computer (x64 package).

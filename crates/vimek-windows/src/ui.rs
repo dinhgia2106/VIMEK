@@ -173,6 +173,7 @@ struct App {
     convert_input: String,
     // Apps page
     new_app: String,
+    new_game: String,
     status: Option<(String, Instant)>,
     suggest_status: Option<bool>,
     /// Whether the built-in suggestions can run, checked every few seconds.
@@ -207,6 +208,7 @@ impl App {
             editing: None,
             convert_input: String::new(),
             new_app: String::new(),
+            new_game: String::new(),
             status: None,
             suggest_status: None,
             native: crate::suggest::NativeStatus::NotIncluded,
@@ -680,7 +682,6 @@ impl App {
     }
 
     fn apps(&mut self, ui: &mut Ui) {
-        let p = self.palette;
         self.heading(ui, "Ứng dụng", "Chế độ Việt/Anh theo từng ứng dụng.");
         self.card(ui, "", |app, ui| {
             app.toggle_row(
@@ -705,22 +706,58 @@ impl App {
             }
         });
         ui.add_space(8.0);
-        self.card(ui, "Luôn gõ tiếng Anh trong", |app, ui| {
+        self.app_list(ui, "Luôn gõ tiếng Anh trong", "", false);
+        ui.add_space(8.0);
+        self.app_list(
+            ui,
+            "Chế độ game",
+            "Game luôn nhận đúng phím bạn bấm (W, A, S, D… để di chuyển), VIMEK sửa chữ ngay sau đó nên khung chat trong game vẫn gõ được tiếng Việt: w → ư, dduwowngf → đường. Giữ phím (chạy) thì phím đi thẳng, không đổi chữ. Gợi ý AI chỉ hiện khi đang chat (sau khi bấm Enter); nếu game để Fullscreen che mất bảng gợi ý, hãy chọn Borderless.",
+            true,
+        );
+    }
+
+    /// A list of executables to add to and remove from: English-only apps or games.
+    fn app_list(&mut self, ui: &mut Ui, title: &str, description: &str, games: bool) {
+        let p = self.palette;
+        self.card(ui, title, |app, ui| {
+            if !description.is_empty() {
+                ui.label(RichText::new(description).color(p.muted));
+                ui.add_space(4.0);
+            }
+            if games {
+                app.toggle_row(
+                    ui,
+                    "Tự nhận các game phổ biến",
+                    &format!("{} game có sẵn: LoL, Valorant, CS2, Dota 2, PUBG, Genshin, FC Online…", crate::games::KNOWN.len()),
+                    |s| &mut s.known_games,
+                );
+                if app.settings.known_games {
+                    egui::CollapsingHeader::new("Xem danh sách").id_salt("known-games").show(ui, |ui| {
+                        ui.label(RichText::new(crate::games::KNOWN.join(", ")).color(p.muted));
+                    });
+                }
+                app.separator(ui);
+                ui.label(RichText::new("Thêm game khác:").color(p.muted));
+            }
+            let hint = if games { "Tên tệp game, ví dụ game.exe" } else { "Tên tệp, ví dụ code.exe" };
             ui.horizontal(|ui| {
-                ui.add(TextEdit::singleline(&mut app.new_app).hint_text("Tên tệp, ví dụ code.exe").desired_width(260.0));
-                let name = app.new_app.trim().to_lowercase();
+                let buffer = if games { &mut app.new_game } else { &mut app.new_app };
+                ui.add(TextEdit::singleline(buffer).hint_text(hint).desired_width(260.0));
+                let name = buffer.trim().to_lowercase();
                 if ui.add_enabled(!name.is_empty(), primary_button("Thêm", &p)).clicked() {
                     let name = if name.ends_with(".exe") { name } else { format!("{name}.exe") };
-                    if !app.settings.english_apps.contains(&name) {
-                        app.settings.english_apps.push(name);
-                        app.settings.english_apps.sort();
+                    let list = if games { &mut app.settings.game_apps } else { &mut app.settings.english_apps };
+                    if !list.contains(&name) {
+                        list.push(name);
+                        list.sort();
                         app.commit();
                     }
-                    app.new_app.clear();
+                    if games { app.new_game.clear() } else { app.new_app.clear() }
                 }
             });
+            let list = if games { app.settings.game_apps.clone() } else { app.settings.english_apps.clone() };
             let mut remove = None;
-            for (i, name) in app.settings.english_apps.iter().enumerate() {
+            for (i, name) in list.iter().enumerate() {
                 app.separator(ui);
                 app.row(ui, name, "", |ui| {
                     if ui.small_button("Bỏ").clicked() {
@@ -728,11 +765,12 @@ impl App {
                     }
                 });
             }
-            if app.settings.english_apps.is_empty() {
+            if list.is_empty() {
                 ui.label(RichText::new("Chưa có ứng dụng nào.").color(p.muted));
             }
             if let Some(i) = remove {
-                app.settings.english_apps.remove(i);
+                let list = if games { &mut app.settings.game_apps } else { &mut app.settings.english_apps };
+                list.remove(i);
                 app.commit();
             }
         });

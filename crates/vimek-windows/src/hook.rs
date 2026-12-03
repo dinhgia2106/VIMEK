@@ -35,6 +35,15 @@ struct HookState {
     chord: ModifierChord,
     exe: String,
     english_app: bool,
+    /// The foreground application is in `game_apps`.
+    game_app: bool,
+    /// Game mode: the game's chat is taken to be open. Enter opens and sends it, Esc closes it;
+    /// a mouse click or a held key means the game is being played. Suggestions run only here,
+    /// so their number keys never take a key meant for the game.
+    game_chat: bool,
+    /// Keys pressed and not yet released, one bit per virtual key: pressed again, a key repeats
+    /// (held down).
+    down_keys: [u64; 4],
     run: SuggestRun,
     /// A space VIMEK typed after a chosen suggestion; a punctuation mark typed next replaces it.
     auto_space: bool,
@@ -71,6 +80,9 @@ impl HookState {
             chord: ModifierChord::default(),
             exe: String::new(),
             english_app: false,
+            game_app: false,
+            game_chat: false,
+            down_keys: [0; 4],
             run,
             auto_space: false,
             focus: 0,
@@ -105,6 +117,7 @@ impl HookState {
         self.run.set_method(self.settings.method);
         self.version = version;
         self.insight_excluded = insights::excluded(&self.settings, &self.exe);
+        self.game_app = self.is_game(&self.exe);
         let vn = self.vietnamese();
         if vn != self.engine.is_vietnamese() {
             self.engine.set_vietnamese(vn);
@@ -141,11 +154,14 @@ impl HookState {
         self.sync();
         self.insight_category = insights::category(&exe);
         self.insight_excluded = insights::excluded(&self.settings, &exe);
+        // A key released in another application, or on the secure desktop, was not seen here.
+        self.down_keys = [0; 4];
         if exe == self.exe {
             return;
         }
         self.exe = exe.clone();
-        self.english_app = self.settings.english_apps.iter().any(|a| a.eq_ignore_ascii_case(&exe));
+        self.english_app = listed(&self.settings.english_apps, &exe);
+        self.game_app = self.is_game(&exe);
         if self.settings.per_app && !NEUTRAL_APPS.contains(&exe.as_str()) {
             if let Some(&on) = self.settings.app_modes.get(&exe) {
                 if on != self.settings.vietnamese {
@@ -160,8 +176,14 @@ impl HookState {
         }
     }
 
+    /// Whether game mode applies to `exe`: added by hand, or a known game.
+    fn is_game(&self, exe: &str) -> bool {
+        listed(&self.settings.game_apps, exe) || (self.settings.known_games && crate::games::is_known(exe))
+    }
+
     fn suggest_active(&self) -> bool {
         self.settings.ai_suggest
+            && (!self.game_app || self.game_chat)
             && self.vietnamese()
             && self.settings.charset == vimek_core::Charset::Unicode
     }
@@ -212,9 +234,13 @@ impl HookState {
             }
             return false;
         }
+        let bit = (usize::from(vk & 0xFF) / 64, 1u64 << (vk & 0x3F));
         if !down {
+            self.down_keys[bit.0] &= !bit.1;
             return false;
         }
+        let repeat = self.down_keys[bit.0] & bit.1 != 0;
+        self.down_keys[bit.0] |= bit.1;
         // A modifier released where the hook could not see it (the lock screen, UAC, an elevated
         // window) would otherwise stay "held" and turn every key into a shortcut.
         self.held = forget_released(self.held);
@@ -248,6 +274,28 @@ impl HookState {
         }
         let caps = caps_lock();
         let kind = classify(vk, mods & SHIFT != 0, caps);
+        // Game mode: Enter (Shift+Enter for all chat) opens or sends the chat; `/` opens it in
+        // games such as Roblox and Minecraft. A key held down and Esc (menus) go through as they
+        // are and end the word, Esc only when it is not set to restore the word; Esc, or a letter
+        // or digit held to move, means the chat is closed. Backspace or an arrow held still edits.
+        if self.game_app && !repeat && kind == KeyKind::Char('\n') {
+            self.game_chat = !self.game_chat;
+            self.reset_suggest();
+        }
+        if self.game_app && !repeat && !self.game_chat && kind == KeyKind::Char('/') {
+            self.game_chat = true;
+            self.reset_suggest();
+        }
+        let escape_passes = kind == KeyKind::Escape && !self.settings.escape_restores;
+        if self.game_app && (repeat || escape_passes) {
+            if escape_passes || matches!(kind, KeyKind::Char(c) if c.is_alphanumeric()) {
+                self.game_chat = false;
+            }
+            self.engine.reset();
+            self.reset_suggest();
+            insights::discard();
+            return false;
+        }
 
         // After a chosen suggestion VIMEK typed a space. A punctuation mark goes where that space
         // is; a Space typed out of habit is not doubled.
@@ -326,14 +374,45 @@ impl HookState {
         self.track_suggest(key, &out);
         self.track_insights(kind, &out);
         if out.is_pass() {
+            if kind == KeyKind::Escape {
+                // Esc reached the game: its chat is closed.
+                self.game_chat = false;
+            }
             return false;
         }
-        self.send_change(out.backspaces, &out.text, out.pass_key.then_some((vk, scan, extended)));
-        true
+        match kind {
+            // Game mode: the game gets the key itself (by scan code, as games read it), then the
+            // character it typed is replaced by what VIMEK made. One SendInput keeps that order.
+            // Enter and Tab would send the chat or move away first, so they are left out.
+            KeyKind::Char(c) if self.game_app && !matches!(c, '\n' | '\r' | '\t') => {
+                let mut text = out.text.clone();
+                if out.pass_key {
+                    text.push(c);
+                }
+                let mut inputs = Vec::new();
+                system::game_key(vk, scan, extended, &mut inputs);
+                inputs.extend(self.change_inputs(out.backspaces + 1, &text));
+                emit(&inputs);
+                true
+            }
+            _ => {
+                self.send_change(out.backspaces, &out.text, out.pass_key.then_some((vk, scan, extended)));
+                true
+            }
+        }
     }
 
     /// Deletes `backspaces` characters, types `text`, then the original key if given.
-    fn send_change(&self, mut backspaces: usize, text: &str, original: Option<(u16, u16, bool)>) {
+    fn send_change(&self, backspaces: usize, text: &str, original: Option<(u16, u16, bool)>) {
+        let mut inputs = self.change_inputs(backspaces, text);
+        if let Some((vk, scan, extended)) = original {
+            system::original_key(vk, scan, extended, &mut inputs);
+        }
+        emit(&inputs);
+    }
+
+    /// The inputs that delete `backspaces` characters and type `text`.
+    fn change_inputs(&self, mut backspaces: usize, text: &str) -> Vec<windows::Win32::UI::Input::KeyboardAndMouse::INPUT> {
         let mut inputs = Vec::new();
         if backspaces > 0 && self.settings.fix_browser && BROWSERS.contains(&self.exe.as_str()) {
             // Replace any selected autocomplete with a character first, then delete it too.
@@ -341,10 +420,7 @@ impl HookState {
             backspaces += 1;
         }
         system::text_inputs(backspaces, text, &mut inputs);
-        if let Some((vk, scan, extended)) = original {
-            system::original_key(vk, scan, extended, &mut inputs);
-        }
-        emit(&inputs);
+        inputs
     }
 
     /// Counts the key for data sharing, when allowed; otherwise the token being typed is dropped.
@@ -413,13 +489,18 @@ impl HookState {
                 return;
             }
         }
-        suggest::changed(&self.run);
+        suggest::changed(&self.run, self.game_app);
     }
 }
 
 #[cfg(not(test))]
 fn emit(inputs: &[windows::Win32::UI::Input::KeyboardAndMouse::INPUT]) {
     system::send(inputs);
+}
+
+/// Whether `exe` is in a list of executables set by the user.
+fn listed(list: &[String], exe: &str) -> bool {
+    !exe.is_empty() && list.iter().any(|a| a.eq_ignore_ascii_case(exe))
 }
 
 #[cfg(not(test))]
@@ -531,6 +612,7 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
             STATE.with(|cell| {
                 if let Ok(mut guard) = cell.try_borrow_mut() {
                     if let Some(state) = guard.as_mut() {
+                        state.game_chat = false;
                         state.engine.reset();
                         state.reset_suggest();
                         insights::boundary();

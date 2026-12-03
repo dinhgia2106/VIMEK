@@ -5,6 +5,7 @@
 //! stays small.
 #![windows_subsystem = "windows"]
 
+mod games;
 mod glyph;
 mod hook;
 mod icons;

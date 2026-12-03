@@ -141,6 +141,11 @@ pub struct Settings {
     pub app_modes: BTreeMap<String, bool>,
     /// Executables (lowercase, e.g. `code.exe`) where VIMEK always types English.
     pub english_apps: Vec<String>,
+    /// Executables where VIMEK lets every key through as it is and fixes the text right after, so
+    /// a game sees W/A/S/D while its chat still gets Vietnamese.
+    pub game_apps: Vec<String>,
+    /// Popular games (`games::KNOWN`) get game mode without being added to `game_apps`.
+    pub known_games: bool,
     /// Let keys through when the active keyboard layout is not English.
     pub only_english_layout: bool,
     /// Work around browser address-bar autocomplete swallowing a Backspace.
@@ -183,6 +188,8 @@ impl Default for Settings {
             per_app: false,
             app_modes: BTreeMap::new(),
             english_apps: Vec::new(),
+            game_apps: Vec::new(),
+            known_games: true,
             only_english_layout: true,
             fix_browser: true,
             start_with_windows: false,

@@ -18,6 +18,8 @@ struct Field {
     shift: bool,
     /// Ctrl or Alt held: the field runs a shortcut instead of typing.
     command: bool,
+    /// Keys that reached the application, in order: let through or sent as keys (not text).
+    reached: Vec<u16>,
     _serial: std::sync::MutexGuard<'static, ()>,
 }
 
@@ -25,7 +27,7 @@ impl Field {
     fn new(settings: Settings) -> Field {
         let serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
         crate::state::update(|s| *s = settings.clone());
-        Field { hook: HookState::new(false), text: Vec::new(), shift: false, command: false, _serial: serial }
+        Field { hook: HookState::new(false), text: Vec::new(), shift: false, command: false, reached: Vec::new(), _serial: serial }
     }
 
     /// One physical key event, as the hook gets it. Returns whether the hook swallowed it.
@@ -39,6 +41,7 @@ impl Field {
         SENT.with(|s| s.borrow_mut().clear());
         let swallowed = self.hook.key(vk, 0, false, down);
         if !swallowed && down {
+            self.reached.push(vk);
             self.natural(vk);
         }
         let sent = SENT.with(|s| std::mem::take(&mut *s.borrow_mut()));
@@ -50,6 +53,9 @@ impl Field {
             if ki.dwFlags.0 & KEYEVENTF_UNICODE.0 != 0 {
                 self.text.push(char::from_u32(ki.wScan as u32).unwrap());
             } else {
+                if ki.wVk.0 != 0x08 {
+                    self.reached.push(ki.wVk.0);
+                }
                 self.natural(ki.wVk.0);
             }
         }
@@ -565,4 +571,271 @@ fn vni_password_fields_never_collect_suggestion_runs() {
     crate::suggest::hide();
     assert!(empty);
     assert_eq!(f.text(), "tiếng Việt");
+}
+
+impl Field {
+    /// Presses a key; whether the application got that key itself first (let through or sent
+    /// back as a key), before any text VIMEK typed.
+    fn key_reaches(&mut self, vk: u16) -> bool {
+        let before = self.reached.len();
+        self.event(vk, true);
+        self.reached.get(before) == Some(&vk)
+    }
+}
+
+fn game_field() -> Field {
+    let mut f = Field::new(Settings { game_apps: vec!["game.exe".into()], ..settings() });
+    f.hook.exe = "game.exe".into();
+    f.hook.game_app = true;
+    f
+}
+
+#[test]
+fn game_mode_w_reaches_the_game_and_types_u_horn() {
+    let mut f = game_field();
+    assert!(f.key_reaches(0x57), "the game must get the W key in game mode");
+    assert!(!f.event(0x57, false), "W keyup must not be swallowed in game mode");
+    assert_eq!(f.text(), "ư");
+    drop(f); // one field at a time: each holds the settings lock
+
+    let mut f2 = game_field();
+    f2.type_text("w");
+    assert_eq!(f2.text(), "ư");
+}
+
+#[test]
+fn game_mode_telex_sentence_every_key_reaches_the_game() {
+    let mut f = game_field();
+    for c in "dduwowngf tieengs Vieetj".chars() {
+        match c {
+            'a'..='z' => {
+                let vk = c.to_ascii_uppercase() as u16;
+                assert!(f.key_reaches(vk), "the game must get the key for {c:?}");
+                assert!(!f.event(vk, false), "keyup for {c:?} must not be swallowed in game mode");
+            }
+            'A'..='Z' => {
+                let vk = c as u16;
+                assert!(!f.event(SHIFT_VK, true), "shift keydown must not be swallowed in game mode");
+                assert!(f.key_reaches(vk), "the game must get the key for {c:?}");
+                assert!(!f.event(vk, false), "keyup for {c:?} must not be swallowed in game mode");
+                assert!(!f.event(SHIFT_VK, false), "shift keyup must not be swallowed in game mode");
+            }
+            ' ' => {
+                assert!(f.key_reaches(0x20), "the game must get Space");
+                assert!(!f.event(0x20, false), "space keyup must not be swallowed in game mode");
+            }
+            _ => panic!("unexpected test char {c:?}"),
+        }
+    }
+    assert_eq!(f.text(), "đường tiếng Việt");
+}
+
+#[test]
+fn game_mode_held_w_auto_repeat_passes_through_and_resets_word() {
+    let mut f = game_field();
+    assert!(f.key_reaches(0x57), "the game must get the first W");
+    assert_eq!(f.text(), "ư");
+    assert!(!f.event(0x57, true), "first W repeat must not be swallowed");
+    assert!(!f.event(0x57, true), "second W repeat must not be swallowed");
+    assert!(!f.event(0x57, true), "third W repeat must not be swallowed");
+    assert!(!f.event(0x57, false), "W keyup must not be swallowed");
+    assert_eq!(f.text(), "ưwww");
+
+    // Typing "a" afterwards starts a fresh word rather than continuing the pre-repeat word.
+    f.type_text("a");
+    assert_eq!(f.text(), "ưwwwa");
+    f.type_text("s");
+    assert_eq!(f.text(), "ưwwwá");
+}
+
+#[test]
+fn non_game_app_still_swallows_w_and_produces_u_horn() {
+    let mut f = Field::new(Settings { game_apps: vec!["game.exe".into()], ..settings() });
+    f.hook.exe = "notepad.exe".into();
+    f.hook.game_app = false;
+    let swallowed = f.event(0x57, true);
+    f.event(0x57, false);
+    assert!(swallowed, "W keydown must be swallowed outside game apps");
+    assert_eq!(f.text(), "ư");
+}
+
+
+fn game_ai_field() -> Field {
+    let mut f = Field::new(Settings {
+        ai_suggest: true,
+        game_apps: vec!["game.exe".into()],
+        ..settings()
+    });
+    f.hook.exe = "game.exe".into();
+    f.hook.game_app = true;
+    f
+}
+
+#[test]
+fn game_ai_stays_inactive_before_chat_opens() {
+    let mut f = game_ai_field();
+    f.type_text("xinchao");
+    assert!(f.hook.run.is_empty(), "AI must stay inactive before game chat opens");
+    crate::suggest::hide();
+}
+
+#[test]
+fn game_ai_activates_in_chat_and_preserves_vietnamese_typing() {
+    let mut f = game_ai_field();
+    f.tap(0x0D);
+    assert!(f.hook.game_chat, "Enter must open game chat");
+    let before_chat = f.text();
+    f.type_text("xinchao");
+    assert!(!f.hook.run.is_empty(), "AI must collect input while game chat is open");
+    f.type_text(" tieengs Vieetj");
+    assert_eq!(f.text(), format!("{before_chat}xinchao tiếng Việt"));
+    crate::suggest::hide();
+}
+
+#[test]
+fn game_ai_resets_when_enter_sends_chat() {
+    let mut f = game_ai_field();
+    f.tap(0x0D);
+    assert!(f.hook.game_chat, "Enter must open game chat");
+    f.type_text("xin");
+    assert!(!f.hook.run.is_empty(), "Open chat must have an active AI run");
+    f.tap(0x0D);
+    assert!(!f.hook.game_chat, "Enter must close chat when sending");
+    assert!(f.hook.run.is_empty(), "Sending chat must reset the AI run");
+    f.type_text("chao");
+    assert!(f.hook.run.is_empty(), "AI must stay inactive after chat is sent");
+    crate::suggest::hide();
+}
+
+#[test]
+fn game_ai_resets_when_escape_closes_chat() {
+    let mut f = game_ai_field();
+    f.tap(0x0D);
+    assert!(f.hook.game_chat, "Enter must open game chat");
+    f.type_text("xin");
+    assert!(!f.hook.run.is_empty(), "Open chat must have an active AI run");
+    f.tap(0x1B);
+    assert!(!f.hook.game_chat, "Escape must close game chat");
+    assert!(f.hook.run.is_empty(), "Escape must reset the AI run");
+    crate::suggest::hide();
+}
+
+#[test]
+fn game_ai_resets_when_held_w_repeats() {
+    let mut f = game_ai_field();
+    f.tap(0x0D);
+    assert!(f.hook.game_chat, "Enter must open game chat");
+    f.type_text("xin");
+    assert!(!f.hook.run.is_empty(), "Open chat must have an active AI run");
+    f.event(0x57, true);
+    f.event(0x57, true);
+    assert!(!f.hook.game_chat, "A repeated held W keydown must close game chat");
+    assert!(f.hook.run.is_empty(), "A repeated held W keydown must reset the AI run");
+    f.event(0x57, false);
+    crate::suggest::hide();
+}
+
+#[test]
+fn non_game_ai_activates_without_enter() {
+    let mut f = game_ai_field();
+    f.hook.exe = "notepad.exe".into();
+    f.hook.game_app = false;
+    f.hook.game_chat = false;
+    f.type_text("xinchao");
+    assert!(!f.hook.run.is_empty(), "AI must collect input outside games without opening chat");
+    crate::suggest::hide();
+}
+
+#[test]
+fn game_chat_stays_open_while_backspace_is_held() {
+    let mut f = game_ai_field();
+    f.tap(0x0D);
+    f.type_text("xinchao");
+    f.event(0x08, true);
+    f.event(0x08, true); // held: repeats
+    f.event(0x08, false);
+    assert!(f.hook.game_chat, "a held Backspace edits the chat; it does not close it");
+    f.tap(0x0D);
+    assert!(!f.hook.game_chat, "Enter sends the chat");
+    crate::suggest::hide();
+}
+
+#[test]
+fn shift_enter_opens_the_game_chat_too() {
+    let mut f = game_ai_field();
+    f.event(SHIFT_VK, true);
+    f.tap(0x0D);
+    f.event(SHIFT_VK, false);
+    assert!(f.hook.game_chat, "Shift+Enter (all chat) opens the chat");
+    f.tap(0x0D);
+    assert!(!f.hook.game_chat, "Enter sends it");
+    crate::suggest::hide();
+}
+
+#[test]
+fn known_games_default_is_enabled() {
+    assert!(Settings::default().known_games);
+}
+
+#[test]
+fn known_games_matches_known_and_ignores_ordinary_apps() {
+    let f = Field::new(settings());
+    assert!(f.hook.is_game("league of legends.exe"));
+    assert!(f.hook.is_game("valorant-win64-shipping.exe"));
+    assert!(f.hook.is_game("cs2.exe"));
+    assert!(!f.hook.is_game("chrome.exe"));
+    assert!(!f.hook.is_game("zalo.exe"));
+    assert!(!f.hook.is_game("javaw.exe"));
+    assert!(!f.hook.is_game(""));
+}
+
+#[test]
+fn known_games_disabled_falls_back_to_game_apps() {
+    let f = Field::new(Settings {
+        known_games: false,
+        game_apps: vec!["mygame.exe".into(), "OtherGame.exe".into()],
+        ..settings()
+    });
+    assert!(!f.hook.is_game("league of legends.exe"));
+    assert!(!f.hook.is_game("valorant-win64-shipping.exe"));
+    assert!(!f.hook.is_game("cs2.exe"));
+    assert!(f.hook.is_game("mygame.exe"));
+    assert!(f.hook.is_game("othergame.exe"));
+    assert!(!f.hook.is_game("chrome.exe"));
+    assert!(!f.hook.is_game(""));
+}
+
+#[test]
+fn slash_opens_the_game_chat_and_enter_sends_it() {
+    let mut f = game_ai_field();
+    f.tap(0xBF); // /
+    assert!(f.hook.game_chat, "/ opens the chat in games such as Roblox");
+    f.tap(0x0D);
+    assert!(!f.hook.game_chat, "Enter sends it");
+    crate::suggest::hide();
+}
+
+#[test]
+fn escape_still_restores_in_games_when_set_to() {
+    let mut f = Field::new(Settings { escape_restores: true, game_apps: vec!["game.exe".into()], ..settings() });
+    f.hook.exe = "game.exe".into();
+    f.hook.game_app = true;
+    f.type_text("w");
+    assert_eq!(f.text(), "ư");
+    f.tap(0x1B);
+    assert_eq!(f.text(), "w", "Esc gives back the keys typed, as outside games");
+}
+
+#[test]
+fn escape_that_restores_keeps_the_game_chat_open() {
+    let mut f = Field::new(Settings { escape_restores: true, game_apps: vec!["game.exe".into()], ..settings() });
+    f.hook.exe = "game.exe".into();
+    f.hook.game_app = true;
+    f.tap(0x0D);
+    f.type_text("w");
+    f.tap(0x1B); // restores the word, does not reach the game
+    assert!(f.hook.game_chat, "the chat is still open");
+    f.tap(0x1B); // nothing to restore: reaches the game
+    assert!(!f.hook.game_chat, "Esc closed the chat");
+    crate::suggest::hide();
 }

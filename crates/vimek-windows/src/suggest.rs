@@ -62,6 +62,9 @@ struct Job {
     raw: String,
     /// The control with the keyboard focus when the chunk was typed.
     focus: isize,
+    /// Typed in a game's chat: UI Automation cannot see inside a game, so a game that it cannot
+    /// read is not taken for a password field.
+    game: bool,
 }
 
 #[derive(Clone, Default)]
@@ -379,9 +382,13 @@ fn worker_loop() {
             let Some(job) = job else { continue };
             // Send only the newest request, typed in the control that still has the focus, and
             // never from a password field (browsers and modern apps report it through UI
-            // Automation; when UI Automation cannot tell, nothing is sent).
+            // Automation; when UI Automation cannot tell, nothing is sent, except from a game's chat,
+            // which UI Automation never sees into).
             let current = lock(mu).wanted == job.key && focused_control().0 == job.focus;
-            let password = uia.as_ref().is_some_and(|u| focused_is_password(u) != Some(false));
+            let password = uia.as_ref().is_some_and(|u| match focused_is_password(u) {
+                Some(p) => p,
+                None => !job.game,
+            });
             if !current || password {
                 lock(mu).latest = Some(Reply { key: job.key, windows: Vec::new(), caret: RECT::default() });
                 let window = popup();
@@ -700,7 +707,7 @@ pub(crate) fn test_show(run: &SuggestRun, candidates: &[&str]) {
 }
 
 /// The run changed: ask for suggestions for its chunk, or hide.
-pub fn changed(run: &SuggestRun) {
+pub fn changed(run: &SuggestRun, game: bool) {
     if !run.ends_in_word() {
         hide();
         return;
@@ -711,6 +718,7 @@ pub fn changed(run: &SuggestRun) {
         screen: run.window(),
         raw: run.model_raw(),
         focus: focused_control().0,
+        game,
     };
     let (mu, cv) = client();
     let mut s = lock(mu);
