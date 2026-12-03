@@ -417,6 +417,14 @@ impl App {
                             ui.label(RichText::new("Thiếu tệp").color(Color32::from_rgb(217, 119, 6)));
                         });
                     }
+                    crate::suggest::NativeStatus::Failed(error) => {
+                        let note = format!(
+                            "Không chạy được model nên gợi ý không hiện ({error}). Thường do Windows thiếu Microsoft Visual C++ Redistributable (x64): hãy cài bản mới nhất của gói này từ Microsoft rồi mở lại VIMEK."
+                        );
+                        app.row(ui, "Trạng thái", &note, |ui| {
+                            ui.label(RichText::new("Lỗi").color(Color32::from_rgb(217, 119, 6)));
+                        });
+                    }
                     crate::suggest::NativeStatus::NotIncluded => {
                         // A build without the model (x86): only a server the person runs could answer.
                         let status = app.suggest_status;

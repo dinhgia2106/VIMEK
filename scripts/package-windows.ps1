@@ -30,6 +30,12 @@ try {
         if (-not (Test-Path -LiteralPath $vimekNativeDll)) { throw 'Build with -NativeOnnx first: the x64 package carries ONNX Runtime.' }
         $vimekItems += (Resolve-Path 'dist/suggest').Path
         $vimekItems += @(Get-ChildItem -LiteralPath $vimekBinaryDir -Filter 'onnxruntime*.dll' | ForEach-Object FullName)
+        # The Visual C++ runtime ONNX Runtime needs (build-windows.ps1 copies it).
+        foreach ($vimekFile in @('msvcp140.dll', 'msvcp140_1.dll', 'vcruntime140.dll', 'vcruntime140_1.dll')) {
+            $vimekCrt = Join-Path $vimekBinaryDir $vimekFile
+            if (-not (Test-Path -LiteralPath $vimekCrt)) { throw "$vimekFile is missing: build with -NativeOnnx again." }
+            $vimekItems += $vimekCrt
+        }
         $vimekItems += (Resolve-Path (Join-Path $vimekBinaryDir 'native-licenses')).Path
     }
     Compress-Archive -Path $vimekItems -DestinationPath "dist/VIMEK-$Version-Windows-$Platform.zip" -Force

@@ -100,6 +100,9 @@ pub enum NativeStatus {
     NotIncluded,
     /// These files are missing next to VIMEK.
     Missing(Vec<String>),
+    /// The files are there but the model does not load (often a missing or too old Visual C++
+    /// runtime, which ONNX Runtime needs).
+    Failed(String),
 }
 
 /// Files the built-in suggestions need, relative to the folder of VIMEK.
@@ -115,7 +118,8 @@ pub const NATIVE_FILES: &[&str] = &[
     "suggest/models/lm/lm.int8.onnx",
 ];
 
-/// Checks the files only; it does not load anything.
+/// Checks the files, then whether ONNX Runtime loads in this process (once per process), then
+/// the error the resident VIMEK met when it last loaded the model.
 pub fn native_status() -> NativeStatus {
     if !cfg!(feature = "native-onnx") {
         return NativeStatus::NotIncluded;
@@ -123,7 +127,57 @@ pub fn native_status() -> NativeStatus {
     let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())) else {
         return NativeStatus::Missing(NATIVE_FILES.iter().map(|f| f.to_string()).collect());
     };
-    native_status_in(&dir)
+    let status = native_status_in(&dir);
+    if status != NativeStatus::Ready {
+        return status;
+    }
+    static PROBE: OnceLock<Option<String>> = OnceLock::new();
+    if let Some(error) = PROBE.get_or_init(|| runtime_load_error(&dir.join("onnxruntime.dll"))) {
+        return NativeStatus::Failed(error.clone());
+    }
+    match load_error_path().and_then(|p| std::fs::read_to_string(p).ok()) {
+        Some(error) if !error.trim().is_empty() => NativeStatus::Failed(error.trim().to_string()),
+        _ => NativeStatus::Ready,
+    }
+}
+
+/// Why `dll` and the DLLs it imports do not load, or `None` when they do. Dependencies are looked
+/// up as when the model loads: the folder of VIMEK first, then the system.
+fn runtime_load_error(dll: &std::path::Path) -> Option<String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::Win32::Foundation::FreeLibrary;
+    use windows::Win32::System::LibraryLoader::LoadLibraryW;
+    let path: Vec<u16> = dll.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    match unsafe { LoadLibraryW(PCWSTR(path.as_ptr())) } {
+        Ok(module) => {
+            unsafe {
+                let _ = FreeLibrary(module);
+            }
+            None
+        }
+        Err(e) => Some(format!("onnxruntime.dll: {}", e.message().trim())),
+    }
+}
+
+/// Where the resident VIMEK leaves the error of its last model load, for the settings window.
+fn load_error_path() -> Option<std::path::PathBuf> {
+    std::env::var_os("LOCALAPPDATA").map(|p| std::path::PathBuf::from(p).join("VIMEK").join("suggest-load-error.txt"))
+}
+
+/// Records (`Some`) or clears (`None`) the error of the model load.
+fn record_load_error(error: Option<&str>) {
+    let Some(path) = load_error_path() else { return };
+    match error {
+        Some(error) => {
+            if let Some(dir) = path.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            let _ = std::fs::write(&path, error);
+        }
+        None => {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
 }
 
 pub fn native_status_in(dir: &std::path::Path) -> NativeStatus {
@@ -145,10 +199,17 @@ fn load_native() -> Option<vimek_onnx::Backend> {
         std::env::var_os("LOCALAPPDATA").map(|p| std::path::PathBuf::from(p).join("VIMEK").join("suggest-history.json"))
     } else { None };
     let weights = directory.join("weights.json");
-    vimek_onnx::Backend::load(vimek_onnx::Paths {
+    let loaded = vimek_onnx::Backend::load(vimek_onnx::Paths {
         boundary: directory.join("boundary"), tagger: directory.join("tagger"), lm: directory.join("lm"),
         history, weights: weights.is_file().then_some(weights), threads: 4,
-    }).ok()
+    });
+    match loaded {
+        Ok(backend) => Some(backend),
+        Err(e) => {
+            record_load_error(Some(&format!("{e:#}")));
+            None
+        }
+    }
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -403,7 +464,8 @@ fn worker_loop() {
             #[cfg(feature = "native-onnx")]
             let native_candidates = match native_result {
                 Some(Ok(candidates)) => Some(candidates),
-                Some(Err(_)) => {
+                Some(Err(e)) => {
+                    record_load_error(Some(&format!("{e:#}")));
                     // Close the owning writer before the fallback server reads its history.
                     native = None;
                     BACKEND_MODE.store(2, Ordering::Release);
@@ -585,6 +647,8 @@ fn refresh() {
 
 /// Creates the popup on the calling thread (the hook thread, which pumps messages).
 pub fn init_popup() {
+    // A new resident has not loaded the model yet: an error from an earlier run is stale.
+    record_load_error(None);
     unsafe {
         let instance = GetModuleHandleW(None).unwrap_or_default();
         let screen = GetDC(None);
@@ -930,6 +994,11 @@ pub fn shutdown() {
 mod tests {
     use super::*;
 
+    fn native_test_dir(name: &str) -> std::path::PathBuf {
+        let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        std::env::temp_dir().join(format!("vimek-{name}-{}-{nonce}", std::process::id()))
+    }
+
     #[test]
     fn a_digit_cannot_choose_a_stale_reply() {
         let displayed = vec!["old candidate".into()];
@@ -948,12 +1017,69 @@ mod tests {
         for f in NATIVE_FILES {
             let path = dir.join(f);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(&path, b"x").unwrap();
+            std::fs::write(&path, b"").unwrap();
         }
         assert_eq!(native_status_in(&dir), NativeStatus::Ready);
         std::fs::remove_file(dir.join("suggest/models/lm/lm.int8.onnx")).unwrap();
         assert_eq!(native_status_in(&dir), NativeStatus::Missing(vec!["suggest/models/lm/lm.int8.onnx".into()]));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn runtime_load_error_for_missing_dll() {
+        let dll = native_test_dir("missing").join("onnxruntime.dll");
+        assert!(!dll.exists());
+        let error = runtime_load_error(&dll).expect("missing DLL must fail to load");
+        assert!(error.starts_with("onnxruntime.dll: "), "{error}");
+        assert!(!error.trim_start_matches("onnxruntime.dll: ").trim().is_empty());
+    }
+
+    #[test]
+    fn runtime_load_error_for_plain_text_dll() {
+        let dir = native_test_dir("invalid-dll");
+        std::fs::create_dir_all(&dir).unwrap();
+        let dll = dir.join("onnxruntime.dll");
+        std::fs::write(&dll, b"This is plain text, not a DLL.").unwrap();
+        let error = runtime_load_error(&dll);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(error.is_some(), "plain text must fail to load");
+    }
+
+    #[test]
+    fn runtime_load_error_for_system_dll() {
+        let root = std::env::var_os("SystemRoot").expect("Windows system root");
+        let dll = std::path::PathBuf::from(root).join("System32").join("kernel32.dll");
+        assert_eq!(runtime_load_error(&dll), None);
+    }
+
+    #[test]
+    fn load_error_record_round_trip() {
+        struct RestoreLocalAppData {
+            previous: Option<std::ffi::OsString>,
+            dir: std::path::PathBuf,
+        }
+        impl Drop for RestoreLocalAppData {
+            fn drop(&mut self) {
+                match &self.previous {
+                    Some(value) => unsafe { std::env::set_var("LOCALAPPDATA", value) },
+                    None => unsafe { std::env::remove_var("LOCALAPPDATA") },
+                }
+                let _ = std::fs::remove_dir_all(&self.dir);
+            }
+        }
+        let restore = RestoreLocalAppData {
+            previous: std::env::var_os("LOCALAPPDATA"),
+            dir: native_test_dir("load-error"),
+        };
+        unsafe { std::env::set_var("LOCALAPPDATA", &restore.dir) };
+        let path = restore.dir.join("VIMEK").join("suggest-load-error.txt");
+        assert_eq!(load_error_path(), Some(path.clone()));
+        record_load_error(Some("x"));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "x");
+        record_load_error(None);
+        assert!(!path.exists());
+        record_load_error(None);
+        assert!(!path.exists());
     }
 
     #[test]

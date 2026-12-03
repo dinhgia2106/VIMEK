@@ -1,5 +1,9 @@
 # Changelog
 
+## Chưa phát hành
+
+- Sửa: trên máy thiếu Microsoft Visual C++ Redistributable (x64) hoặc có bản quá cũ, gợi ý AI không bao giờ hiện dù bảng điều khiển vẫn báo "Sẵn sàng". Gói x64 giờ kèm sẵn các tệp Visual C++ mà ONNX Runtime cần (`msvcp140.dll`, `msvcp140_1.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`) cạnh VIMEK, nên không phải tự cài nữa. Khi model vẫn không chạy được, mục "Trạng thái" hiện "Lỗi" kèm lý do thay vì "Sẵn sàng".
+
 ## 1.7.0 (2026-12-03)
 
 - Kiểu gõ gộp lại thành năm lựa chọn, ở Cài đặt > Chung và menu khay: AI, Telex + AI, VNI + AI, Telex, VNI. Kiểu gõ "AI" mới cho gõ không dấu như bàn phím tiếng Anh, AI gợi ý chữ có dấu (`xinchao` → `xin chào`, phím 1-5 chọn). Công tắc "Gợi ý dấu bằng AI" riêng được bỏ vì đã nằm trong kiểu gõ; cài đặt cũ vẫn đọc được (đang bật gợi ý thì hiện là Telex + AI hoặc VNI + AI). Simple Telex 1 và 2 không còn trong danh sách; ai đang dùng vẫn gõ như cũ cho đến khi chọn kiểu khác.
