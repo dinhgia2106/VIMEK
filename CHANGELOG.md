@@ -1,6 +1,6 @@
 # Changelog
 
-## Chưa phát hành
+## 1.7.0 (2026-12-03)
 
 - Kiểu gõ gộp lại thành năm lựa chọn, ở Cài đặt > Chung và menu khay: AI, Telex + AI, VNI + AI, Telex, VNI. Kiểu gõ "AI" mới cho gõ không dấu như bàn phím tiếng Anh, AI gợi ý chữ có dấu (`xinchao` → `xin chào`, phím 1-5 chọn). Công tắc "Gợi ý dấu bằng AI" riêng được bỏ vì đã nằm trong kiểu gõ; cài đặt cũ vẫn đọc được (đang bật gợi ý thì hiện là Telex + AI hoặc VNI + AI). Simple Telex 1 và 2 không còn trong danh sách; ai đang dùng vẫn gõ như cũ cho đến khi chọn kiểu khác.
 - Sửa: trong League of Legends và các game MOBA, bấm chuột phải để di chuyển lúc đang chat làm VIMEK tưởng chat đã đóng, nên gợi ý AI không hiện và trạng thái chat bị đảo sau khi gửi tin. Giờ chỉ bấm chuột trái mới coi là rời khung chat.
