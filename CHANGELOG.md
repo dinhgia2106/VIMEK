@@ -1,6 +1,6 @@
 # Changelog
 
-## Chưa phát hành
+## 1.6.0 (2026-12-03)
 
 - Chế độ game (Cài đặt > Ứng dụng > Chế độ game): bật sẵn cho các game phổ biến (League of Legends, Valorant, CS2, Dota 2, PUBG, Fortnite, Genshin Impact, FC Online, Đột Kích, Roblox…; tắt được bằng công tắc "Tự nhận các game phổ biến"), game khác thì thêm tên tệp (ví dụ `game.exe`) vào danh sách. Trong game, phím chữ bạn bấm luôn đến thẳng game nên W/A/S/D di chuyển bình thường, còn VIMEK sửa chữ ngay sau phím nên khung chat trong game vẫn gõ tiếng Việt như cũ (`w` → `ư`, `dduwowngf` → `đường`). Giữ phím để chạy hay bấm Esc thì phím đi thẳng, không bị đổi chữ. Gợi ý AI chạy trong khung chat của game: VIMEK coi chat là đang mở sau khi bấm Enter (hoặc `/` như trong Roblox, Minecraft), và đóng khi bấm Enter gửi tin, Esc, bấm chuột hoặc giữ phím; lúc đang chơi không có gợi ý nên các phím số vẫn của game. Bảng gợi ý hiện cạnh con trỏ chuột; game chạy toàn màn hình độc quyền (Fullscreen) có thể che mất bảng, khi đó hãy chọn chế độ Không viền (Borderless) hoặc Cửa sổ.
 
