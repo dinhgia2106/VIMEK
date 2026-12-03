@@ -6,12 +6,12 @@
     <meta name="theme-color" content="#fbfbfa" />
     <meta
       name="description"
-      content="VIMEK is a Vietnamese input method for Windows. Type without accents or spaces and an on-device model puts them back: xinchao becomes xin chào."
+      content="Type without accents or spaces. Get suggestions as you type, on a regular PC. Type xinchao, press 1, and get xin chào."
     />
-    <meta property="og:title" content="VIMEK — Vietnamese input with on-device AI" />
+    <meta property="og:title" content="VIMEK — A Vietnamese keyboard with AI assistance" />
     <meta
       property="og:description"
-      content="Type without accents or spaces. VIMEK suggests the Vietnamese text, on your computer, in tens of milliseconds."
+      content="Type without accents or spaces. Get suggestions as you type, on a regular PC. Type xinchao, press 1, and get xin chào."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://dinhgia2106.github.io/VIMEK/" />
@@ -19,7 +19,7 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="stylesheet" href="styles.css" />
     <script src="app.js" defer></script>
-    <title>VIMEK — Vietnamese input with on-device AI</title>
+    <title>VIMEK — A Vietnamese keyboard with AI assistance</title>
   </head>
   <body data-release-channel="{{RELEASE_CHANNEL}}">
     <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
@@ -37,7 +37,6 @@
         >
         <nav aria-label="Main navigation" data-i18n-aria="navigation">
           <a href="#ai" data-i18n="navAi">AI suggestions</a>
-          <a href="#features" data-i18n="navFeatures">Features</a>
           <a href="#download" data-i18n="navDownload">Download</a>
           <a href="https://github.com/dinhgia2106/VIMEK">GitHub</a>
         </nav>
@@ -59,24 +58,18 @@
       <section class="hero wrap">
         <div class="hero-copy">
           <p class="release-pill">
-            <a href="{{RELEASE_URL}}"
-              ><span class="dot" aria-hidden="true"></span>VIMEK {{VERSION}}
-              <span data-i18n="releaseNew">— AI suggestions now run inside VIMEK</span></a
-            >
+            <a href="{{RELEASE_URL}}">VIMEK {{VERSION}}</a>
           </p>
-          <h1 data-i18n="headline">Type without accents or spaces. VIMEK puts them back.</h1>
-          <p class="lead" data-i18n="lead">
-            A Vietnamese input method for Windows with an AI model that runs on your computer. Type
-            xinchao, pick 1, get xin chào. Nothing you type leaves your machine.
-          </p>
+          <h1 data-i18n="headline">A Vietnamese keyboard with lightweight AI.</h1>
+          <p class="lead" data-i18n="lead">Type without accents or spaces. Get suggestions as you type, on a regular PC. Type xinchao, press 1, and get xin chào.</p>
           <div class="actions">
             <a class="button primary" data-download="windows-x64" href="{{WINDOWS_X64_URL}}"
               ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5" /></svg
               ><span data-i18n="downloadWindows">Download for Windows</span></a
             >
-            <a class="button" href="#ai" data-i18n="seeHow">See how it works</a>
+            <a class="button" href="#ai" data-i18n="seeHow">See an example</a>
           </div>
-          <p class="fine" data-i18n="heroFine">Windows 10 and 11 · x64 with AI, x86 without · Free for noncommercial use</p>
+          <p class="fine" data-i18n="heroFine">Windows 10 and 11 · Free for noncommercial use</p>
         </div>
 
         <figure class="demo" aria-label="Typing demo" data-i18n-aria="demoLabel">
@@ -103,108 +96,55 @@
       <section class="ai" id="ai">
         <div class="wrap">
           <div class="section-head">
-            <h2 data-i18n="aiTitle">How the suggestions work</h2>
-            <p data-i18n="aiLead">
-              One chunk at a time: whatever you typed since the last space. Telex keeps working as
-              usual; the model only steps in when a chunk has no accents.
-            </p>
+            <h2 data-i18n="aiTitle">Type without accents. Pick the right words.</h2>
+            <p data-i18n="aiLead">AI adds accents and spaces to your suggestions. Press a number to use one.</p>
           </div>
           <ol class="steps">
             <li>
-              <h3 data-i18n="step1Title">Type the way you think</h3>
-              <p data-i18n="step1Body">
-                Run words together without accents or spaces: homnaytroidepqua. Words you already
-                accent with Telex are left alone.
-              </p>
+              <h3 data-i18n="step1Title">Type without accents</h3>
+              <p data-i18n="step1Body">You can type several words together, without spaces.</p>
               <code class="sample">homnaytroidepqua</code>
             </li>
             <li>
-              <h3 data-i18n="step2Title">The model reads it</h3>
-              <p data-i18n="step2Body">
-                It finds the word boundaries, adds the accents and ranks the readings with a
-                Vietnamese syllable language model, in tens of milliseconds.
-              </p>
+              <h3 data-i18n="step2Title">See the suggestions</h3>
+              <p data-i18n="step2Body">VIMEK suggests accented text next to what you are typing.</p>
               <code class="sample">hôm nay trời đẹp quá</code>
             </li>
             <li>
-              <h3 data-i18n="step3Title">You choose</h3>
-              <p data-i18n="step3Body">
-                Up to five readings appear next to the caret. A digit takes one, Esc keeps what you
-                typed, Space types a space as always.
-              </p>
+              <h3 data-i18n="step3Title">Press a number to choose</h3>
+              <p data-i18n="step3Body">Press 1–5 to use a suggestion. Esc keeps your text; Space inserts a space.</p>
               <code class="sample"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd></code>
             </li>
           </ol>
 
           <div class="facts">
             <div>
-              <strong data-i18n="factLocal">On your computer</strong>
-              <span data-i18n="factLocalBody">The model runs inside VIMEK through ONNX Runtime. No account, no internet connection, nothing sent anywhere.</span>
+              <strong data-i18n="factLight">Lightweight AI</strong>
+              <span data-i18n="factLightBody">Runs on a regular PC. No dedicated graphics card needed.</span>
             </div>
             <div>
-              <strong data-i18n="factFast">Fast enough to keep typing</strong>
-              <span data-i18n="factFastBody">Suggestions are computed off the keyboard path, in tens of milliseconds on an ordinary laptop.</span>
+              <strong data-i18n="factRealtime">Suggestions as you type</strong>
+              <span data-i18n="factRealtimeBody">See suggestions while typing, without switching to another app.</span>
             </div>
             <div>
-              <strong data-i18n="factOff">Off until you want it</strong>
-              <span data-i18n="factOffBody">Turn on “Suggest accents and word breaks” in the control panel. Telex and Unicode, x64 only.</span>
+              <strong data-i18n="factLocal">No internet needed</strong>
+              <span data-i18n="factLocalBody">The AI runs on your computer, without a server or account.</span>
             </div>
+          </div>
+          <div class="ai-setup">
+            <p data-i18n="aiSetup">To use AI, enable “Gợi ý dấu và tách từ” in settings. Requires Windows x64, Telex and Unicode. You can turn it off at any time.</p>
+            <p data-i18n="familiar">Telex, VNI, text expansion and Ctrl+Alt switching are still there.</p>
           </div>
         </div>
       </section>
 
-      <section class="features wrap" id="features">
-        <div class="section-head">
-          <h2 data-i18n="featuresTitle">Everything you expect from a Vietnamese keyboard</h2>
-          <p data-i18n="featuresLead">The AI is optional. Underneath is a complete input method, written from scratch in Rust.</p>
-        </div>
-        <div class="feature-layout">
-          <ul class="feature-list">
-            <li>
-              <h3 data-i18n="fMethods">Telex, VNI, Simple Telex</h3>
-              <p data-i18n="fMethodsBody">Accents anywhere in the word; old or modern tone placement (hòa / hoà).</p>
-            </li>
-            <li>
-              <h3 data-i18n="fSpell">English stays English</h3>
-              <p data-i18n="fSpellBody">Spell checking puts back the keys of words that are not Vietnamese: windows, what, were.</p>
-            </li>
-            <li>
-              <h3 data-i18n="fSwitch">One switch</h3>
-              <p data-i18n="fSwitchBody">Hold Ctrl and tap Alt, or choose your own shortcut. VIMEK can remember the mode per app.</p>
-            </li>
-            <li>
-              <h3 data-i18n="fCharsets">Every common charset</h3>
-              <p data-i18n="fCharsetsBody">Unicode, combining, CP1258, TCVN3, VNI Windows; convert text and the clipboard, VIQR included.</p>
-            </li>
-            <li>
-              <h3 data-i18n="fMacros">Text expansion</h3>
-              <p data-i18n="fMacrosBody">Short abbreviations for long phrases, with import and export.</p>
-            </li>
-            <li>
-              <h3 data-i18n="fLight">Small and quiet</h3>
-              <p data-i18n="fLightBody">One program. The part that stays running is tiny; the control panel opens only when you need it.</p>
-            </li>
-          </ul>
-          <figure class="screenshot">
-            <img
-              class="app-screenshot"
-              src="images/dashboard-light.png"
-              width="916"
-              height="679"
-              loading="lazy"
-              alt="The VIMEK control panel"
-              data-i18n-alt="screenshot"
-            />
-          </figure>
-        </div>
-      </section>
 
       <section class="download" id="download">
         <div class="wrap">
           <div class="section-head">
             <h2 data-i18n="downloadTitle">Download VIMEK</h2>
             <p>
-              <span data-i18n="downloadLead">Unzip the whole folder and run VIMEK.</span>
+              <span data-i18n="downloadLead">Choose x64 for AI suggestions. Unzip the whole folder and run VIMEK.exe.</span>
               <a href="{{RELEASE_URL}}" data-i18n="releaseNotes">Release notes</a>
             </p>
           </div>
@@ -214,7 +154,7 @@
                 <h3>Windows x64</h3>
                 <span class="badge" data-i18n="withAi">With AI suggestions</span>
               </div>
-              <p data-i18n="x64Body">For almost every PC. Includes the AI model, ONNX Runtime and everything it needs.</p>
+              <p data-i18n="x64Body">For 64-bit Windows. Everything needed for AI suggestions is included.</p>
               <a class="button primary" data-download="windows-x64" href="{{WINDOWS_X64_URL}}"
                 ><span data-i18n="downloadX64">Download x64</span></a
               >
@@ -225,7 +165,7 @@
                 <h3>Windows x86</h3>
                 <span class="badge muted" data-i18n="withoutAi">Without AI suggestions</span>
               </div>
-              <p data-i18n="x86Body">For 32-bit Windows. The full input method, without the model.</p>
+              <p data-i18n="x86Body">For 32-bit Windows. Supports Telex and VNI, without AI suggestions.</p>
               <a class="button" data-download="windows-x86" href="{{WINDOWS_X86_URL}}"
                 ><span data-i18n="downloadX86">Download x86</span></a
               >
@@ -233,12 +173,11 @@
             </article>
           </div>
           <div class="download-notes">
-            <p data-i18n="signingNote">
-              VIMEK is not code-signed yet, so Windows may show a security warning. Check that the
-              download comes from this site or GitHub before running it.
-            </p>
-            <p data-i18n="setupNote">
-              Select the ENG keyboard and turn off other Vietnamese input methods to avoid conflicts.
+            <p data-i18n="signingNote">VIMEK is not code-signed yet, so Windows may show a security warning. Check that the download comes from this site or GitHub before running it.</p>
+            <p data-i18n="setupNote">Select the ENG keyboard and turn off other Vietnamese input methods to avoid conflicts.</p>
+            <p>
+              <span data-i18n="privacyNote">Anonymous data sharing is optional and off by default.</span>
+              <a href="privacy.html" data-i18n="privacy">Privacy policy</a>
             </p>
             <p class="links">
               <span>{{VERSION}} · <span data-i18n="releaseChannel">{{RELEASE_CHANNEL}}</span></span>
