@@ -3,7 +3,7 @@
 //! file, and sends every change to the resident VIMEK, which applies and saves it.
 
 use crate::settings::{CaseMode, Hotkey, Settings};
-use crate::{icons, ipc, system, theme};
+use crate::{icons, insights, ipc, system, theme};
 use egui::{
     vec2, Align, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Frame, Layout, Margin,
     RichText, ScrollArea, Sense, Stroke, TextEdit, Ui,
@@ -178,15 +178,22 @@ struct App {
     /// Whether the built-in suggestions can run, checked every few seconds.
     native: crate::suggest::NativeStatus,
     native_checked: Option<Instant>,
+    /// Data sharing: the consent question is open; the next batch shown; a deletion running.
+    consent_open: bool,
+    preview: Option<String>,
+    forget: Option<std::sync::mpsc::Receiver<Result<(), String>>>,
     /// The V/E mark shown in the sidebar, for (Vietnamese, dark).
     mark: Option<((bool, bool), egui::TextureHandle)>,
 }
 
 impl App {
-    fn new(page: Page) -> App {
+    fn new(page: Page, ask_consent: bool) -> App {
         let dark = theme::is_dark();
+        let settings = Settings::load();
+        // Ask when the tray turned AI suggestions on, or when they are on and no answer was given.
+        let consent_open = (ask_consent || settings.ai_suggest) && settings.sharing.should_prompt(insights::now());
         App {
-            settings: Settings::load(),
+            settings,
             loaded: Settings::modified(),
             last_poll: Instant::now(),
             page,
@@ -202,6 +209,9 @@ impl App {
             suggest_status: None,
             native: crate::suggest::NativeStatus::NotIncluded,
             native_checked: None,
+            consent_open,
+            preview: None,
+            forget: None,
             mark: None,
         }
     }
@@ -359,12 +369,15 @@ impl App {
         });
         ui.add_space(8.0);
         self.card(ui, "Gợi ý dấu bằng AI (thử nghiệm)", |app, ui| {
-            app.toggle_row(
+            let changed = app.toggle_row(
                 ui,
                 "Gợi ý dấu và tách từ",
-                "Gõ liền không dấu, không cách, ví dụ xinchao → xin chào. Phím 1-5 chọn gợi ý, Esc giữ chữ đã gõ. Chỉ với Telex và Unicode; model chạy ngay trên máy, không gửi gì ra ngoài.",
+                "Gõ liền không dấu, không cách, ví dụ xinchao → xin chào. Phím 1-5 chọn gợi ý, Esc giữ chữ đã gõ. Chỉ với Telex và Unicode. Model chạy ngay trên máy; chữ bạn gõ không được gửi đi.",
                 |s| &mut s.ai_suggest,
             );
+            if changed && app.settings.ai_suggest && app.settings.sharing.should_prompt(insights::now()) {
+                app.consent_open = true;
+            }
             if app.settings.ai_suggest {
                 app.separator(ui);
                 if app.native_checked.is_none_or(|t| t.elapsed() > Duration::from_secs(2)) {
@@ -408,6 +421,8 @@ impl App {
                 }
             }
         });
+        ui.add_space(8.0);
+        self.sharing_card(ui);
         ui.add_space(8.0);
         self.card(ui, "Hệ thống", |app, ui| {
             if app.toggle_row(ui, "Khởi động cùng Windows", "", |s| &mut s.start_with_windows) {
@@ -754,6 +769,109 @@ impl App {
         });
     }
 
+    fn sharing_card(&mut self, ui: &mut Ui) {
+        let p = self.palette;
+        self.card(ui, "Chia sẻ dữ liệu ẩn danh", |app, ui| {
+            let mut on = app.settings.sharing.effective();
+            let mut changed = false;
+            app.row(
+                ui,
+                "Giúp cải thiện gợi ý AI",
+                "Gửi số liệu thống kê ẩn danh về cách gõ tiếng Việt (từ và cụm từ phổ biến, lỗi hay sửa, thói quen gõ), mỗi ngày một lần. Không gửi đoạn văn bạn gõ, mật khẩu hay tên ứng dụng.",
+                |ui| changed = toggle(ui, &mut on, &p).changed(),
+            );
+            if changed {
+                app.settings.sharing.set(on);
+                app.commit();
+                app.flash(if on { "Đã bật chia sẻ dữ liệu ẩn danh." } else { "Đã tắt chia sẻ; dữ liệu chưa gửi đã bị xoá." });
+            }
+            app.separator(ui);
+            let busy = app.forget.is_some();
+            let mut show = false;
+            let mut delete = false;
+            ui.horizontal(|ui| {
+                show = ui.button("Xem dữ liệu sẽ gửi").clicked();
+                delete = ui.add_enabled(!busy, egui::Button::new(if busy { "Đang xoá…" } else { "Xoá dữ liệu đã gửi" })).clicked();
+                ui.hyperlink_to("Chính sách quyền riêng tư", insights::PRIVACY_URL);
+            });
+            if show {
+                ipc::send(ipc::Command::InsightsFlush, "");
+                app.preview = Some(insights::preview().unwrap_or_else(|| "Chưa có dữ liệu nào.".into()));
+            }
+            if delete {
+                let (tx, rx) = std::sync::mpsc::channel();
+                app.forget = Some(rx);
+                std::thread::spawn(move || {
+                    let _ = tx.send(insights::forget_from_settings());
+                });
+            }
+        });
+    }
+
+    /// The consent question, the next batch, and the result of a deletion.
+    fn sharing_dialogs(&mut self, ctx: &egui::Context) {
+        let p = self.palette;
+        if let Some(rx) = &self.forget {
+            if let Ok(result) = rx.try_recv() {
+                self.forget = None;
+                match result {
+                    Ok(()) => self.flash("Đã xoá dữ liệu đã gửi và dữ liệu trên máy."),
+                    Err(e) => self.flash(format!("Chưa xoá được: {e}. Thử lại sau.")),
+                }
+            }
+        }
+        if self.consent_open {
+            let mut answer = None;
+            let modal = egui::Modal::new(egui::Id::unique("vimek-consent")).show(ctx, |ui| {
+                ui.set_width(460.0);
+                ui.label(RichText::new("Giúp VIMEK gợi ý tốt hơn?").font(semibold(18.0)).color(p.ink));
+                ui.add_space(6.0);
+                ui.label("VIMEK muốn gửi số liệu thống kê ẩn danh về cách bạn gõ tiếng Việt để cải thiện model gợi ý:");
+                ui.label("• từ và cụm từ hay dùng (chỉ những cụm gặp nhiều lần), lỗi gõ hay sửa, gợi ý bạn chọn;");
+                ui.label("• thói quen gõ: kiểu gõ, số phím, tốc độ, loại ứng dụng (chat, trình duyệt, văn phòng…).");
+                ui.add_space(4.0);
+                ui.label(RichText::new("Không bao giờ gửi: đoạn văn bạn gõ, mật khẩu, số, email, địa chỉ web, tên ứng dụng hay tiêu đề cửa sổ.").color(p.muted));
+                ui.label(RichText::new("Gửi mỗi ngày một lần. Bạn tắt hoặc xoá dữ liệu đã gửi bất cứ lúc nào trong Cài đặt > Chung. Gợi ý AI hoạt động như nhau dù bạn chọn gì.").color(p.muted));
+                ui.hyperlink_to("Chính sách quyền riêng tư", insights::PRIVACY_URL);
+                ui.add_space(10.0);
+                ui.horizontal(|ui| {
+                    if ui.add(primary_button("Đồng ý chia sẻ", &p)).clicked() {
+                        answer = Some(true);
+                    }
+                    if ui.button("Không, cảm ơn").clicked() {
+                        answer = Some(false);
+                    }
+                });
+            });
+            if answer.is_none() && modal.should_close() {
+                answer = Some(false);
+            }
+            if let Some(agree) = answer {
+                self.consent_open = false;
+                self.settings.sharing.answer(agree, insights::now());
+                self.commit();
+                self.flash(if agree { "Cảm ơn bạn! Đã bật chia sẻ dữ liệu ẩn danh." } else { "Đã ghi nhận. Bạn bật lại được trong Cài đặt > Chung." });
+            }
+        }
+        if let Some(text) = &self.preview {
+            let mut close = false;
+            let modal = egui::Modal::new(egui::Id::unique("vimek-preview")).show(ctx, |ui| {
+                ui.set_width(620.0);
+                ui.label(RichText::new("Dữ liệu sẽ gửi").font(semibold(18.0)).color(p.ink));
+                ui.label(RichText::new("Đúng nội dung gói tiếp theo, ở dạng gửi đi. Chỉ những mục đếm được từ 3 lần trở lên mới có trong gói.").small().color(p.muted));
+                ui.add_space(6.0);
+                ScrollArea::vertical().max_height(380.0).show(ui, |ui| {
+                    ui.label(RichText::new(text.as_str()).monospace().small());
+                });
+                ui.add_space(8.0);
+                close = ui.button("Đóng").clicked();
+            });
+            if close || modal.should_close() {
+                self.preview = None;
+            }
+        }
+    }
+
     fn sidebar(&mut self, ui: &mut Ui) {
         let p = self.palette;
         ui.add_space(6.0);
@@ -828,6 +946,7 @@ impl eframe::App for App {
                 });
             });
         });
+        self.sharing_dialogs(&ctx);
         if let Some((text, at)) = &self.status {
             if at.elapsed() > Duration::from_secs(3) {
                 self.status = None;
@@ -1015,13 +1134,14 @@ pub fn run(page: String) -> i32 {
         viewport = viewport.with_icon(icon);
     }
     let options = eframe::NativeOptions { viewport, centered: true, ..Default::default() };
+    let ask_consent = page == "consent";
     let page = Page::from_arg(&page);
     let result = eframe::run_native(
         TITLE,
         options,
         Box::new(move |cc| {
             install_fonts(&cc.egui_ctx);
-            let app = App::new(page);
+            let app = App::new(page, ask_consent);
             apply_style(&cc.egui_ctx, &app.palette, app.dark);
             Ok(Box::new(app))
         }),

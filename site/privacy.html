@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Chính sách quyền riêng tư của VIMEK: chia sẻ dữ liệu ẩn danh để cải thiện gợi ý AI." />
+    <link rel="canonical" href="https://dinhgia2106.github.io/VIMEK/privacy.html" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+      .policy { max-width: 760px; margin: 0 auto; padding: 40px 20px 64px; line-height: 1.65; }
+      .policy h1 { font-size: 30px; margin: 0 0 6px; }
+      .policy h2 { font-size: 20px; margin: 32px 0 8px; }
+      .policy .muted { color: var(--muted); }
+      .policy li { margin: 4px 0; }
+      .policy code { font-family: var(--mono); font-size: 0.92em; }
+    </style>
+    <title>Quyền riêng tư — VIMEK</title>
+  </head>
+  <body>
+    <main class="policy">
+      <p><a href="./">← VIMEK</a></p>
+      <h1>Chính sách quyền riêng tư</h1>
+      <p class="muted">Áp dụng cho tính năng “Chia sẻ dữ liệu ẩn danh” của VIMEK cho Windows, điều khoản phiên bản 1.</p>
+
+      <h2>Tóm tắt</h2>
+      <ul>
+        <li>Chia sẻ dữ liệu <strong>tắt cho đến khi bạn đồng ý</strong>. Gợi ý AI hoạt động như nhau dù bạn đồng ý hay không.</li>
+        <li>VIMEK <strong>không bao giờ gửi đoạn văn bạn gõ</strong>. Chỉ gửi số liệu thống kê: từ và cụm tối đa ba từ cùng số lần dùng.</li>
+        <li>Gợi ý AI chạy ngay trên máy bạn; chia sẻ dữ liệu là việc riêng, chỉ để cải thiện model cho các bản sau.</li>
+        <li>Bạn tắt chia sẻ, xem gói dữ liệu sắp gửi và xoá dữ liệu đã gửi bất cứ lúc nào trong Cài đặt &gt; Chung.</li>
+      </ul>
+
+      <h2>Thu thập những gì</h2>
+      <p>Chỉ khi đang gõ tiếng Việt, VIMEK đếm trên máy bạn:</p>
+      <ul>
+        <li><strong>Từ vựng:</strong> từ, cụm hai và ba từ liền nhau, kèm loại ứng dụng (chat, trình duyệt, văn phòng, lập trình, khác).</li>
+        <li><strong>Sửa lỗi:</strong> cặp “gõ sai → sửa thành” khi bạn xoá rồi gõ lại trong một từ.</li>
+        <li><strong>Gợi ý AI:</strong> chuỗi bạn gõ liền không dấu (tối đa 32 chữ cái), gợi ý bạn chọn, vị trí của nó, tối đa hai từ đứng trước; số lần bạn bỏ qua gợi ý.</li>
+        <li><strong>Thói quen gõ:</strong> số từ, số phím, số lần xoá, số lần đặt dấu giữa hay cuối từ, thời gian gõ, số gợi ý đã hiện.</li>
+        <li><strong>Cài đặt gõ:</strong> kiểu gõ, bảng mã, cách đặt dấu, kiểm tra chính tả, gõ tắt Telex, gợi ý AI bật hay tắt.</li>
+      </ul>
+
+      <h2>Không bao giờ thu thập</h2>
+      <ul>
+        <li>Những gì gõ trong ô mật khẩu, trong trình quản lý mật khẩu, phần mềm điều khiển từ xa, màn hình đăng nhập, và trong các ứng dụng bạn loại trừ.</li>
+        <li>Chuỗi có chữ số, <code>@</code>, địa chỉ web, hoặc dài hơn 16 ký tự (số điện thoại, email, mã OTP, mật khẩu lỡ gõ ra ngoài).</li>
+        <li>Tên ứng dụng, tiêu đề cửa sổ, địa chỉ trang web, tên máy hay tài khoản Windows.</li>
+        <li>Đoạn văn liền mạch: chuỗi cụm từ bị cắt ở dấu câu, Enter, Tab, cú nhấp chuột, khi đổi cửa sổ và khi ngừng gõ quá 30 giây.</li>
+      </ul>
+
+      <h2>Trên máy bạn</h2>
+      <ul>
+        <li>Số liệu chờ gửi được mã hoá bằng Windows (DPAPI) cho riêng tài khoản của bạn, tại <code>%LOCALAPPDATA%\VIMEK\insights</code>.</li>
+        <li>Trước khi gửi, chỉ giữ những từ và cụm đếm được ít nhất 3 lần; tối đa 3.000 cụm mỗi gói.</li>
+        <li>Mỗi ngày gửi một gói qua HTTPS. Gói không gửi được trong 7 ngày thì bị bỏ.</li>
+        <li>Tắt chia sẻ là số liệu chưa gửi bị xoá ngay.</li>
+      </ul>
+
+      <h2>Mã cài đặt</h2>
+      <p>Mỗi máy có một mã ngẫu nhiên và một khoá bí mật, tạo lúc gửi gói đầu tiên. Chúng không chứa gì về bạn; khoá chỉ dùng để chứng minh yêu cầu xoá dữ liệu đến từ đúng máy đó. Máy chủ chỉ lưu bản băm của khoá.</p>
+
+      <h2>Trên máy chủ</h2>
+      <ul>
+        <li>Dữ liệu được lưu tại Supabase (khu vực châu Á – Thái Bình Dương), chỉ người phát triển VIMEK truy cập được.</li>
+        <li>Gói gắn với mã cài đặt trong <strong>180 ngày</strong>. Sau đó mối liên kết bị xoá; gói trở thành ẩn danh và được giữ lại để huấn luyện model.</li>
+        <li>Để huấn luyện, chỉ dùng những từ và cụm xuất hiện ở <strong>ít nhất 5 máy khác nhau</strong>, nên biệt danh, tên riêng hay câu chỉ một người dùng không lọt vào dữ liệu huấn luyện.</li>
+        <li>Dữ liệu không được bán hay chia sẻ cho bên thứ ba.</li>
+      </ul>
+
+      <h2>Quyền của bạn</h2>
+      <ul>
+        <li><strong>Xem:</strong> “Xem dữ liệu sẽ gửi” hiện đúng nội dung gói tiếp theo.</li>
+        <li><strong>Xoá:</strong> “Xoá dữ liệu đã gửi” xoá mã cài đặt và mọi gói còn gắn với nó trên máy chủ, cùng số liệu trên máy bạn. Gói đã quá 180 ngày là ẩn danh nên không còn xác định được để xoá.</li>
+        <li><strong>Rút lại đồng ý:</strong> tắt “Giúp cải thiện gợi ý AI” bất cứ lúc nào.</li>
+      </ul>
+
+      <h2>Kiểm chứng</h2>
+      <p>Mã nguồn VIMEK công khai. Định dạng chính xác của mỗi gói được mô tả trong <a href="https://github.com/dinhgia2106/VIMEK/blob/main/docs/data-sharing.md">docs/data-sharing.md</a>.</p>
+
+      <h2>Thay đổi</h2>
+      <p>Nếu chính sách thay đổi về những gì thu thập, VIMEK sẽ hỏi lại bạn trước khi gửi tiếp.</p>
+      <p class="muted">Liên hệ: mở issue tại <a href="https://github.com/dinhgia2106/VIMEK/issues">github.com/dinhgia2106/VIMEK</a>.</p>
+    </main>
+  </body>
+</html>

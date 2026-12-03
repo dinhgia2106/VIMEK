@@ -8,6 +8,7 @@
 mod glyph;
 mod hook;
 mod icons;
+mod insights;
 mod ipc;
 mod keymap;
 mod resident;

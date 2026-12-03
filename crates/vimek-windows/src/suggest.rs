@@ -565,6 +565,9 @@ fn refresh() {
     }
     POPUP_STATE.with(|cell| {
         if let Some(p) = cell.borrow_mut().as_mut() {
+            if p.shown_key != reply.key {
+                crate::insights::suggestion_shown();
+            }
             p.shown = reply.windows.clone();
             p.shown_key = reply.key.clone();
         }

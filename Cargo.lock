@@ -2181,6 +2181,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "vimek-insights"
+version = "1.2.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "vimek-onnx"
 version = "1.2.0"
 dependencies = [
@@ -2204,6 +2212,7 @@ dependencies = [
  "serde_json",
  "tiny-skia",
  "vimek-core",
+ "vimek-insights",
  "vimek-onnx",
  "windows",
 ]

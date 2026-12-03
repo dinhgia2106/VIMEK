@@ -1,5 +1,9 @@
 # Changelog
 
+## Chưa phát hành
+
+- Chia sẻ dữ liệu ẩn danh (tự chọn) để cải thiện gợi ý AI. Khi bật gợi ý AI, VIMEK hỏi bạn có muốn chia sẻ không; mặc định là không. Nếu đồng ý, VIMEK đếm trên máy từ và cụm từ hay dùng, lỗi gõ hay sửa, gợi ý bạn chọn và thói quen gõ, rồi mỗi ngày gửi một gói thống kê. Không bao giờ gửi đoạn văn bạn gõ, mật khẩu, số, email, địa chỉ web hay tên ứng dụng. Trong Cài đặt > Chung có thêm mục "Chia sẻ dữ liệu ẩn danh" để bật hoặc tắt, xem gói sắp gửi và xoá dữ liệu đã gửi. Chi tiết: [docs/data-sharing.md](docs/data-sharing.md) và [chính sách quyền riêng tư](https://dinhgia2106.github.io/VIMEK/privacy.html).
+
 ## 1.2.0 (2026-12-03)
 
 - Gói x64 không còn kèm server gợi ý bằng Python: gợi ý chỉ chạy ngay trong VIMEK (Rust + ONNX Runtime). Gói nhỏ hơn, không còn Python, NumPy hay PyInstaller.

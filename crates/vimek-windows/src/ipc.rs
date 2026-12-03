@@ -22,6 +22,10 @@ pub enum Command {
     Quit = 5,
     /// Forget the Vietnamese/English mode remembered for each application.
     ForgetApps = 6,
+    /// Write the pending data-sharing counts to disk now (the settings window shows them).
+    InsightsFlush = 7,
+    /// Delete the data sent (payload: a request id; the answer is written to a file).
+    InsightsForget = 8,
 }
 
 impl Command {
@@ -33,6 +37,8 @@ impl Command {
             4 => Command::ConvertClipboard,
             5 => Command::Quit,
             6 => Command::ForgetApps,
+            7 => Command::InsightsFlush,
+            8 => Command::InsightsForget,
             _ => return None,
         })
     }

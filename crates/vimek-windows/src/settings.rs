@@ -151,6 +151,8 @@ pub struct Settings {
     // AI suggestions
     pub ai_suggest: bool,
     pub ai_suggest_port: u16,
+    /// Opt-in anonymous data sharing (`docs/data-sharing.md`).
+    pub sharing: vimek_insights::Sharing,
     pub convert: ConvertSettings,
 }
 
@@ -185,6 +187,7 @@ impl Default for Settings {
             run_as_admin: false,
             ai_suggest: false,
             ai_suggest_port: 8765,
+            sharing: vimek_insights::Sharing::default(),
             convert: ConvertSettings::default(),
         }
     }

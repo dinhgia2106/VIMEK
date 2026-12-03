@@ -3,7 +3,7 @@
 
 use crate::keymap::{classify, modifier, KeyKind};
 use crate::settings::Settings;
-use crate::{state, suggest, system};
+use crate::{insights, state, suggest, system};
 use std::cell::RefCell;
 use vimek_core::shortcut::{ModifierChord, ALT, CONTROL, SHIFT, WIN};
 use vimek_core::suggest::SuggestRun;
@@ -12,7 +12,7 @@ use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, DispatchMessageW, GetMessageW, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx,
-    EVENT_SYSTEM_FOREGROUND, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_EXTENDED, LLKHF_INJECTED, MSG, WH_KEYBOARD_LL,
+    EVENT_OBJECT_FOCUS, EVENT_SYSTEM_FOREGROUND, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_EXTENDED, LLKHF_INJECTED, MSG, WH_KEYBOARD_LL,
     WH_MOUSE_LL, WINEVENT_OUTOFCONTEXT, WM_KEYDOWN, WM_LBUTTONDOWN, WM_MBUTTONDOWN, WM_RBUTTONDOWN, WM_SYSKEYDOWN,
     WM_XBUTTONDOWN,
 };
@@ -42,6 +42,11 @@ struct HookState {
     focus: isize,
     /// `--test-input`: handle only keys carrying the test tag, let physical keys through.
     test_input: bool,
+    /// Data sharing: the foreground application's category, whether it is left out, and the
+    /// control the last counted key went to.
+    insight_category: vimek_insights::Category,
+    insight_excluded: bool,
+    insight_focus: isize,
 }
 
 thread_local! {
@@ -68,6 +73,9 @@ impl HookState {
             auto_space: false,
             focus: 0,
             test_input,
+            insight_category: vimek_insights::Category::Other,
+            insight_excluded: true,
+            insight_focus: 0,
         }
     }
 
@@ -90,6 +98,7 @@ impl HookState {
         }
         self.settings = settings;
         self.version = version;
+        self.insight_excluded = insights::excluded(&self.settings, &self.exe);
         let vn = self.vietnamese();
         if vn != self.engine.is_vietnamese() {
             self.engine.set_vietnamese(vn);
@@ -121,10 +130,14 @@ impl HookState {
         let exe = system::exe_of(window).unwrap_or_default();
         self.engine.reset();
         self.reset_suggest();
+        insights::discard();
+        insights::focus_moved();
+        self.sync();
+        self.insight_category = insights::category(&exe);
+        self.insight_excluded = insights::excluded(&self.settings, &exe);
         if exe == self.exe {
             return;
         }
-        self.sync();
         self.exe = exe.clone();
         self.english_app = self.settings.english_apps.iter().any(|a| a.eq_ignore_ascii_case(&exe));
         if self.settings.per_app && !NEUTRAL_APPS.contains(&exe.as_str()) {
@@ -146,6 +159,22 @@ impl HookState {
             && self.vietnamese()
             && self.settings.charset == vimek_core::Charset::Unicode
             && self.settings.method != InputMethod::Vni
+    }
+
+    /// Whether keys typed now may be counted for data sharing. A key that reaches another control
+    /// than the previous one is not counted: the field it is in has not been checked yet.
+    fn collecting(&mut self) -> bool {
+        if !(self.settings.sharing.effective() && self.vietnamese() && !self.insight_excluded && insights::active()) {
+            return false;
+        }
+        let (focus, password) = focus_state();
+        if focus != self.insight_focus {
+            self.insight_focus = focus;
+            insights::discard();
+            insights::focus_moved();
+            return false;
+        }
+        !password && insights::focus_safe()
     }
 
     fn reset_suggest(&mut self) {
@@ -201,11 +230,15 @@ impl HookState {
         if mods & (CONTROL | ALT | WIN) != 0 {
             self.engine.key(Key::Break);
             self.reset_suggest();
+            // A shortcut may delete, undo, paste or move the focus: what is on screen is unknown.
+            insights::discard();
+            insights::focus_moved();
             return false;
         }
         if self.settings.only_english_layout && !system::foreground_layout_is_english() {
             self.engine.reset();
             self.reset_suggest();
+            insights::discard();
             return false;
         }
         let caps = caps_lock();
@@ -217,6 +250,7 @@ impl HookState {
             match kind {
                 KeyKind::Char(' ') => return true,
                 KeyKind::Char(c @ ('.' | ',' | ';' | ':' | '!' | '?' | ')')) => {
+                    insights::boundary();
                     self.run.reset();
                     self.engine.key(Key::Char(c));
                     self.send_change(1, "", Some((vk, scan, extended)));
@@ -232,6 +266,13 @@ impl HookState {
                 KeyKind::Char(c @ '1'..='5') => {
                     if let Some(choice) = suggest::shown_for(&self.run).get((c as u8 - b'1') as usize).cloned() {
                         suggest::selected(&self.run, &choice);
+                        // The chosen text replaces the run's window: count it only when that window
+                        // is exactly the token being counted.
+                        if self.collecting() && insights::current_is(&self.run.window()) {
+                            insights::suggestion_accepted(&choice, c as u8 - b'0');
+                        } else {
+                            insights::discard();
+                        }
                         // Typed with its proper nouns capitalised, then a space to go on typing.
                         let typed = vimek_core::suggest::proper_case(&choice);
                         let r = self.run.replace_window(&typed);
@@ -245,6 +286,9 @@ impl HookState {
                     }
                 }
                 KeyKind::Escape => {
+                    if self.collecting() {
+                        insights::suggestion_dismissed();
+                    }
                     self.run.lock_all();
                     suggest::hide();
                     return true;
@@ -262,6 +306,7 @@ impl HookState {
         };
         let out = self.engine.key(key);
         self.track_suggest(key, &out);
+        self.track_insights(kind, &out);
         if out.is_pass() {
             return false;
         }
@@ -282,6 +327,34 @@ impl HookState {
             system::original_key(vk, scan, extended, &mut inputs);
         }
         emit(&inputs);
+    }
+
+    /// Counts the key for data sharing, when allowed; otherwise the token being typed is dropped.
+    fn track_insights(&mut self, kind: KeyKind, out: &Output) {
+        use vimek_insights::Input;
+        let collecting = self.collecting();
+        insights::set_collecting(collecting);
+        if !collecting {
+            insights::discard();
+            return;
+        }
+        let passed = out.pass_key;
+        let input = match kind {
+            KeyKind::Char(c) => Input::Char { c, passed },
+            KeyKind::Backspace => Input::Backspace { passed },
+            KeyKind::Escape => Input::Escape,
+            KeyKind::Break => {
+                insights::boundary();
+                return;
+            }
+            KeyKind::Ignore => return,
+        };
+        insights::key(self.insight_category, input, out.backspaces, &out.text);
+        if matches!(kind, KeyKind::Char('\n' | '\t')) {
+            // Enter and Tab end the chain and often move to another field.
+            insights::boundary();
+            insights::focus_moved();
+        }
     }
 
     /// Mirrors what reaches the screen into the suggestion run.
@@ -442,6 +515,8 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
                     if let Some(state) = guard.as_mut() {
                         state.engine.reset();
                         state.reset_suggest();
+                        insights::boundary();
+                        insights::focus_moved();
                     }
                 }
             });
@@ -468,6 +543,20 @@ unsafe extern "system" fn foreground_proc(
     });
 }
 
+unsafe extern "system" fn focus_proc(
+    _hook: HWINEVENTHOOK,
+    _event: u32,
+    _window: HWND,
+    _object: i32,
+    _child: i32,
+    _thread: u32,
+    _time: u32,
+) {
+    // Whatever was typed before the event may have gone to the new field: never count it.
+    insights::discard();
+    insights::focus_moved();
+}
+
 /// Runs the hooks on a new thread until the process ends.
 pub fn start(test_input: bool) {
     std::thread::Builder::new()
@@ -486,6 +575,8 @@ pub fn start(test_input: bool) {
                 0,
                 WINEVENT_OUTOFCONTEXT,
             );
+            // Data sharing: after the focus has really moved, its new field must be checked.
+            let focus = SetWinEventHook(EVENT_OBJECT_FOCUS, EVENT_OBJECT_FOCUS, None, Some(focus_proc), 0, 0, WINEVENT_OUTOFCONTEXT);
             STATE.with(|cell| {
                 if let Some(state) = cell.borrow_mut().as_mut() {
                     state.foreground_changed(windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow());
@@ -503,6 +594,7 @@ pub fn start(test_input: bool) {
                 let _ = UnhookWindowsHookEx(h);
             }
             let _ = UnhookWinEvent(foreground);
+            let _ = UnhookWinEvent(focus);
         })
         .expect("hook thread");
 }

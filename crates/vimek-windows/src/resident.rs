@@ -3,7 +3,7 @@
 
 use crate::settings::Settings;
 use crate::state::{self, WM_VIMEK_CONVERT, WM_VIMEK_STATE, WM_VIMEK_TRAY};
-use crate::{hook, icons, ipc, suggest, system, theme};
+use crate::{hook, icons, insights, ipc, suggest, system, theme};
 use vimek_core::convert::{convert, ConvertOptions};
 use vimek_core::{Charset, InputMethod};
 use windows::core::{w, PCWSTR};
@@ -180,15 +180,21 @@ fn apply_settings(mut new: Settings) {
     if suggest_changed {
         suggest::server_changed();
     }
+    insights::settings_changed();
     update_tray(false);
     save_now();
 }
 
 fn toggle(f: impl FnOnce(&mut Settings)) {
+    let was_on = state::settings().ai_suggest;
     state::update(f);
     let s = state::settings().clone();
     if s.ai_suggest {
         suggest::server_changed();
+    }
+    // AI suggestions turned on from the tray: ask about data sharing in the settings window.
+    if s.ai_suggest && !was_on && s.sharing.should_prompt(insights::now()) {
+        open_settings("consent");
     }
     update_tray(false);
     schedule_save();
@@ -313,6 +319,8 @@ unsafe extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM
                     state::update(|s| s.app_modes.clear());
                     save_now();
                 }
+                Some(ipc::Command::InsightsFlush) => insights::flush(),
+                Some(ipc::Command::InsightsForget) => insights::request_forget(&text),
                 Some(ipc::Command::Quit) => {
                     let _ = DestroyWindow(window);
                 }
@@ -331,6 +339,7 @@ unsafe extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM
         }
         WM_ENDSESSION => {
             save_now();
+            insights::flush();
             LRESULT(0)
         }
         WM_DESTROY => {
@@ -428,6 +437,9 @@ pub fn run(options: Options) -> i32 {
             system::set_startup(settings.start_with_windows, settings.run_as_admin);
         }
         hook::start(options.test_input);
+        if !options.test_input {
+            insights::start();
+        }
         if settings.ai_suggest && !options.test_input {
             suggest::server_changed();
         }
@@ -441,6 +453,7 @@ pub fn run(options: Options) -> i32 {
             DispatchMessageW(&msg);
         }
         suggest::shutdown();
+        insights::shutdown();
         save_now();
         let _ = ReleaseMutex(mutex);
         let _: HANDLE = mutex;

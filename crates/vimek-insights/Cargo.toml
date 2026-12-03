@@ -1,0 +1,12 @@
+[package]
+name = "vimek-insights"
+description = "VIMEK opt-in anonymous typing statistics: consent rules, on-device filtering and aggregation."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
