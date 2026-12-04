@@ -1,0 +1,11 @@
+[package]
+name = "vimek-ime-proto"
+description = "Wire protocol, GUIDs, and constants shared between the VIMEK TSF IME DLL and resident process."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+

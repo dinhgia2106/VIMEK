@@ -32,8 +32,8 @@ use windows::Win32::System::JobObjects::{
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Ole::{SafeArrayAccessData, SafeArrayDestroy, SafeArrayGetLBound, SafeArrayGetUBound, SafeArrayUnaccessData};
 use windows::Win32::System::Threading::{
-    CreateProcessW, ResumeThread, TerminateProcess, WaitForSingleObject, CREATE_NO_WINDOW, CREATE_SUSPENDED,
-    PROCESS_INFORMATION, STARTUPINFOW,
+    CreateProcessW, GetCurrentThreadId, ResumeThread, TerminateProcess, WaitForSingleObject,
+    CREATE_NO_WINDOW, CREATE_SUSPENDED, PROCESS_INFORMATION, STARTUPINFOW,
 };
 use windows::Win32::UI::Accessibility::{
     CUIAutomation, IUIAutomation, IUIAutomationTextPattern, IUIAutomationTextPattern2, IUIAutomationTextRange,
@@ -45,12 +45,14 @@ use windows::Win32::UI::HiDpi::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, GetCursorPos, GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId,
-    IsWindowVisible, LoadCursorW, PostMessageW, RegisterClassExW, SetWindowPos, ShowWindow, GUITHREADINFO,
-    HWND_TOPMOST, IDC_ARROW, MA_NOACTIVATE, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE, WM_APP, WM_ERASEBKGND,
-    WM_MOUSEACTIVATE, WM_PAINT, WNDCLASSEXW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    IsWindowVisible, LoadCursorW, PostMessageW, RegisterClassExW, SetWindowPos, ShowWindow, ShowWindowAsync,
+    GUITHREADINFO, HWND_TOPMOST, IDC_ARROW, MA_NOACTIVATE, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE, WM_APP,
+    WM_ERASEBKGND, WM_MOUSEACTIVATE, WM_PAINT, WNDCLASSEXW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    WS_POPUP,
 };
 
 const WM_SUGGEST_REPLY: u32 = WM_APP + 0x51;
+const WM_SUGGEST_MOVE: u32 = WM_APP + 0x52;
 const SHOWN: usize = 5;
 const REQUEST_K: usize = 5;
 
@@ -65,6 +67,8 @@ struct Job {
     /// Typed in a game's chat: UI Automation cannot see inside a game and answers slowly there,
     /// so it is not asked; a game's chat is not a password field.
     game: bool,
+    ime_caret: Option<RECT>,
+    from_ime: bool,
 }
 
 #[derive(Clone, Default)]
@@ -80,7 +84,10 @@ struct Shared {
     queued: Option<Job>,
     wanted: String,
     wanted_window: String,
+    displayed_key: String,
+    displayed: Vec<String>,
     latest: Option<Reply>,
+    ime_live_caret: Option<RECT>,
     worker: bool,
     selections: VecDeque<Selection>,
 }
@@ -448,7 +455,8 @@ fn worker_loop() {
             // A game answers UI Automation late or never, and has no password field in its chat:
             // asking it would hold every suggestion back.
             let uia_here = if job.game { None } else { uia.as_ref() };
-            let current = lock(mu).wanted == job.key && focused_control().0 == job.focus;
+            let current = lock(mu).wanted == job.key
+                && ((job.from_ime && job.focus == 0) || focused_control().0 == job.focus);
             let password = uia_here.is_some_and(|u| focused_is_password(u).unwrap_or(true));
             if !current || password {
                 lock(mu).latest = Some(Reply { key: job.key, windows: Vec::new(), caret: RECT::default() });
@@ -494,7 +502,15 @@ fn worker_loop() {
                 .take(SHOWN)
                 .collect();
             let dpi = GetDpiForSystem() as i32;
-            let caret = if windows.is_empty() { RECT::default() } else { caret_rect(uia_here, dpi) };
+            let caret = if windows.is_empty() {
+                RECT::default()
+            } else if job.from_ime {
+                job.ime_caret
+                    .or_else(crate::ime::server::latest_caret)
+                    .unwrap_or_else(|| caret_rect(uia_here, dpi))
+            } else {
+                caret_rect(uia_here, dpi)
+            };
             lock(mu).latest = Some(Reply { key: job.key, windows, caret });
             let window = popup();
             if !window.is_invalid() {
@@ -560,6 +576,15 @@ unsafe extern "system" fn popup_proc(window: HWND, message: u32, wparam: WPARAM,
             refresh();
             LRESULT(0)
         }
+        WM_SUGGEST_MOVE => {
+            if visible() {
+                let caret = lock(&client().0).ime_live_caret;
+                if let Some(caret) = caret {
+                    show_near_caret(caret);
+                }
+            }
+            LRESULT(0)
+        }
         WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
         WM_ERASEBKGND => LRESULT(1),
         WM_PAINT => {
@@ -621,25 +646,28 @@ unsafe fn show_near_caret(mut caret: RECT) {
 }
 
 fn refresh() {
-    let (reply, wanted, wanted_window) = {
-        let s = lock(&client().0);
-        (s.latest.clone(), s.wanted.clone(), s.wanted_window.clone())
+    let reply = {
+        let mut s = lock(&client().0);
+        let Some(reply) = s.latest.clone() else { return };
+        if reply.key != s.wanted || s.wanted.is_empty() {
+            return; // a newer request is on its way or hidden
+        }
+        if !reply.windows.iter().any(|w| *w != s.wanted_window) {
+            drop(s);
+            hide();
+            return;
+        }
+        if s.displayed_key != reply.key {
+            crate::insights::suggestion_shown();
+        }
+        s.displayed_key = reply.key.clone();
+        s.displayed = reply.windows.clone();
+        reply
     };
-    let Some(reply) = reply else { return };
-    if reply.key != wanted || wanted.is_empty() {
-        return; // a newer request is on its way
-    }
-    if !reply.windows.iter().any(|w| *w != wanted_window) {
-        hide();
-        return;
-    }
     POPUP_STATE.with(|cell| {
         if let Some(p) = cell.borrow_mut().as_mut() {
-            if p.shown_key != reply.key {
-                crate::insights::suggestion_shown();
-            }
-            p.shown = reply.windows.clone();
-            p.shown_key = reply.key.clone();
+            p.shown = reply.windows;
+            p.shown_key = reply.key;
         }
     });
     unsafe { show_near_caret(reply.caret) };
@@ -713,7 +741,9 @@ pub fn visible() -> bool {
     #[cfg(test)]
     if TEST_SHOWN.with(|s| s.borrow().is_some()) { return true; }
     let window = popup();
-    !window.is_invalid() && unsafe { IsWindowVisible(window).as_bool() }
+    !window.is_invalid()
+        && unsafe { IsWindowVisible(window).as_bool() }
+        && !lock(&client().0).displayed.is_empty()
 }
 
 fn candidates_for(wanted: &str, key: &str, displayed_key: &str, displayed: &[String]) -> Vec<String> {
@@ -723,14 +753,16 @@ fn candidates_for(wanted: &str, key: &str, displayed_key: &str, displayed: &[Str
 /// Only allow a digit to choose a reply for the exact run currently on screen.
 pub fn shown_for(run: &SuggestRun) -> Vec<String> {
     let key = run.request_key();
-    let wanted = lock(&client().0).wanted.clone();
     #[cfg(test)]
-    if let Some(shown) = TEST_SHOWN.with(|s| s.borrow().as_ref()
-        .map(|(displayed_key, displayed)| candidates_for(&wanted, &key, displayed_key, displayed))) {
+    if let Some(shown) = TEST_SHOWN.with(|s| {
+        let wanted = lock(&client().0).wanted.clone();
+        s.borrow().as_ref()
+            .map(|(displayed_key, displayed)| candidates_for(&wanted, &key, displayed_key, displayed))
+    }) {
         return shown;
     }
-    POPUP_STATE.with(|cell| cell.try_borrow().ok().and_then(|s| s.as_ref()
-        .map(|p| candidates_for(&wanted, &key, &p.shown_key, &p.shown))).unwrap_or_default())
+    let s = lock(&client().0);
+    candidates_for(&s.wanted, &key, &s.displayed_key, &s.displayed)
 }
 
 pub fn hide() {
@@ -739,12 +771,19 @@ pub fn hide() {
     {
         let mut s = lock(&client().0);
         s.wanted.clear();
+        s.displayed_key.clear();
+        s.displayed.clear();
         s.queued = None;
     }
     let window = popup();
-    if visible() {
+    if !window.is_invalid() && unsafe { IsWindowVisible(window).as_bool() } {
         unsafe {
-            let _ = ShowWindow(window, SW_HIDE);
+            let owner_tid = GetWindowThreadProcessId(window, None);
+            if owner_tid == GetCurrentThreadId() {
+                let _ = ShowWindow(window, SW_HIDE);
+            } else {
+                let _ = ShowWindowAsync(window, SW_HIDE);
+            }
         }
     }
     POPUP_STATE.with(|cell| {
@@ -772,6 +811,29 @@ pub(crate) fn test_show(run: &SuggestRun, candidates: &[&str]) {
 
 /// The run changed: ask for suggestions for its chunk, or hide.
 pub fn changed(run: &SuggestRun, game: bool) {
+    changed_inner(run, game, None, false);
+}
+
+/// Suggestion request coming from the in-process TSF IME with optional screen caret rect.
+pub fn changed_from_ime(run: &SuggestRun, game: bool, caret: Option<RECT>) {
+    changed_inner(run, game, caret, true);
+}
+
+/// Repositions a visible suggestion popup immediately when the TSF IME reports a fresh caret rect.
+pub fn update_caret(caret: RECT) {
+    {
+        let mut s = lock(&client().0);
+        s.ime_live_caret = Some(caret);
+    }
+    let window = popup();
+    if !window.is_invalid() && visible() {
+        unsafe {
+            let _ = PostMessageW(Some(window), WM_SUGGEST_MOVE, WPARAM(0), LPARAM(0));
+        }
+    }
+}
+
+fn changed_inner(run: &SuggestRun, game: bool, ime_caret: Option<RECT>, from_ime: bool) {
     if !run.ends_in_word() {
         hide();
         return;
@@ -783,6 +845,8 @@ pub fn changed(run: &SuggestRun, game: bool) {
         raw: run.model_raw(),
         focus: focused_control().0,
         game,
+        ime_caret,
+        from_ime,
     };
     let (mu, cv) = client();
     let mut s = lock(mu);
@@ -1118,5 +1182,38 @@ mod tests {
         assert_eq!(status, 200);
         assert_eq!(parse_candidates(&body), Some(vec!["hôm nay".to_string()]));
         assert!(server.join().unwrap().starts_with("POST /chunk HTTP/1.1"));
+    }
+
+    #[test]
+    fn cross_thread_shown_for_reads_shared_candidates_and_clears_on_hide() {
+        struct RestoreShared;
+        impl Drop for RestoreShared {
+            fn drop(&mut self) {
+                hide();
+            }
+        }
+        let _guard = RestoreShared;
+        let mut run = SuggestRun::new();
+        run.append_str("xin");
+        let key = run.request_key();
+        {
+            let mut s = lock(&client().0);
+            s.wanted = key.clone();
+            s.displayed_key = key;
+            s.displayed = vec!["xin chào".into(), "xin lỗi".into()];
+        }
+        let cloned_key = run.request_key();
+        let shown = std::thread::spawn(move || {
+            let mut r = SuggestRun::new();
+            r.append_str("xin");
+            assert_eq!(r.request_key(), cloned_key);
+            shown_for(&r)
+        })
+        .join()
+        .unwrap();
+        assert_eq!(shown, vec!["xin chào".to_string(), "xin lỗi".to_string()]);
+
+        std::thread::spawn(hide).join().unwrap();
+        assert!(shown_for(&run).is_empty());
     }
 }

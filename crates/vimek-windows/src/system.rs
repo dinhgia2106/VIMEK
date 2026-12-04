@@ -107,6 +107,7 @@ pub fn exe_of(window: HWND) -> Option<String> {
 }
 
 /// Whether the keyboard layout of the foreground window types English letters.
+#[cfg_attr(test, allow(dead_code))]
 pub fn foreground_layout_is_english() -> bool {
     unsafe {
         let thread = GetWindowThreadProcessId(GetForegroundWindow(), None);

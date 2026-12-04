@@ -16,6 +16,12 @@ try {
     Copy-Item README.md "$vimekBinaryDir/README.md"
     Copy-Item README.vi.md "$vimekBinaryDir/README.vi.md"
     $vimekItems = @($vimekBinary,"$vimekBinaryDir/LICENSE.md","$vimekBinaryDir/NOTICE.md","$vimekBinaryDir/README.md","$vimekBinaryDir/README.vi.md")
+    $vimekImeDlls = if ($Platform -eq 'x64') { @('VIMEK-IME64.dll', 'VIMEK-IME32.dll') } else { @('VIMEK-IME32.dll') }
+    foreach ($vimekImeDll in $vimekImeDlls) {
+        $vimekImePath = Join-Path $vimekBinaryDir $vimekImeDll
+        if (-not (Test-Path -LiteralPath $vimekImePath)) { throw "$vimekImeDll is missing: run build-windows.ps1 first." }
+        $vimekItems += $vimekImePath
+    }
     # AI suggestions, x64 only (ONNX Runtime has no 32-bit build): the models
     # (prepare-suggest-models.ps1) and ONNX Runtime (build-windows.ps1 -NativeOnnx) next to the exe.
     if ($Platform -eq 'x64') {

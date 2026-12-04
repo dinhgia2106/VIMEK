@@ -2181,6 +2181,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "vimek-ime"
+version = "1.7.2"
+dependencies = [
+ "embed-resource",
+ "vimek-ime-proto",
+ "windows",
+ "windows-core",
+]
+
+[[package]]
+name = "vimek-ime-proto"
+version = "1.7.2"
+
+[[package]]
 name = "vimek-insights"
 version = "1.7.2"
 dependencies = [
@@ -2212,6 +2226,7 @@ dependencies = [
  "serde_json",
  "tiny-skia",
  "vimek-core",
+ "vimek-ime-proto",
  "vimek-insights",
  "vimek-onnx",
  "windows",

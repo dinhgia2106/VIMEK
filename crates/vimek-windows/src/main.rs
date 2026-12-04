@@ -9,6 +9,7 @@ mod games;
 mod glyph;
 mod hook;
 mod icons;
+mod ime;
 mod insights;
 mod ipc;
 mod keymap;
@@ -28,6 +29,20 @@ fn main() {
     let value = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned();
     if has("--settings") {
         std::process::exit(ui::run(value("--page").unwrap_or_default()));
+    }
+    if has("--register-ime-system") {
+        let code = match ime::register::register_system_with_code() {
+            Ok(()) => ime::register::EXIT_OK,
+            Err((code, _)) => code,
+        };
+        std::process::exit(code as i32);
+    }
+    if has("--unregister-ime-system") {
+        let code = match ime::register::unregister_system_with_code() {
+            Ok(()) => ime::register::EXIT_OK,
+            Err((code, _)) => code,
+        };
+        std::process::exit(code as i32);
     }
     let code = resident::run(resident::Options {
         show_settings: !has("--startup"),

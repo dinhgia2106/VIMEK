@@ -1,5 +1,12 @@
 # Changelog
 
+## Chưa phát hành
+
+- Tuỳ chọn tích hợp **IME (Windows Text Services Framework — TSF)** trong **Cài đặt > Gõ phím > Tích hợp IME (TSF)** (`VIMEK-IME64.dll` và `VIMEK-IME32.dll` cho WOW64), vẫn giữ bộ gõ móc phím chuẩn làm mặc định:
+  - Hỗ trợ soạn thảo trực tiếp tại con trỏ (gạch chân từ đang gõ tuỳ chọn) và giao tiếp qua Named Pipe theo phiên với `VIMEK.exe`.
+  - Lấy chính xác vị trí ô gõ / con trỏ trong ứng dụng và khung chat game hỗ trợ IME/IMM32 (`GetTextExt`, `ImmGetCandidateWindow`, `ImmGetCompositionWindow`) để đặt và di chuyển bảng gợi ý AI bám sát ô nhập liệu.
+  - Tự động nhường phím khi TSF đang gắn vào ứng dụng hiện tại và tự lùi về bộ gõ thường nếu ứng dụng UWP/AppContainer hoặc game anti-cheat chặn DLL chưa ký số (hiển thị trạng thái ký số và hướng dẫn rõ ràng trong Bảng điều khiển).
+
 ## 1.7.2 (2026-12-03)
 
 - Sửa: trong game, thỉnh thoảng phím W bị "kẹt": bấm W ra `w` thay vì `ư`, khung chat bị coi là đã đóng, phải Alt+Tab ra vào mới hết. VIMEK giờ hỏi Windows xem phím có thật đang được giữ không, nên một lần nhả phím bị lỡ không còn làm kẹt phím đó nữa.

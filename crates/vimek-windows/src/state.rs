@@ -19,6 +19,9 @@ static SETTINGS: OnceLock<Mutex<Settings>> = OnceLock::new();
 static VERSION: AtomicU64 = AtomicU64::new(1);
 static MAIN_WINDOW: AtomicIsize = AtomicIsize::new(0);
 
+#[cfg(test)]
+pub(crate) static TEST_LOCK: Mutex<()> = Mutex::new(());
+
 pub fn init(settings: Settings) {
     let _ = SETTINGS.set(Mutex::new(settings));
 }

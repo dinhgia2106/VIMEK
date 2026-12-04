@@ -10,7 +10,7 @@ const CTRL_VK: u16 = 0xA2;
 const ALT_VK: u16 = 0xA4;
 
 /// The settings are process-wide: one field at a time.
-static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+/// Process-wide settings synchronization is shared via `crate::state::TEST_LOCK`.
 
 struct Field {
     hook: HookState,
@@ -20,14 +20,16 @@ struct Field {
     command: bool,
     /// Keys that reached the application, in order: let through or sent as keys (not text).
     reached: Vec<u16>,
+    previous_settings: Settings,
     _serial: std::sync::MutexGuard<'static, ()>,
 }
 
 impl Field {
     fn new(settings: Settings) -> Field {
-        let serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        let serial = crate::state::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let (previous_settings, _) = crate::state::snapshot();
         crate::state::update(|s| *s = settings.clone());
-        Field { hook: HookState::new(false), text: Vec::new(), shift: false, command: false, reached: Vec::new(), _serial: serial }
+        Field { hook: HookState::new(false), text: Vec::new(), shift: false, command: false, reached: Vec::new(), previous_settings, _serial: serial }
     }
 
     /// One physical key event, as the hook gets it. Returns whether the hook swallowed it.
@@ -109,6 +111,12 @@ impl Field {
 
     fn text(&self) -> String {
         self.text.iter().collect()
+    }
+}
+
+impl Drop for Field {
+    fn drop(&mut self) {
+        crate::state::update(|settings| *settings = self.previous_settings.clone());
     }
 }
 
@@ -1141,6 +1149,94 @@ fn every_mouse_down_ends_the_word_outside_games_too() {
         assert_eq!(f.text(), "aa", "mouse down must end the Telex word (left={left})");
         assert!(!f.hook.run.is_empty(), "AI must remain active outside games");
         crate::suggest::hide();
+    }
+}
+
+/// Restore foreground overrides even if an assertion unwinds. Field owns SERIAL
+/// while these overrides and the process-wide settings are in use.
+struct ImeForegroundGuard {
+    claimed: bool,
+    english: bool,
+    profile: bool,
+}
+
+impl ImeForegroundGuard {
+    fn new(claimed: bool, english: bool, profile: bool) -> Self {
+        Self {
+            claimed: TEST_IME_CLAIMS_FOREGROUND.with(|flag| flag.replace(claimed)),
+            english: TEST_ENGLISH_LAYOUT.with(|flag| flag.replace(english)),
+            profile: TEST_VIMEK_PROFILE.with(|flag| flag.replace(profile)),
+        }
+    }
+}
+
+impl Drop for ImeForegroundGuard {
+    fn drop(&mut self) {
+        TEST_IME_CLAIMS_FOREGROUND.with(|flag| flag.set(self.claimed));
+        TEST_ENGLISH_LAYOUT.with(|flag| flag.set(self.english));
+        TEST_VIMEK_PROFILE.with(|flag| flag.set(self.profile));
+    }
+}
+
+#[test]
+fn ime_foreground_owner_prevents_hook_typing_with_either_fallback_setting() {
+    for fallback in [false, true] {
+        let mut f = Field::new(Settings {
+            vietnamese: true, ime_enabled: true, ime_fallback_hook: fallback,
+            method: vimek_core::InputMethod::Telex, auto_capitalize: false,
+            ..settings()
+        });
+        let _foreground = ImeForegroundGuard::new(true, true, true);
+        assert!(!f.tap(0x41));
+        assert!(!f.tap(0x53));
+        assert_eq!(f.text(), "as", "IME ownership must leave physical keys for TSF");
+        assert_eq!(f.reached, [0x41, 0x53]);
+    }
+}
+
+#[test]
+fn ime_fallback_obeys_english_layout_and_vimek_profile_matrix() {
+    for enabled in [false, true] {
+        for fallback in [false, true] {
+            for english in [false, true] {
+                for profile in [false, true] {
+                    let mut f = Field::new(Settings {
+                        vietnamese: true, ime_enabled: enabled, ime_fallback_hook: fallback,
+                        only_english_layout: true, method: vimek_core::InputMethod::Telex,
+                        auto_capitalize: false, ..settings()
+                    });
+                    let _foreground = ImeForegroundGuard::new(false, english, profile);
+                    f.type_text("as");
+                    let expected = if english || (enabled && fallback && profile) { "á" } else { "as" };
+                    assert_eq!(f.text(), expected, "enabled={enabled}, fallback={fallback}, english={english}, profile={profile}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn disabled_ime_ignores_foreground_claim_and_keeps_regular_hook_typing() {
+    let mut f = Field::new(Settings {
+        vietnamese: true, ime_enabled: false, method: vimek_core::InputMethod::Telex,
+        auto_capitalize: false, ..settings()
+    });
+    let _foreground = ImeForegroundGuard::new(true, true, true);
+    f.type_text("as");
+    assert_eq!(f.text(), "á");
+}
+
+#[test]
+fn unclaimed_ime_keeps_hook_typing_when_layout_filter_is_disabled() {
+    for fallback in [false, true] {
+        let mut f = Field::new(Settings {
+            vietnamese: true, ime_enabled: true, ime_fallback_hook: fallback,
+            only_english_layout: false, method: vimek_core::InputMethod::Telex,
+            auto_capitalize: false, ..settings()
+        });
+        let _foreground = ImeForegroundGuard::new(false, false, false);
+        f.type_text("as");
+        assert_eq!(f.text(), "á");
     }
 }
 

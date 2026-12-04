@@ -21,6 +21,10 @@ const PLACES = [
   ["crates/vimek-windows/res/vimek.rc", /PRODUCTVERSION (\S+)/, (v) => quad(v).replaceAll(".", ",")],
   ["crates/vimek-windows/res/vimek.rc", /"FileVersion", "([^"]+)"/, quad],
   ["crates/vimek-windows/res/vimek.rc", /"ProductVersion", "([^"]+)"/, quad],
+  ["crates/vimek-ime/res/vimek-ime.rc", /FILEVERSION (\S+)/, (v) => quad(v).replaceAll(".", ",")],
+  ["crates/vimek-ime/res/vimek-ime.rc", /PRODUCTVERSION (\S+)/, (v) => quad(v).replaceAll(".", ",")],
+  ["crates/vimek-ime/res/vimek-ime.rc", /"FileVersion", "([^"]+)"/, quad],
+  ["crates/vimek-ime/res/vimek-ime.rc", /"ProductVersion", "([^"]+)"/, quad],
   ["crates/vimek-windows/res/vimek.manifest", /name="GrazT\.VIMEK" version="([^"]+)"/, quad],
   ["scripts/package-windows.ps1", /\[string\]\$Version = '([^']+)'/, (v) => v],
 ];

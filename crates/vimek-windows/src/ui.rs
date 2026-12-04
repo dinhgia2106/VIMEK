@@ -3,7 +3,7 @@
 //! file, and sends every change to the resident VIMEK, which applies and saves it.
 
 use crate::settings::{CaseMode, Hotkey, Settings, Typing};
-use crate::{icons, insights, ipc, system, theme};
+use crate::{icons, ime, insights, ipc, system, theme};
 use egui::{
     vec2, Align, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Frame, Layout, Margin,
     RichText, ScrollArea, Sense, Stroke, TextEdit, Ui,
@@ -179,6 +179,11 @@ struct App {
     /// Whether the built-in suggestions can run, checked every few seconds.
     native: crate::suggest::NativeStatus,
     native_checked: Option<Instant>,
+    /// TSF IME registration & signing status, refreshed asynchronously off the UI thread.
+    ime_status: ime::ImeStatus,
+    ime_checked: Option<Instant>,
+    ime_status_rx: Option<std::sync::mpsc::Receiver<ime::ImeStatus>>,
+    ime_op: Option<std::sync::mpsc::Receiver<(&'static str, Result<(), String>)>>,
     /// Data sharing: the consent question is open; the next batch shown; a deletion running.
     consent_open: bool,
     preview: Option<String>,
@@ -213,6 +218,10 @@ impl App {
             suggest_status: None,
             native: crate::suggest::NativeStatus::NotIncluded,
             native_checked: None,
+            ime_status: ime::ImeStatus::NotInstalled,
+            ime_checked: None,
+            ime_status_rx: None,
+            ime_op: None,
             consent_open,
             preview: None,
             forget: None,
@@ -258,6 +267,67 @@ impl App {
             self.palette = Palette::new(dark);
             apply_style(ctx, &self.palette, dark);
         }
+        if let Some(rx) = &self.ime_status_rx {
+            match rx.try_recv() {
+                Ok(status) => {
+                    self.ime_status = status;
+                    self.ime_checked = Some(Instant::now());
+                    self.ime_status_rx = None;
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    self.ime_status_rx = None;
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => {
+                    ctx.request_repaint_after(Duration::from_millis(120));
+                }
+            }
+        }
+        if let Some(rx) = &self.ime_op {
+            match rx.try_recv() {
+                Ok((op, result)) => {
+                    self.ime_op = None;
+                    self.spawn_ime_status_refresh();
+                    match (op, result) {
+                        ("install", Ok(())) => {
+                            self.settings.ime_enabled = true;
+                            self.commit();
+                            self.flash("Đã cài đặt và bật tích hợp IME (TSF).");
+                        }
+                        ("uninstall", Ok(())) => {
+                            self.settings.ime_enabled = false;
+                            self.commit();
+                            self.flash("Đã gỡ cài đặt tích hợp IME (TSF).");
+                        }
+                        ("activate", Ok(())) => {
+                            self.flash("Đã chuyển sang VIMEK IME.");
+                        }
+                        (_, Err(e)) => self.flash(e),
+                        _ => {}
+                    }
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    self.ime_op = None;
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => {
+                    ctx.request_repaint_after(Duration::from_millis(150));
+                }
+            }
+        }
+        if matches!(self.page, Page::General | Page::Typing)
+            && self.ime_status_rx.is_none()
+            && self.ime_checked.is_none_or(|t| t.elapsed() > Duration::from_secs(5))
+        {
+            self.spawn_ime_status_refresh();
+        }
+    }
+
+    fn spawn_ime_status_refresh(&mut self) {
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.ime_status_rx = Some(rx);
+        self.ime_checked = Some(Instant::now());
+        std::thread::spawn(move || {
+            let _ = tx.send(ime::register::status());
+        });
     }
 
     // ------------------------------------------------------------ building blocks
@@ -461,6 +531,27 @@ impl App {
                 "Cần để gõ trong ứng dụng chạy với quyền Admin. Windows sẽ hỏi xác nhận (UAC)."
             };
             app.toggle_row(ui, "Chạy với quyền Admin", note, |s| &mut s.run_as_admin);
+            app.separator(ui);
+            let ime_summary = match &app.ime_status {
+                ime::ImeStatus::MissingDll(_) => "Thiếu tệp DLL",
+                ime::ImeStatus::NotInstalled => "Chưa cài đặt",
+                ime::ImeStatus::PathMismatch { .. } => "Cần cập nhật đường dẫn",
+                ime::ImeStatus::Outdated => "Có bản DLL IME mới",
+                ime::ImeStatus::Installed { active_profile, .. } => {
+                    if *active_profile && app.settings.ime_enabled {
+                        "Đang hoạt động"
+                    } else {
+                        "Đã cài đặt"
+                    }
+                }
+            };
+            let mut open_ime = false;
+            app.row(ui, "Tích hợp IME (TSF)", &format!("Trạng thái: {ime_summary}."), |ui| {
+                open_ime = ui.button("Thiết lập…").clicked();
+            });
+            if open_ime {
+                app.page = Page::Typing;
+            }
         });
     }
 
@@ -495,6 +586,8 @@ impl App {
             app.toggle_row(ui, "Phụ âm cuối nhanh", "g → ng, h → nh, k → ch ngay sau nguyên âm.", |s| &mut s.quick_final);
         });
         ui.add_space(8.0);
+        self.ime_card(ui);
+        ui.add_space(8.0);
         self.card(ui, "Tương thích", |app, ui| {
             app.toggle_row(
                 ui,
@@ -510,6 +603,156 @@ impl App {
                 |s| &mut s.only_english_layout,
             );
         });
+    }
+
+    fn start_ime_op(&mut self, op: &'static str, work: impl FnOnce() -> Result<(), String> + Send + 'static) {
+        if self.ime_op.is_some() {
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.ime_op = Some(rx);
+        std::thread::spawn(move || {
+            let _ = tx.send((op, work()));
+        });
+    }
+
+    fn ime_card(&mut self, ui: &mut Ui) {
+        let p = self.palette;
+        let busy = self.ime_op.is_some();
+        let status = self.ime_status.clone();
+        let mut pending_op: Option<&'static str> = None;
+
+        self.card(ui, "Tích hợp IME (TSF)", |app, ui| {
+            ui.label(
+                RichText::new(
+                    "Tuỳ chọn chạy như bộ gõ chuẩn của Windows (Text Services Framework) thay cho móc phím: hiển thị từ đang gõ ngay tại con trỏ và nhận vị trí ô gõ trong ứng dụng cũng như khung chat game hỗ trợ IME để đặt bảng gợi ý AI chính xác.",
+                )
+                .small()
+                .color(p.muted),
+            );
+            app.separator(ui);
+            let amber = Color32::from_rgb(217, 119, 6);
+            match &status {
+                ime::ImeStatus::MissingDll(files) => {
+                    let note = format!("Thiếu tệp {} cạnh VIMEK nên chưa thể đăng ký IME.", files.join(", "));
+                    app.row(ui, "Trạng thái", &note, |ui| {
+                        ui.label(RichText::new("Thiếu tệp").color(amber));
+                    });
+                }
+                ime::ImeStatus::NotInstalled => {
+                    app.row(
+                        ui,
+                        "Trạng thái",
+                        "Chưa đăng ký với Windows. Cần quyền quản trị (UAC) một lần để cài.",
+                        |ui| {
+                            if ui.add_enabled(!busy, primary_button("Cài đặt IME", &p)).clicked() {
+                                pending_op = Some("install");
+                            }
+                            ui.label(RichText::new("Chưa cài đặt").color(p.muted));
+                        },
+                    );
+                }
+                ime::ImeStatus::PathMismatch { registered, expected } => {
+                    let note = format!("Đường dẫn cũ ({registered}) khác vị trí bảo vệ ({expected}).");
+                    app.row(ui, "Trạng thái", &note, |ui| {
+                        if ui.add_enabled(!busy, egui::Button::new("Gỡ cài đặt")).clicked() {
+                            pending_op = Some("uninstall");
+                        }
+                        if ui.add_enabled(!busy, primary_button("Cập nhật đăng ký", &p)).clicked() {
+                            pending_op = Some("install");
+                        }
+                        ui.label(RichText::new("Cần cập nhật").color(amber));
+                    });
+                }
+                ime::ImeStatus::Outdated => {
+                    app.row(
+                        ui,
+                        "Trạng thái",
+                        "Tệp DLL IME trong thư mục VIMEK mới hơn bản đang cài trong Program Files.",
+                        |ui| {
+                            if ui.add_enabled(!busy, egui::Button::new("Gỡ cài đặt")).clicked() {
+                                pending_op = Some("uninstall");
+                            }
+                            if ui.add_enabled(!busy, primary_button("Cập nhật IME", &p)).clicked() {
+                                pending_op = Some("install");
+                            }
+                            ui.label(RichText::new("Cần cập nhật").color(amber));
+                        },
+                    );
+                }
+                ime::ImeStatus::Installed {
+                    wow64_ready,
+                    active_profile,
+                    signed,
+                } => {
+                    let arch_note = if *wow64_ready {
+                        "Đã đăng ký đủ bản 64-bit và 32-bit (WOW64)."
+                    } else {
+                        "Đã đăng ký bản chính (thiếu bản 32-bit WOW64 cho ứng dụng/game 32-bit)."
+                    };
+                    let (badge, color) = if *active_profile && app.settings.ime_enabled {
+                        ("Đang hoạt động", p.accent)
+                    } else {
+                        ("Đã cài đặt", p.ink)
+                    };
+                    app.row(ui, "Trạng thái", arch_note, |ui| {
+                        if ui.add_enabled(!busy, egui::Button::new("Gỡ cài đặt IME")).clicked() {
+                            pending_op = Some("uninstall");
+                        }
+                        if !*active_profile
+                            && ui.add_enabled(!busy, primary_button("Chuyển sang VIMEK IME", &p)).clicked()
+                        {
+                            pending_op = Some("activate");
+                        }
+                        ui.label(RichText::new(badge).color(color));
+                    });
+                    if !*signed {
+                        ui.add_space(4.0);
+                        ui.label(
+                            RichText::new(
+                                "Lưu ý chưa có chứng chỉ ký số: DLL chưa ký chạy tốt trên ứng dụng desktop và game không chặn DLL lạ; các ứng dụng UWP/AppContainer bảo mật cao hoặc game dùng anti-cheat nhân (Vanguard, EAC, BattlEye…) có thể chặn nạp DLL và VIMEK sẽ tự lùi về bộ gõ thường. Khi chơi game có anti-cheat nhân, nên chuyển Win + Space về bàn phím ENG.",
+                            )
+                            .small()
+                            .color(amber),
+                        );
+                    }
+                }
+            }
+            if busy {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(RichText::new("Đang cập nhật đăng ký Windows IME…").small().color(p.muted));
+                });
+            }
+            app.separator(ui);
+            app.toggle_row(
+                ui,
+                "Bật xử lý qua IME (TSF)",
+                "Khi đang chọn VIMEK IME trong Windows (Win + Space), xử lý gõ trực tiếp qua TSF.",
+                |s| &mut s.ime_enabled,
+            );
+            app.separator(ui);
+            app.toggle_row(
+                ui,
+                "Gạch chân từ đang gõ",
+                "Hiển thị nét chấm dưới từ tiếng Việt đang soạn trong chế độ IME.",
+                |s| &mut s.ime_underline,
+            );
+            app.separator(ui);
+            app.toggle_row(
+                ui,
+                "Tự dùng bộ gõ thường khi ứng dụng không tải IME",
+                "Nếu ứng dụng UWP hoặc game chặn DLL chưa ký, VIMEK tự dùng lại móc phím chuẩn.",
+                |s| &mut s.ime_fallback_hook,
+            );
+        });
+
+        match pending_op {
+            Some("install") => self.start_ime_op("install", ime::register::install_interactive),
+            Some("uninstall") => self.start_ime_op("uninstall", ime::register::uninstall_interactive),
+            Some("activate") => self.start_ime_op("activate", ime::register::activate_vimek_profile),
+            _ => {}
+        }
     }
 
     fn macros(&mut self, ui: &mut Ui) {
@@ -731,7 +974,7 @@ impl App {
         self.app_list(
             ui,
             "Chế độ game",
-            "Game luôn nhận đúng phím bạn bấm (W, A, S, D… để di chuyển), VIMEK sửa chữ ngay sau đó nên khung chat trong game vẫn gõ được tiếng Việt: w → ư, dduwowngf → đường. Giữ phím (chạy) thì phím đi thẳng, không đổi chữ. Gợi ý AI chỉ hiện khi đang chat (sau khi bấm Enter); nếu game để Fullscreen che mất bảng gợi ý, hãy chọn Borderless.",
+            "Game luôn nhận đúng phím bạn bấm (W, A, S, D… để di chuyển), VIMEK sửa chữ ngay sau đó nên khung chat trong game vẫn gõ được tiếng Việt: w → ư, dduwowngf → đường. Giữ phím (chạy) thì phím đi thẳng, không đổi chữ. Gợi ý AI chỉ hiện khi đang chat (sau khi bấm Enter); nếu game để Fullscreen che mất bảng gợi ý, hãy chọn Borderless. Khi bật tuỳ chọn IME (TSF), game hỗ trợ IME sẽ báo vị trí khung chat để bảng gợi ý AI bám sát ô gõ (chế độ IME chỉ soạn khi con trỏ nằm trong ô nhập chữ; lúc di chuyển ngoài ô chat, phím vẫn về hook/game). Với game dùng anti-cheat nhân (Vanguard, EAC, BattlEye…), nên giữ Win + Space ở ENG để dùng bộ gõ thường.",
             true,
         );
     }

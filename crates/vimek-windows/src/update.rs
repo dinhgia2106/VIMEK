@@ -332,6 +332,30 @@ fn files_under(root: &Path) -> Vec<PathBuf> {
     out
 }
 
+fn backup_path_for(target: &Path) -> PathBuf {
+    let primary = with_suffix(target, OLD);
+    let _ = std::fs::remove_file(&primary);
+    if !primary.exists() {
+        return primary;
+    }
+    for i in 1..=64 {
+        let alt = with_suffix(target, &format!("{OLD}-{i}"));
+        let _ = std::fs::remove_file(&alt);
+        if !alt.exists() {
+            return alt;
+        }
+    }
+    primary
+}
+
+fn is_old_backup(name: &str) -> bool {
+    if name.ends_with(OLD) {
+        return true;
+    }
+    name.rsplit_once(OLD)
+        .is_some_and(|(_, tail)| tail.strip_prefix('-').is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit())))
+}
+
 fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     let mut s = path.as_os_str().to_os_string();
     s.push(suffix);
@@ -368,24 +392,25 @@ pub fn install_files(files: &Path, install: &Path) -> Result<(), String> {
             return Err(format!("{}: {e}", target.display()));
         }
     }
-    let mut swapped: Vec<(PathBuf, bool)> = Vec::new();
+    let mut swapped: Vec<(PathBuf, Option<PathBuf>)> = Vec::new();
     let mut failure = None;
     for rel in &list {
         let target = install.join(rel);
-        let old = with_suffix(&target, OLD);
         let existed = target.exists();
-        let _ = std::fs::remove_file(&old);
+        let old = existed.then(|| backup_path_for(&target));
         let result = (|| {
-            if existed {
-                retry(|| std::fs::rename(&target, &old))?;
+            if let Some(old_path) = &old {
+                retry(|| std::fs::rename(&target, old_path))?;
             }
             retry(|| std::fs::rename(with_suffix(&target, NEW), &target))
         })();
         match result {
-            Ok(()) => swapped.push((target, existed)),
+            Ok(()) => swapped.push((target, old)),
             Err(e) => {
-                if existed && !target.exists() {
-                    let _ = std::fs::rename(&old, &target);
+                if let Some(old_path) = &old {
+                    if !target.exists() {
+                        let _ = std::fs::rename(old_path, &target);
+                    }
                 }
                 failure = Some(format!("{}: {e}", target.display()));
                 break;
@@ -394,10 +419,10 @@ pub fn install_files(files: &Path, install: &Path) -> Result<(), String> {
     }
     if let Some(error) = failure {
         let mut restored = true;
-        for (target, existed) in swapped.iter().rev() {
+        for (target, old) in swapped.iter().rev() {
             restored &= retry(|| std::fs::remove_file(target)).is_ok();
-            if *existed {
-                restored &= retry(|| std::fs::rename(with_suffix(target, OLD), target)).is_ok();
+            if let Some(old_path) = old {
+                restored &= retry(|| std::fs::rename(old_path, target)).is_ok();
             }
         }
         for rel in &list {
@@ -484,7 +509,7 @@ pub fn clean_up() {
         }
         for rel in files {
             let name = rel.to_string_lossy();
-            if name.ends_with(OLD) || name.ends_with(NEW) {
+            if is_old_backup(&name) || name.ends_with(NEW) {
                 let _ = retry(|| std::fs::remove_file(install.join(&rel)));
             }
         }

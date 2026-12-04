@@ -188,6 +188,10 @@ pub struct Settings {
     /// the marks. `ai_suggest` is on with it.
     pub ai_only: bool,
     pub ai_suggest_port: u16,
+    // IME (TSF)
+    pub ime_enabled: bool,
+    pub ime_underline: bool,
+    pub ime_fallback_hook: bool,
     /// Check GitHub once a day for a newer release and offer it.
     pub check_updates: bool,
     /// Opt-in anonymous data sharing (`docs/data-sharing.md`).
@@ -229,6 +233,9 @@ impl Default for Settings {
             ai_suggest: false,
             ai_only: false,
             ai_suggest_port: 8765,
+            ime_enabled: false,
+            ime_underline: true,
+            ime_fallback_hook: true,
             check_updates: true,
             sharing: vimek_insights::Sharing::default(),
             convert: ConvertSettings::default(),

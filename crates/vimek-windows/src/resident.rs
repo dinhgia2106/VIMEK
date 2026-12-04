@@ -3,7 +3,7 @@
 
 use crate::settings::{Settings, Typing};
 use crate::state::{self, WM_VIMEK_CONVERT, WM_VIMEK_STATE, WM_VIMEK_TRAY, WM_VIMEK_UPDATE};
-use crate::{hook, icons, insights, ipc, suggest, system, theme, update};
+use crate::{hook, icons, ime, insights, ipc, suggest, system, theme, update};
 use vimek_core::convert::{convert, ConvertOptions};
 use vimek_core::Charset;
 use windows::core::{w, PCWSTR};
@@ -53,7 +53,12 @@ static NO_TRAY: AtomicBool = AtomicBool::new(false);
 fn tip() -> String {
     let s = state::settings();
     if s.vietnamese {
-        format!("VIMEK: Tiếng Việt ({}, {})", s.typing().name(), s.charset.name())
+        let label = if s.ime_enabled && ime::server::connected_count() > 0 {
+            "VIMEK (IME)"
+        } else {
+            "VIMEK"
+        };
+        format!("{label}: Tiếng Việt ({}, {})", s.typing().name(), s.charset.name())
     } else {
         "VIMEK: English".into()
     }
@@ -207,6 +212,10 @@ fn apply_settings(mut new: Settings) {
     state::update(|s| *s = new);
     if suggest_changed {
         suggest::server_changed();
+    }
+    ime::server::sync_settings();
+    if state::settings().ime_enabled {
+        ime::register::schedule_profile_refresh();
     }
     insights::settings_changed();
     update_tray(false);
@@ -477,6 +486,10 @@ pub fn run(options: Options) -> i32 {
         }
         hook::start(options.test_input);
         if !options.test_input {
+            ime::server::sync_settings();
+            if state::settings().ime_enabled {
+                ime::register::schedule_profile_refresh();
+            }
             insights::start();
             update::clean_up();
             update::start_checks();
@@ -493,6 +506,7 @@ pub fn run(options: Options) -> i32 {
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
+        ime::server::shutdown();
         suggest::shutdown();
         insights::shutdown();
         save_now();

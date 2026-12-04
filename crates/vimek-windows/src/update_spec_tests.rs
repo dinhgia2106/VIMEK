@@ -354,3 +354,83 @@ fn exclusive_target_failure_rolls_back_all_replacements_and_new_files() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
+
+#[cfg(windows)]
+#[test]
+fn write_locked_ime_dll_uses_numbered_backup_and_cleanup_removes_unlocked_backups() {
+    use std::fs::OpenOptions;
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::time::{Duration, Instant};
+    use windows::Win32::Storage::FileSystem::{FILE_SHARE_DELETE, FILE_SHARE_READ};
+
+    // clean_up targets the running executable's directory. Use a unique DLL
+    // name there and remove only this test's files, including on assertion failure.
+    struct InstalledDll {
+        directory: PathBuf,
+        name: String,
+    }
+    impl InstalledDll {
+        fn backups(&self) -> Vec<PathBuf> {
+            let prefix = format!("{}.vimek-old", self.name);
+            fs::read_dir(&self.directory).unwrap().map(|entry| entry.unwrap().path())
+                .filter(|path| path.file_name().unwrap().to_string_lossy().starts_with(&prefix))
+                .collect()
+        }
+    }
+    impl Drop for InstalledDll {
+        fn drop(&mut self) {
+            for path in self.backups().into_iter().chain([
+                self.directory.join(&self.name),
+                self.directory.join(format!("{}.vimek-new", self.name)),
+            ]) {
+                let _ = fs::remove_file(path);
+            }
+        }
+    }
+
+    let temp = TempTree::new("locked-ime-dll");
+    let package = temp.dir("package");
+    let installed = InstalledDll {
+        directory: std::env::current_exe().unwrap().parent().unwrap().to_owned(),
+        name: format!("{}.dll", temp.0.file_name().unwrap().to_string_lossy()),
+    };
+    let target = installed.directory.join(&installed.name);
+    let first_backup = installed.directory.join(format!("{}.vimek-old", installed.name));
+    put(&installed.directory, &installed.name, b"version one");
+    put(&package, &installed.name, b"version two");
+
+    let share = (FILE_SHARE_READ | FILE_SHARE_DELETE).0;
+    let original_lock = OpenOptions::new().read(true).share_mode(share).open(&target).unwrap();
+    assert!(OpenOptions::new().write(true).share_mode(share).open(&target).is_err(), "handle must deny writes");
+    install_files(&package, &installed.directory).unwrap();
+    assert_eq!(fs::read(&target).unwrap(), b"version two");
+    assert_eq!(fs::read(&first_backup).unwrap(), b"version one");
+    drop(original_lock);
+
+    // Keep the previous backup undeletable, as can happen when an application
+    // still holds the old IME DLL during a second update.
+    let backup_lock = OpenOptions::new().read(true).share_mode(FILE_SHARE_READ.0).open(&first_backup).unwrap();
+    let current_lock = OpenOptions::new().read(true).share_mode(share).open(&target).unwrap();
+    put(&package, &installed.name, b"version three");
+    install_files(&package, &installed.directory).unwrap();
+    assert_eq!(fs::read(&target).unwrap(), b"version three");
+    assert_eq!(fs::read(&first_backup).unwrap(), b"version one");
+    let backups = installed.backups();
+    assert_eq!(backups.len(), 2, "both prior versions must survive the update");
+    let numbered = backups.iter().find(|path| **path != first_backup).unwrap();
+    let numbered_name = numbered.file_name().unwrap().to_string_lossy();
+    let prefix = format!("{}.vimek-old", installed.name);
+    assert!(numbered_name.strip_prefix(&prefix).unwrap().trim_start_matches(['.', '-']).parse::<u32>().is_ok(), "backup must have a numeric suffix: {numbered_name}");
+    assert_eq!(fs::read(numbered).unwrap(), b"version two");
+    drop(current_lock);
+    drop(backup_lock);
+
+    clean_up();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !installed.backups().is_empty() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(installed.backups().is_empty(), "unlocked DLL backups must be cleaned up");
+    assert_eq!(fs::read(&target).unwrap(), b"version three");
+    assert!(!installed.directory.join(format!("{}.vimek-new", installed.name)).exists());
+}

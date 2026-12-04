@@ -167,7 +167,16 @@ impl HookState {
     fn foreground_changed(&mut self, window: HWND) {
         let exe = system::exe_of(window).unwrap_or_default();
         self.engine.reset();
-        self.reset_suggest();
+        #[cfg(not(test))]
+        if self.settings.ime_enabled {
+            crate::ime::register::schedule_profile_refresh();
+        }
+        if self.ime_claims_foreground() {
+            self.run.reset();
+            self.auto_space = false;
+        } else {
+            self.reset_suggest();
+        }
         insights::discard();
         insights::focus_moved();
         self.sync();
@@ -231,10 +240,30 @@ impl HookState {
         if left {
             self.game_chat = false;
         }
+        if self.ime_claims_foreground() {
+            self.engine.reset();
+            self.run.reset();
+            self.auto_space = false;
+            return;
+        }
         self.engine.reset();
         self.reset_suggest();
         insights::boundary();
         insights::focus_moved();
+    }
+
+    fn ime_claims_foreground(&self) -> bool {
+        if !self.settings.ime_enabled {
+            return false;
+        }
+        ime_claims_foreground_impl()
+    }
+
+    fn layout_allowed_for_hook(&self) -> bool {
+        if !self.settings.only_english_layout || foreground_layout_is_english_impl() {
+            return true;
+        }
+        self.settings.ime_enabled && self.settings.ime_fallback_hook && foreground_profile_is_vimek_impl()
     }
 
     fn reset_suggest(&mut self) {
@@ -308,6 +337,12 @@ impl HookState {
             state::post_main(state::WM_VIMEK_CONVERT, 0);
             return true;
         }
+        if self.ime_claims_foreground() {
+            self.engine.reset();
+            self.run.reset();
+            self.auto_space = false;
+            return false;
+        }
         if mods & (CONTROL | ALT | WIN) != 0 {
             self.engine.key(Key::Break);
             self.reset_suggest();
@@ -316,7 +351,7 @@ impl HookState {
             insights::focus_moved();
             return false;
         }
-        if self.settings.only_english_layout && !system::foreground_layout_is_english() {
+        if !self.layout_allowed_for_hook() {
             self.engine.reset();
             self.reset_suggest();
             insights::discard();
@@ -542,6 +577,66 @@ impl HookState {
         }
         suggest::changed(&self.run, self.game_app);
     }
+}
+
+#[cfg(not(test))]
+fn ime_claims_foreground_impl() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId, GUITHREADINFO};
+    unsafe {
+        let fg = GetForegroundWindow();
+        if fg.is_invalid() {
+            return false;
+        }
+        let mut pid = 0u32;
+        let tid = GetWindowThreadProcessId(fg, Some(&mut pid));
+        if crate::ime::server::is_foreground_claimed(pid, tid) {
+            return true;
+        }
+        let mut info = GUITHREADINFO {
+            cbSize: std::mem::size_of::<GUITHREADINFO>() as u32,
+            ..Default::default()
+        };
+        if GetGUIThreadInfo(tid, &mut info).is_ok() && !info.hwndFocus.is_invalid() {
+            let mut fpid = 0u32;
+            let ftid = GetWindowThreadProcessId(info.hwndFocus, Some(&mut fpid));
+            if crate::ime::server::is_foreground_claimed(fpid, ftid) {
+                return true;
+            }
+        }
+        false
+    }
+}
+
+#[cfg(not(test))]
+fn foreground_layout_is_english_impl() -> bool {
+    system::foreground_layout_is_english()
+}
+
+#[cfg(not(test))]
+fn foreground_profile_is_vimek_impl() -> bool {
+    crate::ime::register::foreground_profile_is_vimek()
+}
+
+#[cfg(test)]
+thread_local! {
+    pub(crate) static TEST_IME_CLAIMS_FOREGROUND: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    pub(crate) static TEST_ENGLISH_LAYOUT: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+    pub(crate) static TEST_VIMEK_PROFILE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+fn ime_claims_foreground_impl() -> bool {
+    TEST_IME_CLAIMS_FOREGROUND.with(|c| c.get())
+}
+
+#[cfg(test)]
+fn foreground_layout_is_english_impl() -> bool {
+    TEST_ENGLISH_LAYOUT.with(|c| c.get())
+}
+
+#[cfg(test)]
+fn foreground_profile_is_vimek_impl() -> bool {
+    TEST_VIMEK_PROFILE.with(|c| c.get())
 }
 
 #[cfg(not(test))]

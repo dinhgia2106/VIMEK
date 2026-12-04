@@ -70,6 +70,15 @@ try {
     $vimekOutput = Join-Path $vimekOutputRoot $Platform
     New-Item -ItemType Directory -Force $vimekOutput | Out-Null
     Copy-Item "target/$vimekTarget/release/VIMEK.exe" "$vimekOutput/VIMEK$vimekBits.exe"
+    if ($Platform -eq 'x64') {
+        Invoke-Cargo build --release -p vimek-ime --target x86_64-pc-windows-msvc
+        Copy-Item "target/x86_64-pc-windows-msvc/release/vimek_ime.dll" "$vimekOutput/VIMEK-IME64.dll"
+        Invoke-Cargo build --release -p vimek-ime --target i686-pc-windows-msvc
+        Copy-Item "target/i686-pc-windows-msvc/release/vimek_ime.dll" "$vimekOutput/VIMEK-IME32.dll"
+    } else {
+        Invoke-Cargo build --release -p vimek-ime --target i686-pc-windows-msvc
+        Copy-Item "target/i686-pc-windows-msvc/release/vimek_ime.dll" "$vimekOutput/VIMEK-IME32.dll"
+    }
     Copy-Item LICENSE.md "$vimekOutput/LICENSE.md"
     Copy-Item NOTICE.md "$vimekOutput/NOTICE.md"
     if ($NativeOnnx) {

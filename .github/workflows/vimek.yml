@@ -24,15 +24,17 @@ jobs:
         include:
           - platform: x64
             target: x86_64-pc-windows-msvc
+            targets: x86_64-pc-windows-msvc,i686-pc-windows-msvc
           - platform: x86
             target: i686-pc-windows-msvc
+            targets: i686-pc-windows-msvc
     steps:
       - uses: actions/checkout@v4
       - name: Check version
         run: node scripts/set-version.mjs --check
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: ${{ matrix.targets }}
       - name: Download ONNX Runtime (official NuGet package)
         if: matrix.platform == 'x64'
         shell: pwsh
