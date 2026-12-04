@@ -1,6 +1,6 @@
 # Changelog
 
-## Chưa phát hành
+## 1.9.1 (2026-12-04)
 
 - Sửa: nút **Chuyển sang VIMEK IME** báo lỗi `0x80070057` (`E_INVALIDARG`) khi kích hoạt hồ sơ TSF mà thiếu cờ phạm vi phiên (`TF_IPPMF_FORSESSION`).
 - Sửa: tránh hiện lại bảng gợi ý AI cũ khi lật trang sau lúc bảng đã ẩn hoặc ngữ cảnh gõ đã thay đổi.
