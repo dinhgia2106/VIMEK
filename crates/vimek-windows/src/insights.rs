@@ -315,7 +315,16 @@ unsafe fn focused_is_password(uia: Option<&windows::Win32::UI::Accessibility::IU
         return true;
     }
     match uia {
-        Some(u) => u.GetFocusedElement().and_then(|e| e.CurrentIsPassword()).map(|p| p.as_bool()).unwrap_or(true),
+        Some(u) => {
+            if u.GetFocusedElement()
+                .and_then(|e| e.CurrentIsPassword())
+                .map(|p| p.as_bool())
+                .unwrap_or(true)
+            {
+                return true;
+            }
+            crate::terminal::focused_is_terminal(u, &class)
+        }
         None => true,
     }
 }

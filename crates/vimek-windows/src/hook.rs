@@ -540,7 +540,7 @@ impl HookState {
                 return;
             }
         }
-        suggest::changed(&self.run, self.game_app);
+        suggest::changed(&self.run, self.game_app, &self.exe);
     }
 }
 

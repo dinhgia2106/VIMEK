@@ -1,5 +1,9 @@
 # Changelog
 
+## Chưa phát hành
+
+- Sửa: gợi ý AI vẫn hiện khi gõ mật khẩu trong terminal (như Windows Terminal, PowerShell, CMD hoặc terminal tích hợp trong IDE). VIMEK giờ nhận diện terminal qua UI Automation, chặn ngay khi thấy dấu nhắc mật khẩu (kể cả khi chữ gõ được hiển thị lại sau dấu nhắc như `Password: ...`), khi chữ bị ẩn/che thành `*`/`•` hoặc không đọc được từ terminal, đồng thời chỉ hiện gợi ý khi xác nhận được chữ vừa gõ thực sự hiển thị bình thường; chia sẻ dữ liệu ẩn danh cũng không thu thập trong terminal vì dấu nhắc mật khẩu có thể xuất hiện trễ sau khi bấm Enter.
+
 ## 1.7.2 (2026-12-03)
 
 - Sửa: trong game, thỉnh thoảng phím W bị "kẹt": bấm W ra `w` thay vì `ư`, khung chat bị coi là đã đóng, phải Alt+Tab ra vào mới hết. VIMEK giờ hỏi Windows xem phím có thật đang được giữ không, nên một lần nhả phím bị lỡ không còn làm kẹt phím đó nữa.
