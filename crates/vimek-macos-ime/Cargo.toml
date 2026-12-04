@@ -1,0 +1,18 @@
+[package]
+name = "vimek-macos-ime"
+description = "Thin macOS InputMethodKit client bridge communicating with resident VIMEK over a per-user Unix domain socket."
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "vimek_macos_ime"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+vimek-ime-proto = { path = "../vimek-ime-proto" }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

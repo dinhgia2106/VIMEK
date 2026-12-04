@@ -2181,6 +2181,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "vimek-desktop"
+version = "1.10.1"
+dependencies = [
+ "eframe",
+ "egui",
+ "rfd",
+ "serde",
+ "serde_json",
+ "tiny-skia",
+ "vimek-core",
+ "vimek-insights",
+]
+
+[[package]]
 name = "vimek-ime"
 version = "1.10.1"
 dependencies = [
@@ -2200,6 +2214,34 @@ version = "1.10.1"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "vimek-macos"
+version = "1.10.1"
+dependencies = [
+ "cc",
+ "eframe",
+ "egui",
+ "libc",
+ "rfd",
+ "serde",
+ "serde_json",
+ "tiny-skia",
+ "vimek-core",
+ "vimek-desktop",
+ "vimek-ime-proto",
+ "vimek-insights",
+ "vimek-macos-ime",
+ "vimek-onnx",
+]
+
+[[package]]
+name = "vimek-macos-ime"
+version = "1.10.1"
+dependencies = [
+ "libc",
+ "vimek-ime-proto",
 ]
 
 [[package]]
@@ -2226,6 +2268,7 @@ dependencies = [
  "serde_json",
  "tiny-skia",
  "vimek-core",
+ "vimek-desktop",
  "vimek-ime-proto",
  "vimek-insights",
  "vimek-onnx",

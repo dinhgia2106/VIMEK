@@ -33,6 +33,17 @@ pub fn pipe_name_for_session(session_id: u32) -> String {
     format!(r"\\.\pipe\VIMEK.IME.{session_id}")
 }
 
+/// macOS bundle identifiers and InputMethodKit registration constants.
+pub const MACOS_APP_BUNDLE_ID: &str = "vn.grazt.vimek";
+pub const MACOS_IME_BUNDLE_ID: &str = "vn.grazt.vimek.inputmethod";
+pub const MACOS_IME_INPUT_SOURCE_ID: &str = "vn.grazt.vimek.inputmethod.vietnamese";
+pub const MACOS_IME_CONNECTION_NAME: &str = "VIMEK_1_Connection";
+
+/// Per-user Unix domain socket filename shared by VIMEK.app and VIMEK-IME.app on macOS.
+pub fn macos_ime_socket_filename(uid: u32) -> String {
+    format!("vimek-ime-{uid}.sock")
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ScreenRect {
     pub left: i32,

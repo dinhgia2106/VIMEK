@@ -19,6 +19,7 @@ native-onnx = ["dep:vimek-onnx"]
 [dependencies]
 vimek-onnx = { path = "../vimek-onnx", optional = true }
 vimek-core = { path = "../vimek-core", features = ["serde"] }
+vimek-desktop = { path = "../vimek-desktop" }
 vimek-insights = { path = "../vimek-insights" }
 vimek-ime-proto = { path = "../vimek-ime-proto" }
 serde = { version = "1", features = ["derive"] }

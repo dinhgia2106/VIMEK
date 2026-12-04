@@ -1,7 +1,7 @@
 //! Embeds the icon, manifest and version information. The icon is drawn here from the same
 //! geometry the program uses (`src/glyph.rs`), so there is no image file to keep in step.
 
-#[path = "src/glyph.rs"]
+#[path = "../vimek-desktop/src/glyph.rs"]
 #[allow(dead_code)]
 mod glyph;
 
@@ -33,7 +33,7 @@ fn write_ico(path: &Path, sizes: &[u32]) {
 }
 
 fn main() {
-    println!("cargo:rerun-if-changed=src/glyph.rs");
+    println!("cargo:rerun-if-changed=../vimek-desktop/src/glyph.rs");
     println!("cargo:rerun-if-changed=res/vimek.rc");
     println!("cargo:rerun-if-changed=res/vimek.manifest");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {

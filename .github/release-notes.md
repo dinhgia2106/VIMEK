@@ -1,6 +1,10 @@
-VIMEK là bộ gõ tiếng Việt cho Windows, do GrazT phát triển, viết bằng Rust.
+VIMEK là bộ gõ tiếng Việt do GrazT phát triển, viết bằng Rust.
 
-**Bản này (1.10.0): tích hợp bộ trọng số gợi ý AI thế hệ mới OmniIME v5 Max.**
+**Bản này (1.11.0): bổ sung mã nguồn đầy đủ cho macOS và tách lớp giao diện/cài đặt dùng chung (`vimek-desktop`).**
+
+- Thêm bộ gõ VIMEK cho macOS (`crates/vimek-macos`, `crates/vimek-macos-ime`) chia sẻ chung lõi gõ `vimek-core`, gợi ý AI `vimek-onnx`, thống kê ẩn danh `vimek-insights` và Bảng điều khiển 6 trang (`vimek-desktop`) với bản Windows (hỗ trợ song song móc phím `CGEventTap` và tuỳ chọn `InputMethodKit`, gợi ý AI cục bộ cho Apple Silicon, bảo vệ mật khẩu/terminal và script build `.dmg`/`.zip`). Gói cài đặt macOS dựng sẵn sẽ được phát hành ở đợt sau; bản phát hành này tiếp tục đóng gói sẵn Windows `x64` và `x86` kèm mã nguồn.
+
+**Từ 1.10.0 – 1.10.1: bộ trọng số gợi ý AI OmniIME v5 Max và sửa lỗi thanh địa chỉ trình duyệt / TSF.**
 
 - Gói Windows x64 giờ kèm sẵn bộ model **OmniIME v5 Max** (`suggest-models-4`: `ds-boundary-v3` hiểu ngữ cảnh có dấu và chữ viết tắt phổ biến, `ds-tagger-v3-crf` 12 tầng kèm CRF 30x30, và mô hình ngôn ngữ âm tiết `ds-syllable-lm-v5` 8 tầng / 32k từ vựng hội thoại đa lĩnh vực). Cải thiện rõ độ chính xác tách từ và đặt dấu trên câu dài, cụm nhập nhằng (`dùng ở đây` / `đứng ở đấy`) và văn phong trò chuyện hàng ngày (`ko`, `đc`, `vs`, `ib`...).
 

@@ -26,7 +26,12 @@ const PLACES = [
   ["crates/vimek-ime/res/vimek-ime.rc", /"FileVersion", "([^"]+)"/, quad],
   ["crates/vimek-ime/res/vimek-ime.rc", /"ProductVersion", "([^"]+)"/, quad],
   ["crates/vimek-windows/res/vimek.manifest", /name="GrazT\.VIMEK" version="([^"]+)"/, quad],
+  ["crates/vimek-macos/res/Info.plist.template", /<key>CFBundleShortVersionString<\/key>\r?\n\s*<string>([^<]+)<\/string>/, (v) => v],
+  ["crates/vimek-macos/res/Info.plist.template", /<key>CFBundleVersion<\/key>\r?\n\s*<string>([^<]+)<\/string>/, (v) => v],
+  ["crates/vimek-macos-ime/objc/Info.plist.template", /<key>CFBundleShortVersionString<\/key>\r?\n\s*<string>([^<]+)<\/string>/, (v) => v],
+  ["crates/vimek-macos-ime/objc/Info.plist.template", /<key>CFBundleVersion<\/key>\r?\n\s*<string>([^<]+)<\/string>/, (v) => v],
   ["scripts/package-windows.ps1", /\[string\]\$Version = '([^']+)'/, (v) => v],
+  ["scripts/package-macos.sh", /\r?\nVERSION="([^"]+)"/, (v) => v],
 ];
 
 const read = (f) => readFileSync(join(root, f), "utf8");

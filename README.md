@@ -2,7 +2,7 @@
 
 **English** | [Tiếng Việt](README.vi.md)
 
-A Vietnamese input method for Windows, developed by [GrazT](https://github.com/dinhgia2106).
+A Vietnamese input method for Windows and macOS, developed by [GrazT](https://github.com/dinhgia2106).
 VIMEK is a single small program written in Rust. It has a compact control panel that follows
 your system's light or dark appearance, and makes switching between Vietnamese and English easy.
 
@@ -22,10 +22,11 @@ your system's light or dark appearance, and makes switching between Vietnamese a
   always type English.
 - Game mode, on by default for popular games and for any game you add: letter keys reach the game as pressed (W/A/S/D move), and VIMEK
   fixes the text right after, so in-game chat still types Vietnamese (`w` → `ư`).
-- Switch with **Ctrl+Alt**, **Ctrl+Shift** or your own shortcut, or click the V/E tray icon.
+- Switch with **Ctrl+Alt** (Windows) / **Control+Option** (macOS), **Ctrl+Shift** or your own shortcut, or click the V/E icon.
 - AI suggestions for text typed without accents or spaces (`xinchao` → `xin chào`), running
-  inside VIMEK on your computer (x64 package).
-- High-DPI and light/dark support.
+  inside VIMEK on your computer (Windows x64 and macOS Apple Silicon).
+- Optional native OS IME integration: Windows TSF and macOS InputMethodKit (see [docs/ime.md](docs/ime.md) and [docs/macos.md](docs/macos.md)).
+- High-DPI / Retina and light/dark support.
 
 ## Download
 
@@ -47,7 +48,8 @@ holding Ctrl to switch again. Click the tray icon to switch, or right-click it f
 | Telex | `Tooi yeeu tieengs Vieetj` | Tôi yêu tiếng Việt |
 | VNI | `tie6ng1 Vie6t5` | tiếng Việt |
 
-Settings are stored in `%APPDATA%\VIMEK\settings.json`.
+Settings are stored in `%APPDATA%\VIMEK\settings.json` (Windows) or `~/Library/Application Support/VIMEK/settings.json` (macOS).
+See [docs/macos.md](docs/macos.md) for macOS setup, Accessibility permissions, InputMethodKit integration, and building on macOS.
 
 ## Build from source
 

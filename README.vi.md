@@ -2,7 +2,7 @@
 
 [English](README.md) | **Tiếng Việt**
 
-Bộ gõ tiếng Việt cho Windows, được phát triển bởi [GrazT](https://github.com/dinhgia2106).
+Bộ gõ tiếng Việt cho Windows và macOS, được phát triển bởi [GrazT](https://github.com/dinhgia2106).
 VIMEK là một chương trình nhỏ viết bằng Rust, có bảng điều khiển gọn, tự theo giao diện sáng/tối
 của hệ thống và chuyển Việt/Anh thuận tiện.
 
@@ -21,10 +21,11 @@ của hệ thống và chuyển Việt/Anh thuận tiện.
 - Gõ tắt (nhập/xuất tệp), nhớ chế độ theo ứng dụng và danh sách ứng dụng luôn gõ tiếng Anh.
 - Chế độ game, bật sẵn cho các game phổ biến và cho game bạn tự thêm: game nhận đúng phím chữ bạn bấm (W/A/S/D di chuyển bình thường), VIMEK sửa chữ
   ngay sau đó nên chat trong game vẫn gõ tiếng Việt (`w` → `ư`).
-- Chuyển Việt/Anh bằng **Ctrl+Alt**, **Ctrl+Shift** hoặc phím tự chọn, hay bấm biểu tượng V/E.
+- Chuyển Việt/Anh bằng **Ctrl+Alt** (Windows) / **Control+Option** (macOS), **Ctrl+Shift** hoặc phím tự chọn, hay bấm biểu tượng V/E.
 - Gợi ý dấu bằng AI cho chữ gõ liền không dấu, không cách (`xinchao` → `xin chào`), chạy ngay
-  trong VIMEK trên máy bạn (bản x64).
-- Hỗ trợ màn hình DPI cao và giao diện sáng/tối.
+  trong VIMEK trên máy bạn (Windows x64 và macOS Apple Silicon).
+- Tuỳ chọn tích hợp IME chuẩn hệ thống: TSF trên Windows và InputMethodKit trên macOS (xem [docs/ime.md](docs/ime.md) và [docs/macos.md](docs/macos.md)).
+- Hỗ trợ màn hình DPI cao / Retina và giao diện sáng/tối.
 
 ## Tải về
 
@@ -45,7 +46,8 @@ khi vẫn giữ Ctrl. Bấm biểu tượng ở khay hệ thống để chuyển
 | Telex | `Tooi yeeu tieengs Vieetj` | Tôi yêu tiếng Việt |
 | VNI | `tie6ng1 Vie6t5` | tiếng Việt |
 
-Cài đặt được lưu tại `%APPDATA%\VIMEK\settings.json`.
+Cài đặt được lưu tại `%APPDATA%\VIMEK\settings.json` (Windows) hoặc `~/Library/Application Support/VIMEK/settings.json` (macOS).
+Xem hướng dẫn cài đặt, cấp quyền Trợ năng và InputMethodKit trên macOS tại [docs/macos.md](docs/macos.md).
 
 ## Build từ mã nguồn
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## Chưa phát hành
+
+- Thêm bản **VIMEK đầy đủ tính năng cho macOS** (`crates/vimek-macos`, `crates/vimek-macos-ime`) chia sẻ chung lõi gõ `vimek-core`, gợi ý AI `vimek-onnx`, thống kê ẩn danh `vimek-insights` và Bảng điều khiển 6 trang (`crates/vimek-desktop`) với Windows:
+  - Hỗ trợ song song hai chế độ: móc phím toàn cục `CGEventTap` làm mặc định (biểu tượng V/E trên thanh menu, phím chuyển `Control + Option` / `Control + Shift` / tuỳ chỉnh, chế độ Game, nhớ chế độ theo ứng dụng, danh sách ứng dụng luôn gõ tiếng Anh có chọn trực tiếp `.app`, sửa lỗi tự hoàn thành thanh địa chỉ Safari/Chrome/Edge/Arc/Firefox và Spotlight/Raycast, chỉ gõ khi dùng bàn phím tiếng Anh) cùng tuỳ chọn tích hợp **InputMethodKit** chuẩn macOS (`VIMEK-IME.app` cài vào `~/Library/Input Methods/` không cần quyền quản trị, gạch chân từ đang gõ, lấy toạ độ con trỏ trực tiếp, tự lùi về móc phím).
+  - Gợi ý dấu AI chạy cục bộ qua ONNX Runtime (`libonnxruntime.dylib`, kèm sẵn trên bản Apple Silicon `arm64`) với cửa sổ ứng viên nổi `NSPanel` không cướp tiêu điểm, hỗ trợ bấm chuột / `1–5` / `F1–F5` / `PgUp` / `PgDn` / `Esc`, học thói quen trên máy và chặn tuyệt đối ở ô mật khẩu (`IsSecureEventInputEnabled` + `AXSecureTextField`) cùng dấu nhắc mật khẩu trong terminal.
+  - Khởi động cùng macOS qua LaunchAgent, chia sẻ thống kê ẩn danh mã hoá cục bộ bằng khoá Keychain + CommonCrypto, tự cập nhật từ GitHub Releases kiểm tra SHA-256, cùng script build/đóng gói `.dmg` & `.zip` tách riêng `arm64` và `x64` (tạm kích hoạt CI macOS thủ công qua `workflow_dispatch` trước khi phát hành gói macOS chính thức).
+
 ## 1.10.1 (2026-12-04)
 
 - Sửa: củng cố cơ chế nhận diện thanh địa chỉ trình duyệt (giữ nguyên ngữ cảnh trang web khi dùng `Ctrl+L`/`Ctrl+E`/`Ctrl+K` trong trình soạn thảo, không xoá nhầm giữa URL khi thiếu thông tin con trỏ UIA, và tránh dò UIA thừa khi không bật sửa lỗi trình duyệt).
