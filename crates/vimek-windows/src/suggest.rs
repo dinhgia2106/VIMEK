@@ -69,6 +69,8 @@ struct Job {
     game: bool,
     ime_caret: Option<RECT>,
     from_ime: bool,
+    /// Foreground executable name (lowercase) when the chunk was typed.
+    exe: String,
 }
 
 #[derive(Clone, Default)]
@@ -351,10 +353,79 @@ unsafe fn uia_caret(uia: &IUIAutomation) -> Option<RECT> {
     rect.map(|r| RECT { right: r.left + 1, ..r })
 }
 
-/// Whether the element with the keyboard focus is a password field; `None` when UI Automation
-/// cannot tell.
-unsafe fn focused_is_password(uia: &IUIAutomation) -> Option<bool> {
-    uia.GetFocusedElement().and_then(|e| e.CurrentIsPassword()).ok().map(|p| p.as_bool())
+/// Checks whether `job` was typed in a password field or an unverified/password-prompting
+/// terminal. Never holds `mu` across UI Automation calls.
+unsafe fn job_is_password(
+    uia: Option<&IUIAutomation>,
+    job: &Job,
+    mu: &Mutex<Shared>,
+    cv: &Condvar,
+) -> bool {
+    let foreground = GetForegroundWindow();
+    let exe = if job.exe.is_empty() {
+        crate::system::exe_of(foreground).unwrap_or_default()
+    } else {
+        job.exe.clone()
+    };
+    let (_, focus_class) = focused_control();
+    let foreground_class = crate::terminal::window_class(foreground);
+    let Some(u) = uia else {
+        return crate::terminal::is_terminal(&crate::terminal::FocusInfo {
+            exe: &exe,
+            focus_class: &focus_class,
+            foreground_class: &foreground_class,
+            uia_class: "",
+            uia_name: "",
+            uia_control_type: "",
+        });
+    };
+    let Ok(element) = u.GetFocusedElement() else {
+        return true;
+    };
+    let Ok(is_pw) = element.CurrentIsPassword() else {
+        return true;
+    };
+    if is_pw.as_bool() {
+        return true;
+    }
+    if !crate::terminal::is_terminal_element(&exe, &focus_class, &foreground_class, &element) {
+        return false;
+    }
+
+    let before = crate::terminal::text_before_caret(&element);
+    match crate::terminal::classify_terminal_text(before.as_deref(), &job.screen, &job.raw) {
+        crate::terminal::TerminalCheck::Echoed => return false,
+        crate::terminal::TerminalCheck::Password => return true,
+        crate::terminal::TerminalCheck::Unverified => {}
+    }
+
+    {
+        let s = lock(mu);
+        let (s, _) = cv
+            .wait_timeout_while(s, Duration::from_millis(30), |s| {
+                !s.stopping && s.wanted == job.key
+            })
+            .unwrap_or_else(|e| e.into_inner());
+        if s.stopping || s.wanted != job.key {
+            return true;
+        }
+    }
+
+    if !(job.from_ime && job.focus == 0) && focused_control().0 != job.focus {
+        return true;
+    }
+    let Ok(element) = u.GetFocusedElement() else {
+        return true;
+    };
+    let Ok(is_pw) = element.CurrentIsPassword() else {
+        return true;
+    };
+    if is_pw.as_bool() {
+        return true;
+    }
+    let before = crate::terminal::text_before_caret(&element);
+    crate::terminal::classify_terminal_text(before.as_deref(), &job.screen, &job.raw)
+        != crate::terminal::TerminalCheck::Echoed
 }
 
 /// The window with the keyboard focus in the foreground application, and its class name.
@@ -449,16 +520,16 @@ fn worker_loop() {
             }
             let Some(job) = job else { continue };
             // Send only the newest request, typed in the control that still has the focus, and
-            // never from a password field (browsers and modern apps report it through UI
-            // Automation; when UI Automation cannot tell, nothing is sent, except from a game's chat,
-            // which UI Automation never sees into).
+            // never from a password field or an unverified/password-prompting terminal (browsers and
+            // modern apps report it through UI Automation; when UI Automation cannot tell, nothing
+            // is sent, except from a game's chat, which UI Automation never sees into).
             // A game answers UI Automation late or never, and has no password field in its chat:
             // asking it would hold every suggestion back.
             let uia_here = if job.game { None } else { uia.as_ref() };
             let current = lock(mu).wanted == job.key
                 && ((job.from_ime && job.focus == 0) || focused_control().0 == job.focus);
-            let password = uia_here.is_some_and(|u| focused_is_password(u).unwrap_or(true));
-            if !current || password {
+            let password = !current || (!job.game && job_is_password(uia_here, &job, mu, cv));
+            if password {
                 lock(mu).latest = Some(Reply { key: job.key, windows: Vec::new(), caret: RECT::default() });
                 let window = popup();
                 if !window.is_invalid() {
@@ -810,13 +881,13 @@ pub(crate) fn test_show(run: &SuggestRun, candidates: &[&str]) {
 }
 
 /// The run changed: ask for suggestions for its chunk, or hide.
-pub fn changed(run: &SuggestRun, game: bool) {
-    changed_inner(run, game, None, false);
+pub fn changed(run: &SuggestRun, game: bool, exe: &str) {
+    changed_inner(run, game, exe, None, false);
 }
 
 /// Suggestion request coming from the in-process TSF IME with optional screen caret rect.
 pub fn changed_from_ime(run: &SuggestRun, game: bool, caret: Option<RECT>) {
-    changed_inner(run, game, caret, true);
+    changed_inner(run, game, "", caret, true);
 }
 
 /// Repositions a visible suggestion popup immediately when the TSF IME reports a fresh caret rect.
@@ -833,7 +904,13 @@ pub fn update_caret(caret: RECT) {
     }
 }
 
-fn changed_inner(run: &SuggestRun, game: bool, ime_caret: Option<RECT>, from_ime: bool) {
+fn changed_inner(
+    run: &SuggestRun,
+    game: bool,
+    exe: &str,
+    ime_caret: Option<RECT>,
+    from_ime: bool,
+) {
     if !run.ends_in_word() {
         hide();
         return;
@@ -847,6 +924,7 @@ fn changed_inner(run: &SuggestRun, game: bool, ime_caret: Option<RECT>, from_ime
         game,
         ime_caret,
         from_ime,
+        exe: exe.to_string(),
     };
     let (mu, cv) = client();
     let mut s = lock(mu);

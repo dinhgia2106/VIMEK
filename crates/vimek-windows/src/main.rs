@@ -19,6 +19,7 @@ mod settings;
 mod state;
 mod suggest;
 mod system;
+mod terminal;
 mod theme;
 mod ui;
 mod update;
