@@ -32,8 +32,11 @@
     <link rel="manifest" href="{{ASSET_PREFIX}}site.webmanifest" />
     <link rel="stylesheet" href="{{ASSET_PREFIX}}styles.css" />
     <script src="{{ASSET_PREFIX}}app.js" defer></script>
+    <script src="{{ASSET_PREFIX}}compat-core.js" defer></script>
+    <script src="{{ASSET_PREFIX}}compat-ui.js" defer></script>
     <title>{{META_TITLE}}</title>
     <script type="application/ld+json">{{JSON_LD}}</script>
+    <script type="application/json" id="compat-i18n">{{COMPAT_I18N_JSON}}</script>
   </head>
   <body data-release-channel="{{RELEASE_CHANNEL_LABEL}}">
     <a class="skip-link" href="#main">{{SKIP_TEXT}}</a>
@@ -90,6 +93,14 @@
               ><span>{{DOWNLOAD_WINDOWS}}</span></a
             >
             <a class="button" href="#ai">{{SEE_HOW}}</a>
+            <button
+              class="button compat-trigger"
+              type="button"
+              id="compat-trigger"
+              aria-controls="compat-panel"
+              aria-expanded="false"
+              hidden
+            >{{CHECK_COMPAT}}</button>
           </div>
           <p class="fine">{{HERO_FINE}}</p>
         </div>
@@ -117,6 +128,113 @@
           </div>
           <figcaption class="demo-keys">{{DEMO_KEYS_HTML}}</figcaption>
         </figure>
+
+        <div
+          class="compat-panel"
+          id="compat-panel"
+          data-worker-src="{{ASSET_PREFIX}}compat-worker.js"
+          role="region"
+          aria-labelledby="compat-title"
+          hidden
+        >
+          <div class="compat-head">
+            <div class="compat-head-text">
+              <h2 id="compat-title">{{COMPAT_TITLE}}</h2>
+              <p>{{COMPAT_SUBTITLE}}</p>
+            </div>
+            <div class="compat-head-actions">
+              <button class="button compat-small" type="button" id="compat-rerun" hidden>{{COMPAT_RERUN}}</button>
+              <button class="button compat-small" type="button" id="compat-stop" hidden>{{COMPAT_STOP}}</button>
+              <button class="button compat-small" type="button" id="compat-close">{{COMPAT_CLOSE}}</button>
+            </div>
+          </div>
+
+          <div class="compat-stages">
+            <section class="compat-stage" id="compat-stage-env" aria-labelledby="compat-step1-heading">
+              <div class="compat-stage-head">
+                <h3 id="compat-step1-heading">{{COMPAT_STEP1_HEADING}}</h3>
+                <span class="compat-pill" id="compat-env-badge" data-tone="neutral">{{COMPAT_STATUS_WAITING}}</span>
+              </div>
+              <dl class="compat-spec-grid">
+                <div>
+                  <dt>{{COMPAT_LABEL_OS}}</dt>
+                  <dd id="compat-spec-os">—</dd>
+                </div>
+                <div>
+                  <dt>{{COMPAT_LABEL_ARCH}}</dt>
+                  <dd id="compat-spec-arch">—</dd>
+                </div>
+                <div>
+                  <dt>{{COMPAT_LABEL_CPU}}</dt>
+                  <dd id="compat-spec-cpu">—</dd>
+                </div>
+                <div>
+                  <dt>{{COMPAT_LABEL_RAM}}</dt>
+                  <dd id="compat-spec-ram">—</dd>
+                </div>
+              </dl>
+              <p class="compat-stage-note" id="compat-env-note"></p>
+            </section>
+
+            <section class="compat-stage" id="compat-stage-bench" aria-labelledby="compat-step2-heading">
+              <div class="compat-stage-head">
+                <h3 id="compat-step2-heading">{{COMPAT_STEP2_HEADING}}</h3>
+                <span class="compat-pill" id="compat-bench-badge" data-tone="neutral">{{COMPAT_STATUS_WAITING}}</span>
+              </div>
+
+              <div class="compat-progress-wrap" id="compat-progress-wrap" hidden>
+                <div
+                  class="compat-progress-track"
+                  role="progressbar"
+                  id="compat-progress-bar"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  aria-valuenow="0"
+                >
+                  <div class="compat-progress-fill" id="compat-progress-fill"></div>
+                </div>
+                <p class="compat-progress-label" id="compat-progress-label" aria-live="polite"></p>
+              </div>
+
+              <div class="compat-skipped" id="compat-skipped" hidden>
+                <p id="compat-skipped-note"></p>
+                <button class="button compat-small" type="button" id="compat-run-anyway">{{COMPAT_RUN_ANYWAY}}</button>
+              </div>
+
+              <div class="compat-metrics" id="compat-metrics" hidden>
+                <article class="compat-metric-card">
+                  <div class="compat-metric-head">
+                    <h4>{{COMPAT_LABEL_REALTIME}}</h4>
+                    <span class="compat-pill" id="compat-realtime-badge" data-tone="neutral"></span>
+                  </div>
+                  <p class="compat-metric-value" id="compat-realtime-primary"></p>
+                  <ul class="compat-metric-list" id="compat-realtime-details"></ul>
+                </article>
+                <article class="compat-metric-card">
+                  <div class="compat-metric-head">
+                    <h4>{{COMPAT_LABEL_IMPACT}}</h4>
+                    <span class="compat-pill" id="compat-impact-badge" data-tone="neutral"></span>
+                  </div>
+                  <p class="compat-metric-value" id="compat-impact-primary"></p>
+                  <ul class="compat-metric-list" id="compat-impact-details"></ul>
+                </article>
+              </div>
+            </section>
+          </div>
+
+          <div class="compat-verdict" id="compat-verdict" data-tone="neutral" aria-live="polite" hidden>
+            <div class="compat-verdict-copy">
+              <span class="compat-pill" id="compat-verdict-badge" data-tone="neutral"></span>
+              <h3 id="compat-verdict-title"></h3>
+              <p id="compat-verdict-body"></p>
+            </div>
+            <div class="compat-verdict-action">
+              <a class="button primary" id="compat-verdict-cta" href="#download"></a>
+            </div>
+          </div>
+
+          <p class="compat-footnote">{{COMPAT_METHODOLOGY_NOTE}}</p>
+        </div>
       </section>
 
       <section class="ai" id="ai">

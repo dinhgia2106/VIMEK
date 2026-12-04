@@ -38,11 +38,196 @@ export const SITE_CONTENT = {
       lead: "Gõ liền không dấu, nhận gợi ý có dấu và tách từ ngay khi gõ — chạy hoàn toàn offline trên máy tính phổ thông. Đầy đủ Telex, VNI, kiểm tra chính tả thông minh và chế độ Game không lỗi W/A/S/D.",
       downloadWindows: "Tải cho Windows",
       seeHow: "Xem ví dụ",
+      checkCompat: "Kiểm tra máy có chạy được không",
       fine: "Windows 10 và 11 · Viết bằng Rust · Miễn phí cho mục đích phi thương mại",
       demoLabel: "Minh hoạ gõ tiếng Việt bằng AI",
       demoTitle: "Không tên — Notepad",
       demoKeysHtml:
         "<kbd>1</kbd>–<kbd>5</kbd> chọn gợi ý (Telex/AI) hoặc <kbd>F1</kbd>–<kbd>F5</kbd> (VNI + AI) · <kbd>Esc</kbd> giữ chữ đã gõ · <kbd>Space</kbd> vẫn là dấu cách",
+    },
+    compat: {
+      title: "Kiểm tra máy có chạy được VIMEK không",
+      subtitle:
+        "Bước 1 kiểm tra hệ điều hành và cấu hình môi trường; bước 2 chạy benchmark giả lập mô hình AI thời gian thực ngay trên trình duyệt để đánh giá tốc độ và mức ảnh hưởng tới các ứng dụng khác.",
+      rerunButton: "Kiểm tra lại",
+      stopButton: "Dừng",
+      closeButton: "Đóng",
+      runBenchmarkAnyway: "Vẫn chạy benchmark CPU",
+      step1Heading: "Bước 1 · Môi trường & hệ điều hành",
+      step2Heading: "Bước 2 · Benchmark giả lập mô hình AI thời gian thực",
+      statusWaiting: "Chờ bước 1",
+      statusChecking: "Đang kiểm tra…",
+      statusRunning: "Đang chạy benchmark…",
+      statusDone: "Hoàn tất",
+      statusSkipped: "Chưa cần chạy",
+      statusStopped: "Đã dừng",
+      statusPass: "Tương thích",
+      statusWarn: "Có lưu ý",
+      statusFail: "Không hỗ trợ",
+      statusError: "Không thể chạy",
+      labelOs: "Hệ điều hành",
+      labelArch: "Kiến trúc CPU",
+      labelCpu: "Luồng CPU",
+      labelRam: "Bộ nhớ RAM",
+      labelRealtime: "Đáp ứng mô hình AI thời gian thực",
+      labelImpact: "Ảnh hưởng tới ứng dụng khác",
+      methodologyNote:
+        "Mô phỏng phép nhân ma trận INT8, cơ chế Attention và giải mã CRF 30×30 trên tối đa 4 luồng (tương ứng cấu trúc OmniIME v5 Max) ngay trong trình duyệt mà không tải gói model 150 MB. Số liệu mang tính ước lượng tham khảo, phụ thuộc vào ứng dụng đang chạy nền, chế độ tiết kiệm pin và giới hạn quyền riêng tư của trình duyệt.",
+      runtime: {
+        osNames: {
+          windows_11: "Windows 11",
+          windows_10: "Windows 10",
+          windows_10_11: "Windows 10 / 11",
+          windows_8_1: "Windows 8.1",
+          windows_8: "Windows 8",
+          windows_7: "Windows 7",
+          windows_legacy: "Windows đời cũ",
+          windows_unknown: "Windows",
+          macos: "macOS",
+          macos_version: "macOS {version}",
+          linux: "Linux",
+          chromeos: "ChromeOS",
+          android: "Android",
+          ios: "iOS / iPadOS",
+          unknown: "Chưa xác định",
+        },
+        archNames: {
+          x64: "64-bit (x64)",
+          x86: "32-bit (x86)",
+          arm64: "ARM64 (64-bit)",
+          arm64_mac: "Apple Silicon (ARM64)",
+          x64_mac: "Intel (x64)",
+          unknown: "Trình duyệt không cung cấp",
+        },
+        cpuValue: "{cores} luồng logic",
+        cpuUnknown: "Trình duyệt ẩn số luồng",
+        ramCappedValue: "≥ {ram} GB (trình duyệt giới hạn báo cáo ở 8 GB)",
+        ramValue: "{ram} GB",
+        ramUnknown: "Trình duyệt không cung cấp (khuyến nghị ≥ 4 GB)",
+        platformNotes: {
+          full_windows_x64:
+            "Đáp ứng đầy đủ yêu cầu cho gói VIMEK Windows x64 (tích hợp sẵn ONNX Runtime và model AI cục bộ).",
+          windows_arm64:
+            "Windows ARM64 có thể chạy gói VIMEK Windows x64 qua lớp giả lập x64 của Windows; hiệu năng AI sẽ thấp hơn máy x64 gốc một chút.",
+          windows_unknown_arch:
+            "Nhận diện là Windows 10/11 nhưng trình duyệt ẩn thông tin 64-bit/32-bit. Hầu hết máy Windows 10/11 hiện nay là 64-bit và chạy được bản x64 kèm AI.",
+          windows_x86:
+            "Windows 32-bit chỉ chạy được bản VIMEK x86 (đầy đủ Telex, VNI, chế độ Game), không kèm gợi ý AI.",
+          windows_legacy:
+            "VIMEK yêu cầu Windows 10 hoặc Windows 11. Windows 7 / 8 / 8.1 không được hỗ trợ chính thức.",
+          macos_arm64:
+            "VIMEK đã có mã nguồn hỗ trợ đầy đủ macOS Apple Silicon (gợi ý AI yêu cầu macOS 14+); hiện trang web này phát hành sẵn gói tải cho Windows, bản macOS có thể tự build theo docs/macos.md.",
+          macos_x64:
+            "VIMEK có mã nguồn hỗ trợ gõ tiếng Việt cho macOS Intel (Telex, VNI, chế độ Game) nhưng không kèm gợi ý AI vì ONNX Runtime 1.24+ đã ngừng hỗ trợ macOS Intel.",
+          macos_legacy:
+            "Gợi ý AI nội bộ trên macOS Apple Silicon yêu cầu macOS 14 trở lên (ONNX Runtime 1.24). Phiên bản macOS hiện tại vẫn tự build được bộ gõ thường (Telex, VNI, chế độ Game) theo docs/macos.md.",
+          macos_unknown_arch:
+            "Trình duyệt trên macOS đang ẩn thông tin chip Apple Silicon / Intel. VIMEK có mã nguồn cho macOS (build từ mã nguồn; gợi ý AI cần Apple Silicon + macOS 14+).",
+          unsupported_os:
+            "VIMEK là bộ gõ dành cho máy tính Windows (và có mã nguồn cho macOS), hiện chưa hỗ trợ hệ điều hành này.",
+        },
+        progress: {
+          step1: "Đang đọc thông tin hệ điều hành, kiến trúc và phần cứng trình duyệt cung cấp…",
+          initWorkers: "Khởi tạo {workers} luồng mô phỏng và vùng nhớ trọng số {mb} MB…",
+          singleThread: "Đo hiệu năng tính toán đơn luồng (INT8 Transformer + CRF)…",
+          baselineFrames: "Đo tốc độ khung hình chuẩn của trình duyệt khi rảnh…",
+          parallelBurst: "Chạy mô phỏng {workers} luồng AI song song & đo độ mượt giao diện ({done}/{total})…",
+          fallbackRun: "Trình duyệt hạn chế Web Worker — đang chạy mô phỏng 1 luồng dự phòng ({done}/{total})…",
+        },
+        skippedNote:
+          "Hệ điều hành hiện tại không chạy gói gợi ý AI Windows x64, nên bỏ qua bước benchmark tự động. Bạn vẫn có thể bấm nút bên dưới để đo thử sức mạnh CPU của máy này.",
+        stoppedNote:
+          "Đã dừng benchmark theo yêu cầu. Bạn có thể bấm Kiểm tra lại hoặc chạy tiếp benchmark bên dưới bất cứ lúc nào.",
+        readyNote:
+          "Đã hoàn tất kiểm tra môi trường ở bước 1. Bấm nút bên dưới khi bạn sẵn sàng chạy benchmark giả lập mô hình AI.",
+        realtimeTiers: {
+          excellent: "Rất mượt (tức thì)",
+          good: "Đáp ứng tốt realtime",
+          borderline: "Chạy được, hơi trễ nhẹ",
+          slow: "Chậm cho gõ realtime",
+        },
+        impactTiers: {
+          low: "Rất ít ảnh hưởng",
+          moderate: "Ảnh hưởng nhẹ",
+          high: "Ảnh hưởng đáng kể",
+        },
+        metrics: {
+          latencyPrimary: "Ước tính ~{ms} ms / lượt gợi ý",
+          latencyDetail: "Độ trễ đỉnh (p95): ~{p95} ms · Mục tiêu realtime mượt: ≤ 145 ms",
+          throughputDetail: "Tốc độ mô phỏng: {mops} MOPS ({workers} luồng · tăng tốc {speedup}× so với 1 luồng)",
+          throughputFallbackDetail: "Tốc độ mô phỏng 1 luồng: {mops} MOPS (chế độ dự phòng không dùng Web Worker)",
+          cpuPrimary: "Ước tính ~{cpu}% CPU khi đang gõ liên tục (0% khi nghỉ)",
+          coresDetail: "Còn dư {free}/{total} luồng CPU cho ứng dụng khác khi AI chạy ({workers} luồng AI)",
+          coresUnknownDetail: "VIMEK dùng tối đa {workers} luồng khi suy luận ngắn và trả tài nguyên ngay sau đó",
+          frameSmoothDetail: "Độ mượt giao diện khi AI chạy nền: rớt {dropped}% khung hình (trễ thêm +{delay} ms ở p95)",
+          frameUnavailableDetail: "Không đo trực tiếp độ rớt khung hình ở chế độ dự phòng 1 luồng",
+          frameHiddenDetail: "Bạn vừa chuyển tab trong lúc đo nên số liệu rớt khung hình bị bỏ qua — hãy giữ tab mở và chạy lại để đo chính xác hơn",
+          ramComfortable: "RAM ước tính cho AI (~400–550 MB) chiếm tỉ lệ rất nhỏ trên máy của bạn",
+          ramModerate: "RAM 4 GB: AI dùng ~400–550 MB, vẫn chạy được nhưng có thể hơi chật khi mở nhiều tab trình duyệt hoặc game",
+          ramTight: "RAM dưới 4 GB: AI dùng ~400–550 MB dễ gây tràn bộ nhớ sang ổ cứng; nên tắt AI và dùng bộ gõ thường (< 30 MB)",
+          ramUnknown: "Ước tính bộ nhớ khi bật AI: ~400–550 MB RAM (khi chỉ gõ Telex/VNI thường: dưới 30 MB)",
+        },
+        verdicts: {
+          optimal: {
+            badge: "Đáp ứng rất tốt",
+            title: "Máy của bạn chạy mượt VIMEK cùng gợi ý AI thời gian thực.",
+            body: "CPU xử lý nhanh trong giới hạn realtime và vẫn còn đủ tài nguyên rảnh cho trình duyệt, ứng dụng văn phòng hoặc game đang mở song song.",
+          },
+          good_with_notes_win: {
+            badge: "Chạy được · Có lưu ý nhỏ",
+            title: "Máy có thể chạy VIMEK kèm gợi ý AI, phù hợp nhất cho làm việc và nhắn tin.",
+            body: "Gợi ý AI vẫn đáp ứng khi gõ thường; nếu chơi game nặng hoặc mở rất nhiều ứng dụng cùng lúc, bạn có thể tắt nhanh gợi ý AI (chuyển sang Telex/VNI) ngay ở khay hệ thống để giữ 0% tải AI.",
+          },
+          good_with_notes_arm64: {
+            badge: "Chạy được qua giả lập x64",
+            title: "Windows ARM64 có thể chạy VIMEK x64 qua giả lập, hiệu năng ở mức đáp ứng được.",
+            body: "Bản Windows x64 chạy qua lớp giả lập x64 của Windows nên độ trễ AI cao hơn máy x64 gốc. Nếu thấy trễ khi gõ nhanh, bạn có thể chuyển sang Telex/VNI thuần bất cứ lúc nào.",
+          },
+          good_with_notes_macos: {
+            badge: "Hỗ trợ qua mã nguồn macOS",
+            title: "Phần cứng máy Mac này đủ sức chạy mô hình AI thời gian thực của VIMEK.",
+            body: "Trang web này hiện đóng gói sẵn bản Windows; bản VIMEK cho macOS (hỗ trợ gợi ý AI cục bộ trên Apple Silicon, macOS 14+) đã có sẵn trong mã nguồn để tự build.",
+          },
+          typing_only_perf: {
+            badge: "Khuyên dùng bộ gõ thường (tắt AI)",
+            title: "Máy chạy rất nhẹ bộ gõ Telex/VNI và chế độ Game, nhưng không nên bật gợi ý AI.",
+            body: "Mô hình AI cục bộ cần nhiều năng lực CPU/RAM hơn mức máy đáp ứng thoải mái nên dễ gây trễ gợi ý hoặc làm chậm ứng dụng khác. Bạn vẫn dùng được đầy đủ bộ gõ Rust (< 30 MB RAM) bằng cách chọn kiểu gõ Telex hoặc VNI.",
+          },
+          typing_only_x86: {
+            badge: "Dùng bản Windows x86",
+            title: "Windows 32-bit chạy được đầy đủ VIMEK x86 (Telex, VNI, chế độ Game).",
+            body: "Gợi ý AI cần hệ điều hành Windows 64-bit và ONNX Runtime x64. Bạn hãy tải bản VIMEK Windows x86 gọn nhẹ, không kèm model AI.",
+          },
+          typing_only_macos_intel: {
+            badge: "macOS Intel (bộ gõ thường từ mã nguồn)",
+            title: "macOS Intel hỗ trợ đầy đủ bộ gõ Rust của VIMEK từ mã nguồn (không kèm AI).",
+            body: "ONNX Runtime 1.24+ đã ngừng hỗ trợ macOS x64 nên bản macOS Intel không đóng gói model AI cục bộ; các tính năng Telex, VNI, InputMethodKit và chế độ Game vẫn hoạt động đầy đủ khi tự build.",
+          },
+          typing_only_macos_legacy: {
+            badge: "macOS cũ hơn 14 (bộ gõ thường từ mã nguồn)",
+            title: "Phiên bản macOS hiện tại chưa đáp ứng yêu cầu macOS 14+ cho gợi ý AI cục bộ.",
+            body: "ONNX Runtime trên macOS Apple Silicon yêu cầu macOS 14 trở lên. Bạn có thể nâng cấp macOS để dùng AI, hoặc tự build bộ gõ thường (Telex, VNI, InputMethodKit, chế độ Game) từ mã nguồn.",
+          },
+          unsupported_legacy_win: {
+            badge: "Chưa hỗ trợ Windows đời cũ",
+            title: "Hệ điều hành Windows hiện tại cũ hơn mức yêu cầu của VIMEK.",
+            body: "VIMEK và ONNX Runtime 1.24 được xây dựng cho Windows 10 và Windows 11. Vui lòng nâng cấp lên Windows 10/11 64-bit để sử dụng đầy đủ tính năng.",
+          },
+          unsupported_os: {
+            badge: "Chưa hỗ trợ hệ điều hành này",
+            title: "Thiết bị này hiện chưa nằm trong danh sách hệ điều hành được VIMEK phát hành.",
+            body: "VIMEK hiện phát hành gói cài cho Windows 10/11 (và có mã nguồn cho macOS). Hãy mở trang này trên máy tính Windows của bạn để kiểm tra và tải về.",
+          },
+        },
+        cta: {
+          windows_x64: "Tải bản Windows x64 (có AI)",
+          windows_x64_no_ai: "Tải bản Windows x64 (dùng Telex/VNI)",
+          windows_x86: "Tải bản Windows x86 (Telex/VNI)",
+          macos_source: "Xem hướng dẫn build macOS",
+          none: "Xem thông tin tải về",
+        },
+        errorRun: "Không thể hoàn tất benchmark trên trình duyệt này. Vui lòng thử lại hoặc tải trực tiếp bên dưới.",
+      },
     },
     ai: {
       title: "Gõ không dấu, chọn câu có dấu.",
@@ -305,11 +490,196 @@ export const SITE_CONTENT = {
       lead: "Type without accents or spaces and get suggestions offline on a regular PC. Written in Rust for Windows 10 and 11 with Telex, VNI, English-safe spellcheck, and WASD-safe Game Mode.",
       downloadWindows: "Download for Windows",
       seeHow: "See an example",
+      checkCompat: "Check if your PC can run it",
       fine: "Windows 10 and 11 · Written in Rust · Free for noncommercial use",
       demoLabel: "AI Vietnamese typing demo",
       demoTitle: "Untitled — Notepad",
       demoKeysHtml:
         "<kbd>1</kbd>–<kbd>5</kbd> pick a suggestion (AI / Telex + AI) or <kbd>F1</kbd>–<kbd>F5</kbd> (VNI + AI) · <kbd>Esc</kbd> keep what you typed · <kbd>Space</kbd> is just a space",
+    },
+    compat: {
+      title: "Check if your PC can run VIMEK",
+      subtitle:
+        "Step 1 inspects your OS and browser-exposed hardware specs; Step 2 runs an in-browser simulated AI benchmark to estimate realtime speed and multitasking impact on other apps.",
+      rerunButton: "Run again",
+      stopButton: "Stop",
+      closeButton: "Close",
+      runBenchmarkAnyway: "Run CPU benchmark anyway",
+      step1Heading: "Step 1 · Environment & OS",
+      step2Heading: "Step 2 · Simulated realtime AI benchmark",
+      statusWaiting: "Waiting for Step 1",
+      statusChecking: "Checking…",
+      statusRunning: "Running benchmark…",
+      statusDone: "Completed",
+      statusSkipped: "Skipped",
+      statusStopped: "Stopped",
+      statusPass: "Compatible",
+      statusWarn: "Note",
+      statusFail: "Unsupported",
+      statusError: "Unable to run",
+      labelOs: "Operating system",
+      labelArch: "CPU architecture",
+      labelCpu: "CPU threads",
+      labelRam: "Memory (RAM)",
+      labelRealtime: "Realtime AI model readiness",
+      labelImpact: "Impact on other apps",
+      methodologyNote:
+        "Simulates INT8 matrix projections, multi-head Attention, and 30×30 CRF decoding across up to 4 threads (modeled on OmniIME v5 Max) right in your browser without downloading the 150 MB model files. Results are reference estimates affected by background apps, power-saving mode, and browser privacy limits.",
+      runtime: {
+        osNames: {
+          windows_11: "Windows 11",
+          windows_10: "Windows 10",
+          windows_10_11: "Windows 10 / 11",
+          windows_8_1: "Windows 8.1",
+          windows_8: "Windows 8",
+          windows_7: "Windows 7",
+          windows_legacy: "Older Windows",
+          windows_unknown: "Windows",
+          macos: "macOS",
+          macos_version: "macOS {version}",
+          linux: "Linux",
+          chromeos: "ChromeOS",
+          android: "Android",
+          ios: "iOS / iPadOS",
+          unknown: "Unknown",
+        },
+        archNames: {
+          x64: "64-bit (x64)",
+          x86: "32-bit (x86)",
+          arm64: "ARM64 (64-bit)",
+          arm64_mac: "Apple Silicon (ARM64)",
+          x64_mac: "Intel (x64)",
+          unknown: "Not exposed by browser",
+        },
+        cpuValue: "{cores} logical threads",
+        cpuUnknown: "Hidden by browser",
+        ramCappedValue: "≥ {ram} GB (browser caps reported RAM at 8 GB)",
+        ramValue: "{ram} GB",
+        ramUnknown: "Not exposed by browser (≥ 4 GB recommended)",
+        platformNotes: {
+          full_windows_x64:
+            "Fully compatible with the official VIMEK Windows x64 package (includes ONNX Runtime and bundled local AI models).",
+          windows_arm64:
+            "Windows ARM64 can run VIMEK Windows x64 via Windows x64 emulation, with slightly higher AI latency than native x64.",
+          windows_unknown_arch:
+            "Detected Windows 10/11, though this browser hides 64-bit vs 32-bit details. Most modern Windows 10/11 PCs are 64-bit and run the x64 AI package.",
+          windows_x86:
+            "32-bit Windows supports VIMEK x86 (full Telex, VNI, and Game Mode), without bundled AI suggestions.",
+          windows_legacy:
+            "VIMEK requires Windows 10 or Windows 11. Windows 7, 8, and 8.1 are not officially supported.",
+          macos_arm64:
+            "VIMEK includes a full macOS Apple Silicon port in source (local ONNX AI requires macOS 14+); this page currently publishes Windows binaries while macOS can be built via docs/macos.md.",
+          macos_x64:
+            "VIMEK supports Vietnamese typing on Intel macOS from source (Telex, VNI, Game Mode), without bundled AI because ONNX Runtime 1.24+ dropped macOS x64.",
+          macos_legacy:
+            "Local ONNX AI on Apple Silicon requires macOS 14 or newer. Older macOS versions can still build VIMEK's core Rust typing engine (Telex, VNI, Game Mode) via docs/macos.md.",
+          macos_unknown_arch:
+            "This browser masks Apple Silicon vs Intel details on macOS. VIMEK has a macOS source port (AI requires Apple Silicon + macOS 14+).",
+          unsupported_os:
+            "VIMEK is a desktop keyboard for Windows (with a macOS source port) and does not currently support this operating system.",
+        },
+        progress: {
+          step1: "Inspecting operating system, architecture, and browser-exposed hardware…",
+          initWorkers: "Initializing {workers} simulation workers and {mb} MB weight slabs…",
+          singleThread: "Measuring single-thread compute throughput (INT8 Transformer + CRF)…",
+          baselineFrames: "Measuring idle browser frame cadence…",
+          parallelBurst: "Running {workers}-thread simulated AI bursts & tracking UI smoothness ({done}/{total})…",
+          fallbackRun: "Web Workers unavailable — running single-thread fallback simulation ({done}/{total})…",
+        },
+        skippedNote:
+          "This platform does not run the Windows x64 AI package, so the automatic benchmark was skipped. You can still run the CPU simulation manually below.",
+        stoppedNote:
+          "Benchmark stopped. You can click Run again or start the CPU simulation below anytime.",
+        readyNote:
+          "Step 1 environment inspection is ready. Click below whenever you want to start the simulated AI benchmark.",
+        realtimeTiers: {
+          excellent: "Very smooth (instant)",
+          good: "Good for realtime",
+          borderline: "Usable, slight delay",
+          slow: "Too slow for realtime",
+        },
+        impactTiers: {
+          low: "Minimal impact",
+          moderate: "Light impact",
+          high: "Noticeable impact",
+        },
+        metrics: {
+          latencyPrimary: "Est. ~{ms} ms per suggestion",
+          latencyDetail: "Peak latency (p95): ~{p95} ms · Smooth realtime target: ≤ 145 ms",
+          throughputDetail: "Simulated throughput: {mops} MOPS ({workers} threads · {speedup}× vs 1 thread)",
+          throughputFallbackDetail: "Single-thread throughput: {mops} MOPS (fallback mode without Web Workers)",
+          cpuPrimary: "Est. ~{cpu}% CPU during active typing (0% while idle)",
+          coresDetail: "{free}/{total} CPU threads remain free for other apps during AI bursts ({workers} AI threads)",
+          coresUnknownDetail: "VIMEK uses up to {workers} threads for brief inference bursts and releases them immediately",
+          frameSmoothDetail: "UI smoothness under AI load: {dropped}% dropped frames (+{delay} ms p95 frame delay)",
+          frameUnavailableDetail: "Direct frame-drop tracking is unavailable in single-thread fallback mode",
+          frameHiddenDetail: "You switched tabs during the test so frame-drop data was omitted — keep this tab open and re-run for full accuracy",
+          ramComfortable: "Estimated AI footprint (~400–550 MB RAM) leaves plenty of headroom on this system",
+          ramModerate: "4 GB RAM: AI uses ~400–550 MB, workable for chat/office but tighter alongside heavy browser tabs or games",
+          ramTight: "Under 4 GB RAM: ~400–550 MB for AI risks paging; recommend disabling AI and using core typing (< 30 MB)",
+          ramUnknown: "Estimated AI memory footprint: ~400–550 MB RAM (core Telex/VNI without AI uses under 30 MB)",
+        },
+        verdicts: {
+          optimal: {
+            badge: "Great fit",
+            title: "Your PC can smoothly run VIMEK with realtime AI suggestions.",
+            body: "Your CPU clears realtime inference targets with comfortable headroom left over for browsers, office apps, or games running side by side.",
+          },
+          good_with_notes_win: {
+            badge: "Compatible · Minor notes",
+            title: "Your PC can run VIMEK with AI suggestions, best suited for everyday typing and chat.",
+            body: "AI suggestions stay responsive during normal typing. When gaming heavily or running demanding apps, you can toggle AI off (Telex/VNI) in one click from the tray.",
+          },
+          good_with_notes_arm64: {
+            badge: "Runs via x64 emulation",
+            title: "Windows ARM64 can run VIMEK x64 under emulation with workable performance.",
+            body: "Running the x64 package via Windows emulation adds some AI latency compared to native x64. You can switch to pure Telex or VNI anytime if you prefer instant zero-AI typing.",
+          },
+          good_with_notes_macos: {
+            badge: "Supported via macOS source",
+            title: "This Mac has plenty of headroom for VIMEK's realtime AI models.",
+            body: "This page publishes Windows packages; VIMEK's native macOS port (with local ONNX AI on Apple Silicon, macOS 14+) is available in the repository to build from source.",
+          },
+          typing_only_perf: {
+            badge: "Best with core typing (AI off)",
+            title: "VIMEK's Rust Telex/VNI keyboard and Game Mode will run lightly, but AI is not recommended.",
+            body: "Local AI inference would add noticeable delay or compete with other open apps on this CPU/RAM. You can still enjoy the full Rust keyboard (< 30 MB RAM) by selecting Telex or VNI mode.",
+          },
+          typing_only_x86: {
+            badge: "Use Windows x86 build",
+            title: "32-bit Windows runs VIMEK x86 with full Telex, VNI, and Game Mode.",
+            body: "Bundled AI suggestions require 64-bit Windows and x64 ONNX Runtime. Download the lightweight Windows x86 package without AI models.",
+          },
+          typing_only_macos_intel: {
+            badge: "Intel macOS (core typing from source)",
+            title: "Intel macOS supports VIMEK's full Rust keyboard from source (without bundled AI).",
+            body: "ONNX Runtime 1.24+ dropped macOS x64 support, so Intel builds do not bundle local AI. Telex, VNI, InputMethodKit, and Game Mode work when built from source.",
+          },
+          typing_only_macos_legacy: {
+            badge: "macOS older than 14 (core typing from source)",
+            title: "This macOS version is below the macOS 14+ requirement for local AI suggestions.",
+            body: "Local ONNX Runtime on Apple Silicon requires macOS 14 or newer. Upgrade macOS for AI suggestions, or build the core Rust typing engine (Telex, VNI, InputMethodKit, Game Mode) from source.",
+          },
+          unsupported_legacy_win: {
+            badge: "Older Windows not supported",
+            title: "This Windows version is older than VIMEK's minimum requirement.",
+            body: "VIMEK and ONNX Runtime 1.24 target Windows 10 and Windows 11. Upgrade to 64-bit Windows 10 or 11 for full support.",
+          },
+          unsupported_os: {
+            badge: "OS not supported",
+            title: "This device's operating system is not currently supported by VIMEK releases.",
+            body: "VIMEK currently ships packages for Windows 10/11 (with a macOS source port). Open this page on your Windows PC to test hardware and download.",
+          },
+        },
+        cta: {
+          windows_x64: "Download Windows x64 (with AI)",
+          windows_x64_no_ai: "Download Windows x64 (use Telex/VNI)",
+          windows_x86: "Download Windows x86 (Telex/VNI)",
+          macos_source: "Read macOS build guide",
+          none: "View download options",
+        },
+        errorRun: "Could not finish the benchmark in this browser. Please try again or download directly below.",
+      },
     },
     ai: {
       title: "Type without accents. Pick the right words.",
