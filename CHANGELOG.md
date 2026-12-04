@@ -1,6 +1,6 @@
 # Changelog
 
-## Chưa phát hành
+## 1.10.1 (2026-12-04)
 
 - Sửa: củng cố cơ chế nhận diện thanh địa chỉ trình duyệt (giữ nguyên ngữ cảnh trang web khi dùng `Ctrl+L`/`Ctrl+E`/`Ctrl+K` trong trình soạn thảo, không xoá nhầm giữa URL khi thiếu thông tin con trỏ UIA, và tránh dò UIA thừa khi không bật sửa lỗi trình duyệt).
 - Sửa: TSF IME (`VIMEK-IME64.dll` / `VIMEK-IME32.dll`) giờ chấp nhận kết nối Named Pipe từ các bản đóng gói `VIMEK64.exe` và `VIMEK32.exe` (thay vì chỉ `VIMEK.exe`), đồng thời loại trừ `VIMEK64.exe` / `VIMEK32.exe` cùng `VIMEK.exe` trong chia sẻ thống kê sử dụng ẩn danh.
