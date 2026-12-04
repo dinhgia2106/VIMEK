@@ -1,6 +1,6 @@
 # Changelog
 
-## Chưa phát hành
+## 1.9.0 (2026-12-04)
 
 - Thêm tuỳ chọn **Kiểu Telex** (`Telex`, `Telex đơn giản 1`, `Telex đơn giản 2`) ngay dưới mục Kiểu gõ trong **Cài đặt > Chung** và menu khay hệ thống khi đang chọn `Telex` hoặc `Telex + AI` (giữ nguyên biến thể đã chọn khi bật/tắt AI).
 - Sửa: trong kiểu gõ Telex chuẩn, bấm hai lần liên tiếp phím ngoặc (`[[`, `]]`, `{{`, `}}`) giờ trả lại đúng một ký tự ngoặc gốc (`[`, `]`, `{`, `}`) thay vì xoá ký tự thừa, đồng thời hỗ trợ gõ tiếp bình thường (`[[[` → `[[`).
