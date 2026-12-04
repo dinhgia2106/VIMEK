@@ -38,12 +38,13 @@
     skippedWrap: document.getElementById("compat-skipped"),
     skippedNote: document.getElementById("compat-skipped-note"),
     metricsWrap: document.getElementById("compat-metrics"),
+    realtimeCard: document.getElementById("compat-realtime-card"),
     realtimeBadge: document.getElementById("compat-realtime-badge"),
     realtimePrimary: document.getElementById("compat-realtime-primary"),
-    realtimeDetails: document.getElementById("compat-realtime-details"),
+    realtimeNote: document.getElementById("compat-realtime-note"),
+    impactCard: document.getElementById("compat-impact-card"),
     impactBadge: document.getElementById("compat-impact-badge"),
-    impactPrimary: document.getElementById("compat-impact-primary"),
-    impactDetails: document.getElementById("compat-impact-details"),
+    impactNote: document.getElementById("compat-impact-note"),
     verdictWrap: document.getElementById("compat-verdict"),
     verdictBadge: document.getElementById("compat-verdict-badge"),
     verdictTitle: document.getElementById("compat-verdict-title"),
@@ -76,15 +77,6 @@
     );
   }
 
-  function formatNumber(n) {
-    const lang = document.documentElement.lang === "en" ? "en-US" : "vi-VN";
-    try {
-      return new Intl.NumberFormat(lang).format(n);
-    } catch {
-      return String(n);
-    }
-  }
-
   function setBadge(el, text, tone) {
     if (!el) return;
     el.textContent = text;
@@ -97,16 +89,6 @@
     els.progressBar.setAttribute("aria-valuenow", String(clamped));
     els.progressFill.style.width = `${clamped}%`;
     if (label !== undefined) els.progressLabel.textContent = label;
-  }
-
-  function setListItems(listEl, items) {
-    listEl.replaceChildren(
-      ...items.map((text) => {
-        const li = document.createElement("li");
-        li.textContent = text;
-        return li;
-      }),
-    );
   }
 
   function wait(ms) {
@@ -320,7 +302,7 @@
     const tone =
       overallStatus === "optimal"
         ? "ok"
-        : overallStatus === "good_with_notes" || overallStatus === "typing_only"
+        : overallStatus === "good_with_notes" || (overallStatus === "typing_only" && key !== "typing_only_perf")
           ? "warn"
           : "bad";
 
@@ -355,69 +337,33 @@
         : result.realtimeTier === "borderline"
           ? "warn"
           : "bad";
+    if (els.realtimeCard) els.realtimeCard.dataset.tone = rtTone;
     setBadge(els.realtimeBadge, i18n.realtimeTiers[result.realtimeTier], rtTone);
     els.realtimePrimary.textContent = format(i18n.metrics.latencyPrimary, {
       ms: result.estimatedLatencyMs,
     });
-
-    const rtItems = [
-      format(i18n.metrics.latencyDetail, { p95: result.estimatedP95LatencyMs }),
-      result.workerMode === "workers"
-        ? format(i18n.metrics.throughputDetail, {
-            mops: formatNumber(result.parallelMops),
-            workers: result.workerCount,
-            speedup: result.parallelSpeedup.toFixed(1),
-          })
-        : format(i18n.metrics.throughputFallbackDetail, {
-            mops: formatNumber(result.singleThreadMops),
-          }),
-    ];
-    setListItems(els.realtimeDetails, rtItems);
+    if (els.realtimeNote) {
+      els.realtimeNote.textContent =
+        (i18n.metrics.realtimeNotes && i18n.metrics.realtimeNotes[result.realtimeTier]) || "";
+    }
 
     const impTone =
       result.impactTier === "low" ? "ok" : result.impactTier === "moderate" ? "warn" : "bad";
+    if (els.impactCard) els.impactCard.dataset.tone = impTone;
     setBadge(els.impactBadge, i18n.impactTiers[result.impactTier], impTone);
-    els.impactPrimary.textContent = format(i18n.metrics.cpuPrimary, {
-      cpu: result.estimatedActiveCpuPct,
-    });
-
-    const impItems = [];
-    if (env.cores !== null && result.freeThreads !== null) {
-      impItems.push(
-        format(i18n.metrics.coresDetail, {
-          free: result.freeThreads,
-          total: env.cores,
-          workers: result.workerCount,
-        }),
-      );
-    } else {
-      impItems.push(format(i18n.metrics.coresUnknownDetail, { workers: result.workerCount }));
+    if (els.impactNote) {
+      els.impactNote.textContent =
+        (i18n.metrics.impactNotes && i18n.metrics.impactNotes[result.impactTier]) || "";
     }
-
-    if (result.tabWasHidden) {
-      impItems.push(i18n.metrics.frameHiddenDetail);
-    } else if (result.hasFrameMetrics) {
-      impItems.push(
-        format(i18n.metrics.frameSmoothDetail, {
-          dropped: result.droppedFramePct,
-          delay: result.addedFrameDelayMs.toFixed(1),
-        }),
-      );
-    } else {
-      impItems.push(i18n.metrics.frameUnavailableDetail);
-    }
-
-    if (result.ramTier === "comfortable") impItems.push(i18n.metrics.ramComfortable);
-    else if (result.ramTier === "moderate") impItems.push(i18n.metrics.ramModerate);
-    else if (result.ramTier === "tight") impItems.push(i18n.metrics.ramTight);
-    else impItems.push(i18n.metrics.ramUnknown);
-
-    setListItems(els.impactDetails, impItems);
 
     els.progressWrap.hidden = true;
     els.skippedWrap.hidden = true;
     els.metricsWrap.hidden = false;
-    setBadge(els.benchBadge, i18n.status.done, rtTone === "bad" || impTone === "bad" ? "bad" : rtTone === "warn" || impTone === "warn" ? "warn" : "ok");
+    setBadge(
+      els.benchBadge,
+      i18n.status.done,
+      rtTone === "bad" || impTone === "bad" ? "bad" : rtTone === "warn" || impTone === "warn" ? "warn" : "ok",
+    );
 
     renderVerdict(env, result.overallStatus, result.recommendation);
   }

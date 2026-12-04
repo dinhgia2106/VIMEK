@@ -21,8 +21,8 @@
   // Each linear layer does seq * dOut * dIn multiply-adds (= 2 ops per MAC).
   const UNIT_LINEAR_OPS = UNIT_LAYERS * UNIT_SEQ_LEN * UNIT_D_OUT * UNIT_D_IN * 2; // 4,194,304 ops
   const TOTAL_BURST_UNITS = 64; // Divisible cleanly by 1, 2, 4; ~268.4M INT8 ops per simulated burst
-  const TYPING_BURST_INTERVAL_MS = 350; // Fast continuous typing cadence (~3 suggestions/sec while typing)
-  const BASE_NATIVE_OVERHEAD_MS = 8; // Tokenization, lattice decoding, ORT dispatch floor
+  const TYPING_BURST_INTERVAL_MS = 450; // Realistic active typing suggestion cadence (~2.2 bursts/sec; 0% idle)
+  const BASE_NATIVE_OVERHEAD_MS = 6; // Tokenization, lattice decoding, ORT dispatch floor
 
   // Minimal valid WebAssembly module containing a v128.const SIMD128 instruction.
   // Used with WebAssembly.validate() to detect 128-bit SIMD vector support without executing code.
@@ -473,13 +473,13 @@
       finitePositive(m.parallelMops, totalBurstOps / (parallelBurstMs / 1000) / 1e6),
     );
 
-    // Calibrate simulated scalar JS burst time to native ONNX Runtime (INT8 MLAS AVX2/NEON).
-    let archMultiplier = 0.95;
+    // Calibrate browser scalar JS burst time to native ONNX Runtime (INT8 MLAS AVX2/NEON).
+    let archMultiplier = 0.65;
     if (e.platformSupport === "windows_arm64") {
       // VIMEK Windows x64 runs under Prism x64 emulation on Windows ARM64.
-      archMultiplier = 1.35;
+      archMultiplier = 0.95;
     } else if (e.browserCapabilities && !e.browserCapabilities.wasmSimd) {
-      archMultiplier = 1.12;
+      archMultiplier = 0.78;
     }
 
     // If we had to fall back to 1 thread on the main thread, conservatively estimate multi-thread
@@ -503,9 +503,9 @@
     );
 
     let realtimeTier = "slow";
-    if (estimatedLatencyMs <= 80) realtimeTier = "excellent";
-    else if (estimatedLatencyMs <= 145) realtimeTier = "good";
-    else if (estimatedLatencyMs <= 240) realtimeTier = "borderline";
+    if (estimatedLatencyMs <= 90) realtimeTier = "excellent";
+    else if (estimatedLatencyMs <= 165) realtimeTier = "good";
+    else if (estimatedLatencyMs <= 320) realtimeTier = "borderline";
 
     // Multitasking / other-apps impact calculation.
     const envCores = normalizePositiveNumber(e.cores);
@@ -548,24 +548,24 @@
       else ramTier = "tight";
     }
 
-    const frameJankLow =
-      !hasFrameMetrics || (droppedFramePct <= 10 && addedFrameDelayMs <= 12);
-    const frameJankModerate =
-      !hasFrameMetrics || (droppedFramePct <= 28 && addedFrameDelayMs <= 30);
+    // Browser rAF timing is noisy on VRR / high-refresh displays and DOM updates, so only treat
+    // severe UI freezes on low-core systems (<= 4 threads) as a multitasking penalty.
+    const severeUiFreeze =
+      hasFrameMetrics &&
+      (envCores === null || envCores <= 4) &&
+      addedFrameDelayMs >= 80 &&
+      droppedFramePct >= 60;
 
     let impactTier = "high";
-    if (ramTier === "tight") {
+    if (ramTier === "tight" || severeUiFreeze) {
       impactTier = "high";
     } else if (
-      estimatedActiveCpuPct <= 20 &&
-      (freeThreads === null || freeThreads >= 2) &&
-      frameJankLow
+      estimatedActiveCpuPct <= 35 &&
+      (envCores === null || envCores >= 4) &&
+      ramTier !== "moderate"
     ) {
       impactTier = "low";
-    } else if (
-      estimatedActiveCpuPct <= 48 &&
-      frameJankModerate
-    ) {
+    } else if (estimatedActiveCpuPct <= 65) {
       impactTier = "moderate";
     }
 
@@ -584,11 +584,9 @@
       ) {
         overallStatus = "typing_only";
       } else if (
-        platformSupport === "full_windows_x64" &&
-        !m.tabWasHidden &&
+        platformSupport !== "windows_arm64" &&
         (realtimeTier === "excellent" || realtimeTier === "good") &&
-        impactTier === "low" &&
-        ramTier !== "moderate"
+        impactTier === "low"
       ) {
         overallStatus = "optimal";
       } else {

@@ -336,12 +336,41 @@ describe("worker message protocol", () => {
 });
 
 describe("benchmark evaluation", () => {
-  for (const [burst, tier] of [[30, "excellent"], [110, "good"], [190, "borderline"], [400, "slow"]]) {
+  test("calibration uses the relaxed typing cadence", () => {
+    assert.equal(compat.TYPING_BURST_INTERVAL_MS, 450);
+  });
+
+  for (const [name, probe, latency, p95] of [
+    ["native SIMD", windowsProbe(), 71, 136],
+    ["without SIMD", windowsProbe({ hasWasmSimd: false }), 84, 162],
+    ["Windows ARM64", windowsProbe({ userAgent: "Windows NT 10.0; ARM64" }), 101, 196],
+    ["Windows ARM64 without SIMD", windowsProbe({ userAgent: "Windows NT 10.0; ARM64", hasWasmSimd: false }), 101, 196],
+  ]) {
+    test(`${name} applies the specified latency calibration and overhead`, () => {
+      const result = compat.evaluateBenchmark(compat.detectEnvironment(probe), metrics({ parallelBurstMs: 100, parallelP95Ms: 200 }));
+      assert.equal(result.estimatedLatencyMs, latency);
+      assert.equal(result.estimatedP95LatencyMs, p95);
+    });
+  }
+
+  for (const [burst, tier] of [[30, "excellent"], [160, "good"], [350, "borderline"], [600, "slow"]]) {
     test(`representative ${burst} ms workload is ${tier}`, () => {
       const result = compat.evaluateBenchmark(compat.detectEnvironment(windowsProbe()), metrics({ parallelBurstMs: burst, parallelP95Ms: burst }));
       assert.equal(result.realtimeTier, tier);
       assertFiniteNumbers(result);
       assert.ok(result.estimatedP95LatencyMs >= result.estimatedLatencyMs);
+    });
+  }
+
+  for (const [burst, latency, tier] of [
+    [129, 90, "excellent"], [130, 91, "good"],
+    [245, 165, "good"], [246, 166, "borderline"],
+    [483, 320, "borderline"], [484, 321, "slow"],
+  ]) {
+    test(`native latency ${latency} ms falls on the ${tier} side of the tier boundary`, () => {
+      const result = compat.evaluateBenchmark(compat.detectEnvironment(windowsProbe()), metrics({ parallelBurstMs: burst, parallelP95Ms: burst }));
+      assert.equal(result.estimatedLatencyMs, latency);
+      assert.equal(result.realtimeTier, tier);
     });
   }
 
@@ -361,8 +390,10 @@ describe("benchmark evaluation", () => {
   for (const [name, probe, raw, impact, status, recommendation] of [
     ["fast Windows x64", windowsProbe(), metrics(), "low", "optimal", "windows_x64"],
     ["Firefox with hidden RAM", windowsProbe({ userAgent: "Windows NT 10.0; Win64; x64; Firefox/140.0", deviceMemory: undefined }), metrics(), "low", "optimal", "windows_x64"],
-    ["limited CPU headroom", windowsProbe({ hardwareConcurrency: 4 }), metrics({ parallelBurstMs: 110, parallelP95Ms: 120 }), "moderate", "good_with_notes", "windows_x64"],
-    ["slow CPU", windowsProbe(), metrics({ parallelBurstMs: 500, parallelP95Ms: 550 }), "high", "typing_only", "windows_x64_no_ai"],
+    ["limited CPU headroom", windowsProbe({ hardwareConcurrency: 4 }), metrics({ parallelBurstMs: 240, parallelP95Ms: 250 }), "moderate", "good_with_notes", "windows_x64"],
+    ["slow CPU", windowsProbe(), metrics({ parallelBurstMs: 500, parallelP95Ms: 550 }), "moderate", "typing_only", "windows_x64_no_ai"],
+    ["unknown Windows architecture", windowsProbe({ userAgent: "Windows NT 10.0" }), metrics(), "low", "optimal", "windows_x64"],
+    ["borderline latency with CPU headroom", windowsProbe(), metrics({ parallelBurstMs: 350, parallelP95Ms: 370 }), "low", "good_with_notes", "windows_x64"],
     ["Windows x86", windowsProbe({ userAgent: "Windows NT 10.0; Win32" }), metrics(), "low", "typing_only", "windows_x86"],
     ["Apple Silicon", macProbe({ gpuRenderer: "Apple M2", deviceMemory: 8 }), metrics(), "low", "good_with_notes", "macos_source"],
     ["Intel Mac", macProbe({ gpuRenderer: "Intel Iris", deviceMemory: 8 }), metrics(), "low", "typing_only", "macos_source"],
@@ -385,12 +416,12 @@ describe("benchmark evaluation", () => {
     assert.equal(arm.recommendation, "windows_x64");
   });
 
-  test("a hidden tab discards unreliable frame measurements", () => {
+  test("a hidden tab discards frame measurements while preserving a fast desktop's optimal verdict", () => {
     const result = compat.evaluateBenchmark(compat.detectEnvironment(windowsProbe()), metrics({ tabWasHidden: true, droppedFrameRate: 1, loadedP95FrameMs: 1000 }));
     assert.equal(result.hasFrameMetrics, false);
     assert.equal(result.droppedFramePct, null);
     assert.equal(result.addedFrameDelayMs, null);
-    assert.equal(result.overallStatus, "good_with_notes");
+    assert.equal(result.overallStatus, "optimal");
     assert.equal(result.recommendation, "windows_x64");
   });
 
@@ -425,17 +456,87 @@ describe("benchmark evaluation", () => {
     assert.equal(results[2].estimatedLatencyMs, results[3].estimatedLatencyMs);
   });
 
-  for (const [name, raw] of [
-    ["high frame drop", { droppedFrameRate: 0.75 }],
-    ["high frame delay", { loadedP95FrameMs: 100 }],
+  test("a 12-thread Windows 11 desktop stays green despite high-refresh rAF noise", () => {
+    const env = compat.detectEnvironment(windowsProbe({
+      hardwareConcurrency: 12, deviceMemory: 32,
+      userAgentData: { platform: "Windows", platformVersion: "13.0", architecture: "x86", bitness: "64" },
+    }));
+    assert.equal(env.osVersionCode, "11");
+    assert.equal(env.cores, 12);
+    assert.equal(env.ramGb, 32);
+    const result = compat.evaluateBenchmark(env, metrics({
+      parallelBurstMs: 61, parallelP95Ms: 70,
+      baselineFrameMs: 17, loadedP95FrameMs: 42, droppedFrameRate: 0.47,
+    }));
+    assert.equal(result.hasFrameMetrics, true);
+    assert.equal(result.addedFrameDelayMs, 25);
+    assert.equal(result.droppedFramePct, 47);
+    assert.equal(result.estimatedLatencyMs, 46);
+    assert.equal(result.realtimeTier, "excellent");
+    assert.equal(result.impactTier, "low");
+    assert.equal(result.overallStatus, "optimal");
+    assert.equal(result.recommendation, "windows_x64");
+  });
+
+  for (const [cores, impact, status] of [
+    [undefined, "high", "typing_only"], [1, "high", "typing_only"],
+    [2, "high", "typing_only"], [4, "high", "typing_only"],
+    [5, "low", "optimal"], [8, "low", "optimal"], [12, "low", "optimal"],
   ]) {
-    test(`${name} worsens multitasking despite fast CPU`, () => {
-      const env = compat.detectEnvironment(windowsProbe());
-      assert.equal(compat.evaluateBenchmark(env, metrics()).impactTier, "low");
-      const result = compat.evaluateBenchmark(env, metrics(raw));
+    test(`severe frame freezes with ${String(cores)} cores yield ${impact} impact`, () => {
+      const result = compat.evaluateBenchmark(
+        compat.detectEnvironment(windowsProbe({ hardwareConcurrency: cores })),
+        metrics({ baselineFrameMs: 16, loadedP95FrameMs: 96, droppedFrameRate: 0.6 }),
+      );
       assert.equal(result.hasFrameMetrics, true);
-      assert.equal(result.impactTier, "high");
-      assert.equal(result.overallStatus, "typing_only");
+      assert.equal(result.addedFrameDelayMs, 80);
+      assert.equal(result.droppedFramePct, 60);
+      assert.equal(result.impactTier, impact);
+      assert.equal(result.overallStatus, status);
+    });
+  }
+
+  for (const [name, raw] of [
+    ["drops below the severe threshold", { loadedP95FrameMs: 96, droppedFrameRate: 0.59 }],
+    ["delay below the severe threshold", { loadedP95FrameMs: 95.9, droppedFrameRate: 0.6 }],
+    ["missing frame baseline", { baselineFrameMs: undefined, loadedP95FrameMs: 100, droppedFrameRate: 1 }],
+    ["hidden tab", { tabWasHidden: true, loadedP95FrameMs: 100, droppedFrameRate: 1 }],
+  ]) {
+    test(`a four-thread PC avoids the freeze penalty for ${name}`, () => {
+      const result = compat.evaluateBenchmark(
+        compat.detectEnvironment(windowsProbe({ hardwareConcurrency: 4 })),
+        metrics({ baselineFrameMs: 16, ...raw }),
+      );
+      assert.equal(result.impactTier, "low");
+      assert.equal(result.overallStatus, "optimal");
+    });
+  }
+
+  for (const [burst, cpuPct, impact] of [[230, 35, "low"], [240, 36, "moderate"], [440, 65, "moderate"], [450, 66, "high"]]) {
+    test(`${cpuPct}% active CPU belongs to the ${impact} impact tier`, () => {
+      const result = compat.evaluateBenchmark(
+        compat.detectEnvironment(windowsProbe({ hardwareConcurrency: 4 })),
+        metrics({ parallelBurstMs: burst, parallelP95Ms: burst }),
+      );
+      assert.equal(result.estimatedActiveCpuPct, cpuPct);
+      assert.equal(result.impactTier, impact);
+      if (impact === "high") {
+        assert.equal(result.overallStatus, "typing_only");
+        assert.equal(result.recommendation, "windows_x64_no_ai");
+      }
+    });
+  }
+
+  for (const [cores, memory, impact] of [
+    [undefined, 8, "low"], [2, 8, "moderate"], [3, 8, "moderate"], [4, 8, "low"],
+    [12, 4, "moderate"], [12, undefined, "low"], [12, 2, "high"],
+  ]) {
+    test(`fast CPU impact with ${String(cores)} cores and ${String(memory)} GB RAM is ${impact}`, () => {
+      const result = compat.evaluateBenchmark(
+        compat.detectEnvironment(windowsProbe({ hardwareConcurrency: cores, deviceMemory: memory })), metrics(),
+      );
+      assert.ok(result.estimatedActiveCpuPct <= 35);
+      assert.equal(result.impactTier, impact);
     });
   }
 
@@ -444,7 +545,7 @@ describe("benchmark evaluation", () => {
     assert.equal(result.hasFrameMetrics, true);
     assert.equal(result.addedFrameDelayMs, 10);
     assert.equal(result.droppedFramePct, 15);
-    assert.equal(result.impactTier, "moderate");
+    assert.equal(result.impactTier, "low");
   });
 
   for (const [name, raw] of [["missing", undefined], ["null", null], ["empty", {}], ["non-object", "malformed"]]) {
@@ -549,7 +650,7 @@ const REQUIRED_RUNTIME_KEYS = {
   progress: ["step1", "initWorkers", "singleThread", "baselineFrames", "parallelBurst", "fallbackRun"],
   realtimeTiers: ["excellent", "good", "borderline", "slow"],
   impactTiers: ["low", "moderate", "high"],
-  metrics: ["latencyPrimary", "latencyDetail", "throughputDetail", "throughputFallbackDetail", "cpuPrimary", "coresDetail", "coresUnknownDetail", "frameSmoothDetail", "frameUnavailableDetail", "frameHiddenDetail", "ramComfortable", "ramModerate", "ramTight", "ramUnknown"],
+  metrics: ["latencyPrimary", "realtimeNotes", "impactNotes"],
   verdicts: ["optimal", "good_with_notes_win", "good_with_notes_arm64", "good_with_notes_macos", "typing_only_perf", "typing_only_x86", "typing_only_macos_intel", "typing_only_macos_legacy", "unsupported_legacy_win", "unsupported_os"],
   cta: ["windows_x64", "windows_x64_no_ai", "windows_x86", "macos_source", "none"],
 };
@@ -644,6 +745,14 @@ describe("website compatibility integration", () => {
           assert.ok(Object.hasOwn(translations[key], subkey), `${key}.${subkey} is required`);
         }
       }
+      assert.deepEqual(Object.keys(translations.metrics).sort(), ["impactNotes", "latencyPrimary", "realtimeNotes"]);
+      for (const [group, tiers] of [["realtimeNotes", REQUIRED_RUNTIME_KEYS.realtimeTiers], ["impactNotes", REQUIRED_RUNTIME_KEYS.impactTiers]]) {
+        assert.deepEqual(Object.keys(translations.metrics[group]).sort(), [...tiers].sort(), `metrics.${group} must cover every tier`);
+        for (const tier of tiers) {
+          assert.equal(typeof translations.metrics[group][tier], "string");
+          assert.ok(translations.metrics[group][tier].trim());
+        }
+      }
       for (const verdict of REQUIRED_RUNTIME_KEYS.verdicts) {
         for (const field of ["badge", "title", "body"]) {
           const copy = translations.verdicts[verdict]?.[field];
@@ -654,6 +763,31 @@ describe("website compatibility integration", () => {
       for (const key of ["cpuValue", "cpuUnknown", "ramCappedValue", "ramValue", "ramUnknown", "skippedNote", "stoppedNote", "readyNote", "errorRun"]) {
         assert.equal(typeof translations[key], "string", `${key} is required`);
         assert.ok(translations[key].trim());
+      }
+    });
+
+    test(`${file} presents two simple indicator cards and only one latency value`, () => {
+      const { elements } = pages.get(file);
+      const metrics = requiredElement(elements, "compat-metrics");
+      const realtimeCard = requiredElement(elements, "compat-realtime-card");
+      const impactCard = requiredElement(elements, "compat-impact-card");
+      for (const card of [realtimeCard, impactCard]) {
+        assert.ok(card.ancestors.includes(metrics));
+        assert.ok(hasClass(card, "compat-metric-card"));
+        assert.equal(card.attrs["data-tone"], "neutral");
+      }
+      for (const [id, card] of [
+        ["compat-realtime-badge", realtimeCard], ["compat-realtime-primary", realtimeCard],
+        ["compat-realtime-note", realtimeCard], ["compat-impact-badge", impactCard], ["compat-impact-note", impactCard],
+      ]) {
+        assert.ok(requiredElement(elements, id).ancestors.includes(card), `${id} must belong to its card`);
+      }
+      const descendants = elements.filter((element) => element.ancestors.includes(metrics));
+      assert.deepEqual(descendants.filter((element) => hasClass(element, "compat-metric-value")).map((element) => element.attrs.id), ["compat-realtime-primary"]);
+      assert.equal(descendants.filter((element) => hasClass(element, "compat-metric-card")).length, 2);
+      assert.equal(descendants.some((element) => element.tag === "ul" || element.tag === "ol"), false);
+      for (const id of ["compat-realtime-details", "compat-impact-primary", "compat-impact-details"]) {
+        assert.equal(elements.some((element) => element.attrs.id === id), false, `${id} must be removed`);
       }
     });
   }
@@ -699,7 +833,7 @@ function eventTarget() {
   };
 }
 
-function uiSandbox(html, { hash = "", holdInit = false, workerThrows = false, highEntropy } = {}) {
+function uiSandbox(html, { hash = "", holdInit = false, workerThrows = false, highEntropy, probe = {}, benchmarkMetrics } = {}) {
   let now = 0;
   let nextTimerId = 1;
   const tasks = new Map();
@@ -785,11 +919,13 @@ function uiSandbox(html, { hash = "", holdInit = false, workerThrows = false, hi
       return state.seed + start + units + 1;
     },
     evaluateBenchmark(env, raw) {
-      evaluations.push({ ...raw });
-      return compat.evaluateBenchmark(env, raw);
+      // Inject sample timings for rendering tests without depending on fake-clock speeds.
+      const samples = { ...raw, ...benchmarkMetrics };
+      evaluations.push(samples);
+      return compat.evaluateBenchmark(env, samples);
     },
   };
-  const navigator = windowsProbe({ platform: "Win32" });
+  const navigator = windowsProbe({ platform: "Win32", ...probe });
   if (highEntropy) {
     navigator.userAgentData = { platform: "Windows", getHighEntropyValues: () => highEntropy };
   }
@@ -906,13 +1042,53 @@ describe("compatibility UI runner", () => {
     assert.equal(runner.evaluations[0].workerMode, "main-thread-fallback");
     assert.equal(runner.get("bench-badge").textContent, runner.i18n.status.done);
     assert.ok(runner.get("realtime-primary").textContent.trim());
-    assert.ok(runner.get("realtime-details").children.length > 0);
+    assert.ok(runner.get("realtime-note").textContent.trim());
+    assert.ok(runner.get("impact-note").textContent.trim());
+    assert.equal(runner.get("realtime-card").dataset.tone, "ok");
+    assert.equal(runner.get("impact-card").dataset.tone, "ok");
     assert.equal(runner.get("verdict").hidden, false);
     assert.ok(runner.get("verdict-title").textContent.trim());
     assert.ok(runner.get("verdict-body").textContent.trim());
     assert.ok(runner.get("verdict-cta").getAttribute("href"));
     await runner.runUntilIdle();
   });
+
+  for (const fixture of [
+    { name: "noisy high-refresh desktop", cores: 12, ram: 32, burst: 61, latency: 46, realtime: "excellent", impact: "low", realtimeTone: "ok", impactTone: "ok" },
+    { name: "good latency with moderate RAM", cores: 8, ram: 4, burst: 200, latency: 136, realtime: "good", impact: "moderate", realtimeTone: "ok", impactTone: "warn" },
+    { name: "borderline latency", cores: 8, ram: 8, burst: 350, latency: 234, realtime: "borderline", impact: "low", realtimeTone: "warn", impactTone: "ok" },
+    { name: "slow latency with tight RAM", cores: 8, ram: 2, burst: 500, latency: 331, realtime: "slow", impact: "high", realtimeTone: "bad", impactTone: "bad" },
+  ]) {
+    test(`${fixture.name} renders latency, matching notes, and the correct indicator colors`, async (t) => {
+      const runner = harness(t, {
+        probe: { hardwareConcurrency: fixture.cores, deviceMemory: fixture.ram },
+        benchmarkMetrics: metrics({
+          parallelBurstMs: fixture.burst, parallelP95Ms: fixture.burst,
+          baselineFrameMs: 17, loadedP95FrameMs: 42, droppedFrameRate: 0.47,
+        }),
+      });
+      runner.boot();
+      runner.get("trigger").click();
+      await runner.runUntil(() => !runner.get("metrics").hidden, "simplified metrics are rendered");
+      const copy = runner.i18n;
+      assert.equal(runner.get("realtime-primary").textContent, copy.metrics.latencyPrimary.replace("{ms}", String(fixture.latency)));
+      assert.equal(runner.get("realtime-badge").textContent, copy.realtimeTiers[fixture.realtime]);
+      assert.equal(runner.get("realtime-card").dataset.tone, fixture.realtimeTone);
+      assert.equal(runner.get("realtime-badge").dataset.tone, fixture.realtimeTone);
+      assert.equal(runner.get("realtime-note").textContent, copy.metrics.realtimeNotes[fixture.realtime]);
+      assert.equal(runner.get("impact-badge").textContent, copy.impactTiers[fixture.impact]);
+      assert.equal(runner.get("impact-card").dataset.tone, fixture.impactTone);
+      assert.equal(runner.get("impact-badge").dataset.tone, fixture.impactTone);
+      assert.equal(runner.get("impact-note").textContent, copy.metrics.impactNotes[fixture.impact]);
+      if (fixture.name === "noisy high-refresh desktop") {
+        assert.equal(runner.get("verdict-badge").textContent, copy.verdicts.optimal.badge);
+        assert.equal(runner.get("verdict").dataset.tone, "ok");
+      }
+      await runner.runUntilIdle();
+      assert.ok(runner.workers.length > 0);
+      assert.ok(runner.workers.every((worker) => worker.terminated));
+    });
+  }
 
   test("Stop during Step 1 stops both badges and focuses Rerun despite a late probe", async (t) => {
     let resolveProbe;

@@ -1,9 +1,5 @@
 # Changelog
 
-## Chưa phát hành
-
-- Trang web giới thiệu: thêm mục kiểm tra tương thích ngay đầu trang (cạnh nút tải và xem ví dụ) gồm 2 bước — kiểm tra hệ điều hành/môi trường và chạy benchmark giả lập mô hình AI thời gian thực bằng Web Worker ngay trên trình duyệt để ước lượng độ trễ suy luận lẫn mức ảnh hưởng tới các ứng dụng đang chạy song song.
-
 ## 1.11.0 (2026-12-04)
 
 - Thêm bản **VIMEK đầy đủ tính năng cho macOS** (`crates/vimek-macos`, `crates/vimek-macos-ime`) chia sẻ chung lõi gõ `vimek-core`, gợi ý AI `vimek-onnx`, thống kê ẩn danh `vimek-insights` và Bảng điều khiển 6 trang (`crates/vimek-desktop`) với Windows:

@@ -568,11 +568,20 @@ h1 {
 .compat-metric-card {
   display: grid;
   align-content: start;
-  gap: 10px;
+  gap: 8px;
   padding: 16px 18px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface);
+}
+.compat-metric-card[data-tone="ok"] {
+  border-color: color-mix(in srgb, var(--ok) 35%, var(--line));
+}
+.compat-metric-card[data-tone="warn"] {
+  border-color: color-mix(in srgb, var(--warn) 35%, var(--line));
+}
+.compat-metric-card[data-tone="bad"] {
+  border-color: color-mix(in srgb, var(--bad) 35%, var(--line));
 }
 .compat-metric-head {
   display: flex;
@@ -588,15 +597,12 @@ h1 {
 }
 .compat-metric-value {
   font-family: var(--mono);
-  font-size: 15px;
-  font-weight: 650;
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 700;
   color: var(--ink);
 }
-.compat-metric-list {
-  display: grid;
-  gap: 5px;
-  margin: 0;
-  padding-left: 18px;
+.compat-metric-note {
   color: var(--muted);
   font-size: 14px;
 }

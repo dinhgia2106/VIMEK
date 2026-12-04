@@ -49,8 +49,8 @@ Từ 1.0.0:
 
 Quy trình phát hành:
 
-1. Trong lúc làm, ghi thay đổi vào mục `## Chưa phát hành` ở đầu [CHANGELOG](CHANGELOG.md)
-   và cập nhật [release notes](.github/release-notes.md) nếu cần.
+1. Trong lúc làm, ghi thay đổi của ứng dụng vào mục `## Chưa phát hành` ở đầu [CHANGELOG](CHANGELOG.md)
+   (các cập nhật chỉ thuộc website không ghi vào CHANGELOG) và cập nhật [release notes](.github/release-notes.md) nếu cần.
 2. Chọn số theo quy tắc trên rồi chạy `node scripts/set-version.mjs X.Y.Z`. Script đặt số ở
    mọi nơi (Cargo, tài nguyên và manifest Windows, script đóng gói) và đổi
    `## Chưa phát hành` thành `## X.Y.Z (ngày)`.
