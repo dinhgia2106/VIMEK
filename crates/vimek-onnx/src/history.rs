@@ -13,7 +13,6 @@ const MAX_ENTRIES: usize = 5000;
 const MAX_UNIGRAMS: usize = 8000;
 const MAX_BIGRAMS: usize = 12000;
 const MAX_TRIGRAMS: usize = 12000;
-const OFFENSIVE: &[&str] = &["đĩ", "đéo", "địt", "lồn", "cặc", "buồi"];
 const NOISE_SUBS: &[&str] = &["://", "@", "\\", "http", "www."];
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -109,10 +108,43 @@ fn tail_words(ctx_key: &str, n: usize) -> String {
 }
 
 fn is_learnable_word(w: &str) -> bool {
-    !w.is_empty()
-        && w.chars().count() <= 24
-        && !OFFENSIVE.contains(&w)
-        && text::valid_syllable(w)
+    !w.is_empty() && w.chars().count() <= 24 && text::valid_syllable(w)
+}
+
+fn is_geminate_elision(source: &str, candidate: &str) -> bool {
+    let cand_folded = text::key(candidate, false);
+    let words: Vec<String> = text::words(&cand_folded)
+        .into_iter()
+        .map(text::strip)
+        .collect();
+    let src_len = source.chars().count();
+    if words.len() < 2 || !(4..=128).contains(&src_len) {
+        return false;
+    }
+    let plain: String = words.concat();
+    let p_chars: Vec<char> = plain.chars().collect();
+    if p_chars.len() != src_len + 1 {
+        return false;
+    }
+    let mut pos = 0;
+    for w in &words[..words.len() - 1] {
+        pos += w.chars().count();
+        if pos > 0
+            && pos < p_chars.len()
+            && p_chars[pos - 1] == p_chars[pos]
+            && p_chars[pos].is_ascii_lowercase()
+            && !matches!(p_chars[pos], 'a' | 'e' | 'i' | 'o' | 'u' | 'y')
+        {
+            let elided: String = p_chars[..pos]
+                .iter()
+                .chain(&p_chars[pos + 1..])
+                .collect();
+            if elided == source {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 fn validate(context: &str, raw: &str, candidate: &str) -> Result<()> {
@@ -131,8 +163,10 @@ fn validate(context: &str, raw: &str, candidate: &str) -> Result<()> {
             && candidate.chars().all(|c| c as u32 >= 32),
         "selection must contain visible text"
     );
+    let source = text::key(&text::strip(raw), true);
+    let plain = text::key(&text::strip(candidate), true);
     ensure!(
-        text::key(&text::strip(raw), true) == text::key(&text::strip(candidate), true),
+        source == plain || is_geminate_elision(&source, candidate),
         "selected candidate does not match raw keys"
     );
     Ok(())
@@ -258,28 +292,26 @@ impl History {
         }
         trim_map(&mut trigrams, MAX_TRIGRAMS);
 
-        let entries = (|| -> Result<Vec<Entry>> {
-            let mut out: Vec<Entry> = Vec::new();
-            let start = doc.entries.len().saturating_sub(MAX_ENTRIES);
-            for mut e in doc.entries.into_iter().skip(start) {
-                validate(&e.context, &e.raw, &e.candidate)?;
-                if e.count <= 0.0 || !e.count.is_finite() || !e.updated.is_finite() {
-                    continue;
-                }
-                e.context = text::key(&e.context, false);
-                e.raw = text::key(&e.raw, true);
-                e.candidate = text::key(&e.candidate, false);
-                if let Some(old) = out.iter_mut().find(|old| {
-                    old.context == e.context && old.raw == e.raw && old.candidate == e.candidate
-                }) {
-                    *old = e;
-                } else {
-                    out.push(e);
-                }
+        let mut entries: Vec<Entry> = Vec::new();
+        let start = doc.entries.len().saturating_sub(MAX_ENTRIES);
+        for mut e in doc.entries.into_iter().skip(start) {
+            if validate(&e.context, &e.raw, &e.candidate).is_err() {
+                continue;
             }
-            Ok(out)
-        })()
-        .unwrap_or_default();
+            if e.count <= 0.0 || !e.count.is_finite() || !e.updated.is_finite() {
+                continue;
+            }
+            e.context = text::key(&e.context, false);
+            e.raw = text::key(&e.raw, true);
+            e.candidate = text::key(&e.candidate, false);
+            if let Some(old) = entries.iter_mut().find(|old| {
+                old.context == e.context && old.raw == e.raw && old.candidate == e.candidate
+            }) {
+                *old = e;
+            } else {
+                entries.push(e);
+            }
+        }
 
         Ok(Self {
             path,
@@ -490,7 +522,7 @@ impl History {
                 continue;
             }
             let ws = clean_words(clause);
-            if !ws.is_empty() && !ws.iter().any(|w| OFFENSIVE.contains(&w.as_str())) {
+            if !ws.is_empty() {
                 clauses.push(ws);
             }
         }
@@ -519,7 +551,7 @@ impl History {
         let mut out: HashMap<String, Vec<(String, f64)>> = HashMap::new();
         for (word, &(cnt, upd)) in &self.unigrams {
             let c = decay(cnt, upd, t);
-            if c < 0.25 || OFFENSIVE.contains(&word.as_str()) {
+            if c < 0.25 {
                 continue;
             }
             let plain = text::strip(word);

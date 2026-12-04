@@ -15,6 +15,12 @@ fn real_models_segment_and_mark_unspaced_input() {
     let Some(runs) = std::env::var_os("VIMEK_MODEL_RUNS").map(PathBuf::from) else { return };
     let (boundary_dir, tagger_dir, lm_dir) = if runs.join("ds-boundary-v3").is_dir()
         && runs.join("ds-tagger-v3-crf").is_dir()
+        && runs.join("ds-syllable-lm-v6").is_dir()
+        && std::env::var_os("VIMEK_LEGACY_MODELS").is_none()
+    {
+        ("ds-boundary-v3", "ds-tagger-v3-crf", "ds-syllable-lm-v6")
+    } else if runs.join("ds-boundary-v3").is_dir()
+        && runs.join("ds-tagger-v3-crf").is_dir()
         && runs.join("ds-syllable-lm-v5").is_dir()
         && std::env::var_os("VIMEK_LEGACY_MODELS").is_none()
     {

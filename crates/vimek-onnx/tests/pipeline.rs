@@ -60,6 +60,12 @@ fn optional_models() -> Option<Models> {
 fn paths(models: &Models, history: Option<&Path>) -> Paths {
     let (boundary_dir, tagger_dir, lm_dir) = if models.runs.join("ds-boundary-v3").is_dir()
         && models.runs.join("ds-tagger-v3-crf").is_dir()
+        && models.runs.join("ds-syllable-lm-v6").is_dir()
+        && std::env::var_os("VIMEK_LEGACY_MODELS").is_none()
+    {
+        ("ds-boundary-v3", "ds-tagger-v3-crf", "ds-syllable-lm-v6")
+    } else if models.runs.join("ds-boundary-v3").is_dir()
+        && models.runs.join("ds-tagger-v3-crf").is_dir()
         && models.runs.join("ds-syllable-lm-v5").is_dir()
         && std::env::var_os("VIMEK_LEGACY_MODELS").is_none()
     {
@@ -128,6 +134,12 @@ fn model_candidates_match_python_golden_order_exactly() {
     // Revisit contexts after unrelated requests to detect stale state reuse.
     for case in models.cases.iter().rev() {
         assert_eq!(suggestions(&mut backend, case), case.python);
+    }
+    // Verify elastic pruning does not panic on orphan-stub or mixed-Unicode inputs.
+    for raw in ["toih", "toi h", "windows", "congacanhcongb", "congacongbà", "cungco"] {
+        let _ = backend
+            .suggest_elastic("", raw, raw, 32)
+            .expect("elastic suggest must succeed without underflow or panic");
     }
 }
 

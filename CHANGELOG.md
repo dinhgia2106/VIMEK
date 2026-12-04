@@ -1,7 +1,10 @@
 # Changelog
 
-## Chưa phát hành
+## 1.12.0 (2026-12-04)
 
+- Nâng cấp bộ gợi ý AI lên **OmniIME v6** (`suggest-models-5`: `ds-boundary-v3`, `ds-tagger-v3-crf` và mô hình ngôn ngữ âm tiết chưng cất tri thức `ds-syllable-lm-v6` 5 tầng / 32k từ vựng kèm bảng kết hợp từ `collocations.bin` trích xuất toàn kho dữ liệu, lượng tử hóa lai INT8/FP16 gọn nhẹ ~83 MB) và làm mới lõi suy luận `vimek-onnx` hoàn toàn không hardcode danh sách từ:
+  - Khôi phục tự nhiên các từ ghép phụ thuộc âm vị (`cungco` → `củng cố`, `phapphong` → `phấp phỏng`), cụm nhãn đối xứng trên mọi danh từ (`congacanhcongb` → `cổng a cạnh cổng b`, `truongacanhtruongb` → `trường a cạnh trường b`), câu dài pha tiếng Anh bị nuốt phụ âm đôi ở ranh giới từ (`captionayduocvietmakhongcantelexhayvni` → `caption này được viết mà không cần telex hay vni`), cùng đầy đủ từ vựng hội thoại không kiểm duyệt, phương ngữ Nam Bộ (`zậy`, `trển`, `bển`), âm tiết `qu + y` (`quỳnh`, `quýt`) và viết tắt (`đc`, `đm`, `sđt`).
+  - Rút ngắn độ trễ gợi ý CPU trung vị xuống ~11–15 ms trên 4 luồng và giữ đồng bộ thứ tự ứng viên 1:1 giữa Rust `vimek-onnx` với nhánh huấn luyện Python.
 - Sửa: giữ nguyên các từ viết tắt chỉ có phụ âm bắt đầu bằng `đ` hoặc có dấu phụ âm (như `ddc` → `đc`, `ddk` → `đk`, `ddt` → `đt`, `dds` → `đs`) khi đang bật kiểm tra chính tả thay vì tự khôi phục về dạng gốc; từ sai chính tả có nguyên âm vẫn khôi phục bình thường.
 - Sửa: khắc phục trường hợp thanh địa chỉ trình duyệt vẫn lặp chữ (`mú` → `muú`, `mussic` → `muusic`) khi UIA thiếu `TextPattern`/đang rỗng hoặc tiêu điểm mới chuyển vào thanh địa chỉ sau khi bấm chuột, Alt+Tab, mở tab mới hay nhấn `Ctrl+L`.
 

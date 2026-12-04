@@ -160,10 +160,36 @@ pub(crate) fn stacked(s: &str) -> bool {
     }
     false
 }
-const NOUNS: &[&str] = &[
-    "cổng", "nhà", "khu", "tòa", "lớp", "bảng", "hạng", "khối", "phòng", "tầng", "lô", "tổ", "nhóm",
-];
-pub(crate) fn tokenize(s: &str, designators: bool, previous: Option<&str>) -> Vec<String> {
+pub(crate) fn is_onset_digraph(s: &str) -> bool {
+    matches!(
+        s,
+        "ch" | "gh" | "gi" | "kh" | "ng" | "ngh" | "nh" | "ph" | "th" | "tr"
+    )
+}
+
+pub(crate) fn is_vn_consonant_only(s: &str) -> bool {
+    !s.is_empty()
+        && s.chars().count() <= 6
+        && s.chars().all(|c| "bcdđghklmnpqrstvx".contains(c))
+}
+
+pub(crate) fn single_vowel_cluster(s: &str) -> bool {
+    let mut runs = 0usize;
+    let mut in_v = false;
+    for ch in lower(s).chars() {
+        let v = "aeiouy".contains(ch);
+        if v && !in_v {
+            runs += 1;
+            if runs > 1 {
+                return false;
+            }
+        }
+        in_v = v;
+    }
+    runs == 1
+}
+
+pub(crate) fn tokenize(s: &str) -> Vec<String> {
     let s: Vec<char> = lower(&s.nfc().collect::<String>()).chars().collect();
     let (mut out, mut i) = (Vec::new(), 0);
     while i < s.len() {
@@ -190,28 +216,19 @@ pub(crate) fn tokenize(s: &str, designators: bool, previous: Option<&str>) -> Ve
             i += 1;
         }
     }
-    if designators {
-        let original = out.clone();
-        for (i, tok) in original.iter().enumerate() {
-            let prev = if i > 0 {
-                Some(original[i - 1].as_str())
-            } else {
-                previous
-            };
-            if tok.len() == 1
-                && tok.as_bytes()[0].is_ascii_lowercase()
-                && prev.is_some_and(|p| NOUNS.contains(&p))
-            {
-                out[i] = "<letter>".to_string();
-            }
-        }
-    }
     out
 }
 
-const INITIALS: &[&str] = &[
-    "", "b", "c", "ch", "d", "đ", "g", "gh", "gi", "h", "k", "kh", "kr", "l", "m", "n", "ng",
-    "ngh", "nh", "p", "ph", "qu", "r", "s", "t", "th", "tr", "v", "x",
+const STRICT_INITIALS: &[&str] = &[
+    "", "b", "c", "ch", "d", "đ", "g", "gh", "gi", "h", "k", "kh", "l", "m", "n", "ng", "ngh",
+    "nh", "p", "ph", "qu", "r", "s", "t", "th", "tr", "v", "x",
+];
+
+const EXTENDED_INITIALS: &[&str] = &[
+    "", "b", "c", "ch", "d", "đ", "g", "gh", "gi", "h", "k", "kh", "l", "m", "n", "ng", "ngh",
+    "nh", "p", "ph", "qu", "r", "s", "t", "th", "tr", "v", "x", "z", "dz", "hm", "mn", "hr",
+    "st", "br", "bl", "cr", "cl", "dr", "dl", "đr", "đl", "gr", "gl", "kr", "kl", "pr", "pl",
+    "sr", "sl", "tl",
 ];
 
 fn rhyme_allows(nuc: &str, fin: &str) -> bool {
@@ -219,25 +236,110 @@ fn rhyme_allows(nuc: &str, fin: &str) -> bool {
         "a" | "oa" => &["", "c", "ch", "m", "n", "ng", "nh", "p", "t"],
         "ă" => &["c", "k", "m", "n", "ng", "p", "t"],
         "â" => &["c", "m", "n", "ng", "p", "t"],
-        "e" | "o" | "ô" | "u" => &["", "c", "m", "n", "ng", "p", "t"],
+        "e" | "o" | "ô" | "u" | "ư" => &["", "c", "m", "n", "ng", "p", "t"],
         "ê" | "i" => &["", "ch", "m", "n", "nh", "p", "t"],
         "ơ" => &["", "m", "n", "p", "t"],
-        "ư" => &["", "c", "m", "n", "ng", "t"],
         "y" | "ai" | "ao" | "au" | "ay" | "âu" | "ây" | "eo" | "êu" | "ia" | "iu" | "oi"
-        | "ôi" | "ơi" | "ua" | "ui" | "uơ" | "ưa" | "ưi" | "ưu" | "iêu" | "yêu" | "oai"
-        | "oao" | "oay" | "oeo" | "uây" | "uôi" | "uya" | "uyu" | "ươi" | "ươu" => &[""],
-        "iê" | "ươ" => &["c", "m", "n", "ng", "p", "t"],
-        "uô" | "oă" => &["c", "m", "n", "ng", "t"],
+        | "ôi" | "ơi" | "ua" | "ui" | "uơ" | "uơi" | "ưa" | "ưi" | "ưu" | "iêu" | "yêu" | "oai"
+        | "oao" | "oay" | "oeo" | "uay" | "uây" | "uêu" | "uôi" | "uya" | "uyu" | "ươi"
+        | "ươu" => &[""],
+        "iê" | "uô" | "ươ" | "oă" => &["c", "m", "n", "ng", "p", "t"],
         "yê" => &["m", "n", "ng", "t"],
-        "oe" => &["", "n", "t"],
+        "oe" => &["", "c", "n", "ng", "p", "t"],
         "oo" => &["c", "ng"],
         "uâ" => &["n", "ng", "t"],
-        "uê" => &["", "ch", "n", "nh"],
-        "uy" => &["", "ch", "n", "nh", "p", "t"],
+        "uê" => &["", "ch", "n", "nh", "p", "t"],
+        "uy" => &["", "c", "ch", "m", "n", "nh", "p", "t"],
         "uyê" => &["n", "t"],
         _ => return false,
     };
     allowed.contains(&fin)
+}
+
+fn ascii_rhyme_allows(pnuc: &str, fin: &str) -> bool {
+    let allowed: &[&str] = match pnuc {
+        "a" => &["", "c", "ch", "k", "m", "n", "ng", "nh", "p", "t"],
+        "e" => &["", "c", "ch", "m", "n", "ng", "nh", "p", "t"],
+        "i" => &["", "ch", "m", "n", "nh", "p", "t"],
+        "o" | "u" | "uo" => &["", "c", "m", "n", "ng", "p", "t"],
+        "y" | "ai" | "ao" | "au" | "ay" | "eo" | "eu" | "ia" | "iu" | "oi" | "ui" | "uu"
+        | "ieu" | "yeu" | "oai" | "oao" | "oay" | "oeo" | "uay" | "ueu" | "uoi" | "uya" | "uyu"
+        | "uou" => &[""],
+        "ua" => &["", "n", "ng", "t"],
+        "ie" => &["c", "m", "n", "ng", "p", "t"],
+        "ye" => &["m", "n", "ng", "t"],
+        "oa" => &["", "c", "ch", "m", "n", "ng", "nh", "p", "t"],
+        "oe" => &["", "c", "n", "ng", "p", "t"],
+        "oo" => &["c", "ng"],
+        "ue" => &["", "ch", "n", "nh", "p", "t"],
+        "uy" => &["", "c", "ch", "m", "n", "nh", "p", "t"],
+        "uye" => &["n", "t"],
+        _ => return false,
+    };
+    allowed.contains(&fin)
+}
+
+pub(crate) fn strict_vn_ascii(word: &str) -> bool {
+    if word.is_empty() || word.len() > 7 || !word.bytes().all(|b| b.is_ascii_alphabetic()) {
+        return false;
+    }
+    let w = word.to_ascii_lowercase();
+    let bytes = w.as_bytes();
+    let n = bytes.len();
+    let is_v = |b: u8| matches!(b, b'a' | b'e' | b'i' | b'o' | b'u' | b'y');
+    let mut i = 0;
+    while i < n && !is_v(bytes[i]) {
+        i += 1;
+    }
+    if i == n {
+        return false;
+    }
+    let mut initial_end = i;
+    if i == 1 {
+        if bytes[0] == b'q' && bytes[1] == b'u' {
+            initial_end = 2;
+        } else if bytes[0] == b'g' && bytes[1] == b'i' && i + 1 < n && is_v(bytes[i + 1]) {
+            initial_end = 2;
+        }
+    }
+    let mut initial = &w[..initial_end];
+    if !STRICT_INITIALS.contains(&initial) || initial == "đ" {
+        return false;
+    }
+    let mut j = initial_end;
+    while j < n && is_v(bytes[j]) {
+        j += 1;
+    }
+    if j == initial_end || bytes[j..].iter().any(|&b| is_v(b)) {
+        return false;
+    }
+    let vowels = &w[initial_end..j];
+    let fin = &w[j..];
+    let mut readings = vec![vowels.to_string()];
+    if initial == "gi" {
+        readings.push(format!("i{vowels}"));
+    } else if initial == "g" && w.starts_with("gi") && vowels.len() == 1 {
+        initial = "gi";
+    } else if initial == "qu" && vowels == "y" {
+        readings.push("uy".to_string());
+    }
+    for nuc in &readings {
+        if ascii_rhyme_allows(nuc, fin) {
+            let first_v = nuc.as_bytes()[0];
+            let front = matches!(first_v, b'e' | b'i' | b'y');
+            if matches!(initial, "gh" | "ngh") && !matches!(first_v, b'e' | b'i') {
+                continue;
+            }
+            if initial == "k" && !front {
+                continue;
+            }
+            if matches!(initial, "c" | "g" | "ng") && front {
+                continue;
+            }
+            return true;
+        }
+    }
+    false
 }
 
 fn initial_fits(initial: &str, nuc: &str) -> bool {
@@ -248,9 +350,6 @@ fn initial_fits(initial: &str, nuc: &str) -> bool {
     let front = matches!(plain_first.as_str(), "e" | "i" | "y");
     if matches!(initial, "gh" | "ngh") {
         return matches!(plain_first.as_str(), "e" | "i");
-    }
-    if initial == "k" {
-        return front;
     }
     if matches!(initial, "c" | "g" | "ng") {
         return !front;
@@ -269,8 +368,8 @@ pub(crate) fn valid_syllable(word: &str) -> bool {
         return false;
     }
     let w = lower(&word.nfc().collect::<String>());
-    if w == "đ" {
-        return true;
+    if w.chars().count() > 24 {
+        return false;
     }
     let plain = strip(&w);
     let w_chars: Vec<char> = w.chars().collect();
@@ -283,8 +382,22 @@ pub(crate) fn valid_syllable(word: &str) -> bool {
             return false;
         }
     }
+    if !p_chars.iter().any(|c| "aeiouy".contains(*c)) {
+        return is_vn_consonant_only(&w);
+    }
     if w == plain {
-        return p_chars.len() == 1 || p_chars.iter().any(|c| "aeiouy".contains(*c));
+        if !plain.bytes().any(|b| matches!(b, b'a' | b'e' | b'i' | b'o' | b'u')) {
+            if let Some(yi) = plain.find('y') {
+                let init = &plain[..yi];
+                if init.len() >= 2
+                    && !EXTENDED_INITIALS.contains(&init)
+                    && !(init.starts_with('s') || init.ends_with(['l', 'r', 'h']))
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
     if w_chars[1..].contains(&'đ') {
         return false;
@@ -314,7 +427,7 @@ pub(crate) fn valid_syllable(word: &str) -> bool {
         return false;
     }
     let mut initial: String = w_chars[..initial_end].iter().collect();
-    if !INITIALS.contains(&initial.as_str()) {
+    if !EXTENDED_INITIALS.contains(&initial.as_str()) {
         return false;
     }
     let vowels = &w_chars[initial_end..j];
@@ -372,6 +485,8 @@ pub(crate) fn valid_syllable(word: &str) -> bool {
         readings.push(format!("i{nucleus}"));
     } else if initial == "g" && plain.starts_with("gi") && vowels.len() == 1 {
         initial = "gi".to_string();
+    } else if initial == "qu" && nucleus == "y" {
+        readings.push("uy".to_string());
     }
     readings
         .iter()

@@ -8,7 +8,7 @@ MODELS=""
 OUT_DIR="dist/suggest"
 BOUNDARY_MODEL="ds-boundary-v3"
 TAGGER_MODEL="ds-tagger-v3-crf"
-LM_MODEL="ds-syllable-lm-v5"
+LM_MODEL="ds-syllable-lm-v6"
 WEIGHTS=""
 
 while [[ $# -gt 0 ]]; do

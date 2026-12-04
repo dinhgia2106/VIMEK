@@ -1,6 +1,12 @@
 VIMEK là bộ gõ tiếng Việt do GrazT phát triển, viết bằng Rust.
 
-**Bản này (1.11.0): bổ sung mã nguồn đầy đủ cho macOS và tách lớp giao diện/cài đặt dùng chung (`vimek-desktop`).**
+**Bản này (1.12.0): nâng cấp bộ gợi ý AI OmniIME v6 (`suggest-models-5`) nhanh hơn, thông minh hơn, không hardcode và sửa lỗi chính tả viết tắt / thanh địa chỉ trình duyệt.**
+
+- Nâng cấp gói gợi ý AI đi kèm bản Windows `x64` (và macOS `arm64`) lên **OmniIME v6** (`suggest-models-5`: `ds-boundary-v3`, `ds-tagger-v3-crf` 12 tầng CRF và `ds-syllable-lm-v6` 5 tầng / 32k từ vựng chưng cất tri thức kèm bảng kết hợp từ `collocations.bin` từ toàn bộ kho dữ liệu, nén lai INT8/FP16 còn ~83 MB) cùng lõi `vimek-onnx` thuần mô hình thống kê/âm vị học không gắn cứng danh sách từ:
+  - Gợi ý chính xác các từ ghép gắn kết (`cungco` → `củng cố`, `phapphong` → `phấp phỏng`), cấu trúc nhãn đối xứng tổng quát trên mọi danh từ (`congacanhcongb` → `cổng a cạnh cổng b`), câu dài pha tiếng Anh bị nuốt phụ âm ranh giới (`captionayduocvietmakhongcantelexhayvni` → `caption này được viết mà không cần telex hay vni`), từ lóng/khẩu ngữ không kiểm duyệt, phương ngữ (`zậy`, `trển`, `bển`), vần `qu + y` (`quỳnh`, `quýt`) và chữ viết tắt (`đc`, `đm`, `sđt`), với độ trễ trung vị ~11–15 ms trên CPU.
+- Sửa lỗi giữ nguyên chữ viết tắt phụ âm có `đ` (`ddc` → `đc`, `ddk` → `đk`, `ddt` → `đt`, `dds` → `đs`) khi bật kiểm tra chính tả và xử lý triệt để hiện tượng lặp chữ trên thanh địa chỉ trình duyệt khi vừa chuyển tiêu điểm.
+
+**Từ 1.11.0: bổ sung mã nguồn đầy đủ cho macOS và tách lớp giao diện/cài đặt dùng chung (`vimek-desktop`).**
 
 - Thêm bộ gõ VIMEK cho macOS (`crates/vimek-macos`, `crates/vimek-macos-ime`) chia sẻ chung lõi gõ `vimek-core`, gợi ý AI `vimek-onnx`, thống kê ẩn danh `vimek-insights` và Bảng điều khiển 6 trang (`vimek-desktop`) với bản Windows (hỗ trợ song song móc phím `CGEventTap` và tuỳ chọn `InputMethodKit`, gợi ý AI cục bộ cho Apple Silicon, bảo vệ mật khẩu/terminal và script build `.dmg`/`.zip`). Gói cài đặt macOS dựng sẵn sẽ được phát hành ở đợt sau; bản phát hành này tiếp tục đóng gói sẵn Windows `x64` và `x86` kèm mã nguồn.
 

@@ -7,7 +7,7 @@ param(
     [string]$OutDir = 'dist/suggest',
     [string]$BoundaryModel = 'ds-boundary-v3',
     [string]$TaggerModel = 'ds-tagger-v3-crf',
-    [string]$LmModel = 'ds-syllable-lm-v5',
+    [string]$LmModel = 'ds-syllable-lm-v6',
     [string]$Weights = ''
 )
 $ErrorActionPreference = 'Stop'
@@ -66,6 +66,10 @@ try {
         $dest = Join-Path $outPath "models/$k"
         New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
         Copy-Item -LiteralPath (Join-Path $modelsFull $files[$k]) -Destination $dest
+    }
+    $collocSrc = Join-Path $modelsFull "$LmModel/collocations.bin"
+    if (Test-Path -LiteralPath $collocSrc) {
+        Copy-Item -LiteralPath $collocSrc -Destination (Join-Path $outPath 'models/lm/collocations.bin')
     }
     if ($weightsFull) {
         Copy-Item -LiteralPath $weightsFull -Destination (Join-Path $outPath 'models/weights.json')
