@@ -27,7 +27,8 @@ it), and ONNX Runtime (MIT; see `native-licenses/`). The models were trained on 
 derived from [WanJuan-Vietnamese](https://huggingface.co/datasets/opendatalab/WanJuan-Vietnamese),
 the Vietnamese subset of WanJuan3.0 by OpenDataLab (Shanghai AI Laboratory), licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (Yu et al., 2025,
-arXiv:2501.14506); the corpus is not distributed with VIMEK.
+arXiv:2501.14506), together with curated multi-domain and conversational Vietnamese text; the
+training corpora are not distributed with VIMEK.
 
 The native suggestion backend ports the inference pipeline from vi-restore-llm by GrazT and
 uses ONNX Runtime through the Rust `ort` crate. Native builds carry runtime

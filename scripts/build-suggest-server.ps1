@@ -1,11 +1,11 @@
 ﻿# Builds dist/suggest: vimek-suggest.exe (PyInstaller, one folder) and its ONNX models.
 # VIMEK starts it for "Gợi ý dấu bằng AI"; package-windows.ps1 puts the folder next to VIMEK64.exe.
 #
-#   ./scripts/build-suggest-server.ps1 -Virestore E:\vi-restore-llm -Models E:\vi-restore-llm\runs
+#   ./scripts/build-suggest-server.ps1 -Virestore E:\vi-restore-llm -Models E:\vi-restore-llm\runs -Omni
 #
 # -Virestore: a vi-restore-llm checkout (its src/virestore is bundled).
-# -Models: a folder holding ds-tagger-prefix/{config.json,tagger.int8.onnx} and
-#   ds-boundary-large-span/{config.json,lexicon.json,boundary.int8.onnx}
+# -Models: with -Omni, a folder holding ds-boundary-v3, ds-tagger-v3-crf and ds-syllable-lm-v5
+#   (without -Omni, the legacy ds-tagger-prefix and ds-boundary-large-span bundle).
 #   (python -m virestore.export_onnx --boundary ... --quantize ...).
 # Only numpy and onnxruntime are installed in the build venv, so PyTorch is never bundled.
 # onnxruntime has no 32-bit Windows wheel: the server exists for x64 only.
@@ -18,18 +18,29 @@ param(
     [switch]$Omni,
     [switch]$LmCache,
     [switch]$Fuzzy,
-    [string]$BoundaryModel = 'ds-boundary-v2',
-    [string]$TaggerModel = 'ds-tagger-large',
-    [string]$LmModel = 'ds-syllable-lm',
+    [string]$BoundaryModel = 'ds-boundary-v3',
+    [string]$TaggerModel = 'ds-tagger-v3-crf',
+    [string]$LmModel = 'ds-syllable-lm-v5',
     [string]$Weights,
     [switch]$Personalize
 )
 $ErrorActionPreference = 'Stop'
+$callerDir = $PWD.ProviderPath
+$virestoreFull = if ([IO.Path]::IsPathRooted($Virestore)) { [IO.Path]::GetFullPath($Virestore) } else { [IO.Path]::GetFullPath((Join-Path $callerDir $Virestore)) }
+$modelsFull = if ([IO.Path]::IsPathRooted($Models)) { [IO.Path]::GetFullPath($Models) } else { [IO.Path]::GetFullPath((Join-Path $callerDir $Models)) }
+$weightsResolved = if ($Weights) {
+    if ([IO.Path]::IsPathRooted($Weights)) { [IO.Path]::GetFullPath($Weights) } else { [IO.Path]::GetFullPath((Join-Path $callerDir $Weights)) }
+} else { '' }
+$pythonResolved = if ($Python.Contains('\') -or $Python.Contains('/') -or $Python.EndsWith('.exe', [StringComparison]::OrdinalIgnoreCase)) {
+    if ([IO.Path]::IsPathRooted($Python)) { [IO.Path]::GetFullPath($Python) }
+    elseif (Test-Path -LiteralPath (Join-Path $callerDir $Python)) { [IO.Path]::GetFullPath((Join-Path $callerDir $Python)) }
+    else { $Python }
+} else { $Python }
 $vimekRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $vimekRoot
 try {
     if ($LmCache -and -not $Omni) { throw '-LmCache requires -Omni.' }
-    $src = Join-Path $Virestore 'src'
+    $src = Join-Path $virestoreFull 'src'
     if (-not (Test-Path (Join-Path $src 'virestore/serve.py'))) { throw "No virestore package under $src." }
     $files = @{
         'tagger/config.json'          = 'ds-tagger-prefix/config.json'
@@ -51,9 +62,7 @@ try {
         }
         if ($LmCache) { $files['lm/lm.cached.int8.onnx'] = "$LmModel/lm.cached.int8.onnx" }
     }
-    foreach ($f in $files.Values) { if (-not (Test-Path -LiteralPath (Join-Path $Models $f))) { throw "Missing model file $f under $Models." } }
-    $modelsFull = [IO.Path]::GetFullPath($Models)
-    $virestoreFull = [IO.Path]::GetFullPath($Virestore)
+    foreach ($f in $files.Values) { if (-not (Test-Path -LiteralPath (Join-Path $modelsFull $f))) { throw "Missing model file $f under $modelsFull." } }
     $venvFull = [IO.Path]::GetFullPath((Join-Path $vimekRoot 'build/suggest-venv'))
     $workFull = [IO.Path]::GetFullPath((Join-Path $vimekRoot 'build/suggest-pyinstaller'))
     $outPath = [IO.Path]::GetFullPath((Join-Path $vimekRoot $OutDir))
@@ -70,9 +79,8 @@ try {
             throw "Protected path ($protectedDir) and OutDir ($outPath) must not overlap."
         }
     }
-    $weightsFull = ''
-    if ($Weights) {
-        $weightsFull = [IO.Path]::GetFullPath($Weights)
+    $weightsFull = $weightsResolved
+    if ($weightsFull) {
         if (-not (Test-Path -LiteralPath $weightsFull)) { throw "Missing weights file: $weightsFull" }
         if ($weightsFull.StartsWith($outPrefix, [StringComparison]::OrdinalIgnoreCase)) {
             throw "Weights ($weightsFull) must not be inside OutDir ($outPath)."
@@ -80,7 +88,7 @@ try {
     }
 
     $venv = 'build/suggest-venv'
-    if (-not (Test-Path "$venv/Scripts/python.exe")) { & $Python -m venv $venv; if ($LASTEXITCODE) { throw 'venv failed.' } }
+    if (-not (Test-Path "$venv/Scripts/python.exe")) { & $pythonResolved -m venv $venv; if ($LASTEXITCODE) { throw 'venv failed.' } }
     $py = (Resolve-Path "$venv/Scripts/python.exe").Path
     & $py -m pip install --disable-pip-version-check -q 'numpy>=1.26,<3' 'onnxruntime>=1.18,<2' 'pyinstaller>=6.6,<7'
     if ($LASTEXITCODE) { throw 'pip install failed.' }
@@ -109,10 +117,10 @@ try {
     # Licenses of what the folder contains: vi-restore-llm, Python, numpy, onnxruntime, PyInstaller.
     $licenses = Join-Path $OutDir 'licenses'
     New-Item -ItemType Directory -Force $licenses | Out-Null
-    Copy-Item (Join-Path $Virestore 'LICENSE') (Join-Path $licenses 'vi-restore-llm.txt')
+    Copy-Item (Join-Path $virestoreFull 'LICENSE') (Join-Path $licenses 'vi-restore-llm.txt')
     $base = & $py -c 'import sys; print(sys.base_prefix)'
     Copy-Item (Join-Path $base 'LICENSE.txt') (Join-Path $licenses 'Python.txt')
-    $site = & $py -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])'
+    $site = & $py -c "import sysconfig; print(sysconfig.get_paths()['purelib'])"
     foreach ($pkg in 'numpy', 'onnxruntime', 'pyinstaller') {
         # numpy and PyInstaller keep them in dist-info; onnxruntime in its package folder
         $dirs = @(Get-ChildItem $site -Directory | Where-Object { $_.Name -like "$pkg-*.dist-info" -or $_.Name -eq $pkg })
@@ -122,7 +130,7 @@ try {
             $n++
             Copy-Item $f.FullName (Join-Path $licenses "$pkg-$($f.Name)")
         }
-        if (-not $n) { throw "No license file in $($info.Name)." }
+        if (-not $n) { throw "No license file in $pkg." }
     }
     $mb = [math]::Round(((Get-ChildItem -Recurse $OutDir | Measure-Object Length -Sum).Sum) / 1MB, 1)
     Write-Host "Built $OutDir ($mb MB)."

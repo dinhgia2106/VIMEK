@@ -1,7 +1,8 @@
 //! A release check with the real OmniIME models: the backend loads, proposes the expected words for
 //! unspaced input without accents, and answers quickly enough for typing.
 //!
-//! Set VIMEK_MODEL_RUNS to a folder holding ds-boundary-v2, ds-tagger-large and ds-syllable-lm,
+//! Set VIMEK_MODEL_RUNS to a folder holding ds-boundary-v3, ds-tagger-v3-crf and
+//! ds-syllable-lm-v5 (or the legacy ds-boundary-v2, ds-tagger-large and ds-syllable-lm bundle),
 //! and put onnxruntime.dll beside the test executable. Without VIMEK_MODEL_RUNS the test does
 //! nothing.
 
@@ -12,10 +13,19 @@ use vimek_onnx::{Backend, Paths};
 #[test]
 fn real_models_segment_and_mark_unspaced_input() {
     let Some(runs) = std::env::var_os("VIMEK_MODEL_RUNS").map(PathBuf::from) else { return };
+    let (boundary_dir, tagger_dir, lm_dir) = if runs.join("ds-boundary-v3").is_dir()
+        && runs.join("ds-tagger-v3-crf").is_dir()
+        && runs.join("ds-syllable-lm-v5").is_dir()
+        && std::env::var_os("VIMEK_LEGACY_MODELS").is_none()
+    {
+        ("ds-boundary-v3", "ds-tagger-v3-crf", "ds-syllable-lm-v5")
+    } else {
+        ("ds-boundary-v2", "ds-tagger-large", "ds-syllable-lm")
+    };
     let mut backend = Backend::load(Paths {
-        boundary: runs.join("ds-boundary-v2"),
-        tagger: runs.join("ds-tagger-large"),
-        lm: runs.join("ds-syllable-lm"),
+        boundary: runs.join(boundary_dir),
+        tagger: runs.join(tagger_dir),
+        lm: runs.join(lm_dir),
         history: None,
         weights: None,
         threads: 4,

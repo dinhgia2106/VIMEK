@@ -3,7 +3,7 @@
 
 use crate::keymap::{classify, modifier, KeyKind};
 use crate::settings::Settings;
-use crate::{insights, state, suggest, system};
+use crate::{browser, insights, state, suggest, system};
 use std::cell::RefCell;
 use vimek_core::shortcut::{ModifierChord, ALT, CONTROL, SHIFT, WIN};
 use vimek_core::suggest::SuggestRun;
@@ -17,12 +17,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_XBUTTONDOWN,
 };
 
-/// Browsers whose address bar selects an autocompleted tail that a Backspace would delete first.
-const BROWSERS: &[&str] = &[
-    "chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe", "browser.exe", "coccoc.exe",
-    "arc.exe", "zen.exe", "floorp.exe", "librewolf.exe", "thorium.exe",
-];
-
 /// Applications that keep the current mode when they get the focus (the taskbar, VIMEK itself).
 const NEUTRAL_APPS: &[&str] = &["explorer.exe", "vimek.exe", "vimek64.exe", "vimek32.exe", "shellexperiencehost.exe", "searchhost.exe"];
 
@@ -34,6 +28,7 @@ struct HookState {
     held: [u8; 2],
     chord: ModifierChord,
     exe: String,
+    foreground_hwnd: isize,
     english_app: bool,
     /// The foreground application is in `game_apps`.
     game_app: bool,
@@ -84,6 +79,7 @@ impl HookState {
             held: [0; 2],
             chord: ModifierChord::default(),
             exe: String::new(),
+            foreground_hwnd: 0,
             english_app: false,
             game_app: false,
             game_chat: false,
@@ -165,7 +161,9 @@ impl HookState {
     }
 
     fn foreground_changed(&mut self, window: HWND) {
+        self.foreground_hwnd = window.0 as isize;
         let exe = system::exe_of(window).unwrap_or_default();
+        browser_set_foreground_impl(browser::is_browser_exe(&exe));
         self.engine.reset();
         #[cfg(not(test))]
         if self.settings.ime_enabled {
@@ -239,6 +237,9 @@ impl HookState {
     fn mouse_down(&mut self, left: bool) {
         if left {
             self.game_chat = false;
+            if browser::is_browser_exe(&self.exe) {
+                browser_schedule_probe_impl(20);
+            }
         }
         if self.ime_claims_foreground() {
             self.engine.reset();
@@ -287,6 +288,12 @@ impl HookState {
 
     fn handle_key(&mut self, vk: u16, scan: u16, extended: bool, down: bool) -> bool {
         self.sync();
+        if down {
+            let fg = foreground_window_impl();
+            if !fg.is_invalid() && fg.0 as isize != self.foreground_hwnd {
+                self.foreground_changed(fg);
+            }
+        }
         // AltGr sends a made-up left Ctrl before the right Alt: it is not Ctrl+Alt.
         if vk == 0xA2 && scan == 0x21D {
             return false;
@@ -344,6 +351,15 @@ impl HookState {
             return false;
         }
         if mods & (CONTROL | ALT | WIN) != 0 {
+            if browser::is_browser_exe(&self.exe) {
+                if (mods == CONTROL && matches!(vk, 0x4C | 0x54 | 0x4B | 0x45)) || (mods == ALT && vk == 0x44) {
+                    browser_assume_address_bar_at_end_impl();
+                } else if mods == CONTROL && vk == 0x41 {
+                    browser_mark_at_end_impl();
+                } else {
+                    browser_schedule_probe_impl(25);
+                }
+            }
             self.engine.key(Key::Break);
             self.reset_suggest();
             // A shortcut may delete, undo, paste or move the focus: what is on screen is unknown.
@@ -359,6 +375,21 @@ impl HookState {
         }
         let caps = caps_lock();
         let kind = classify(vk, mods & SHIFT != 0, caps);
+        if browser::is_browser_exe(&self.exe) {
+            if mods == 0 && vk == 0x75 {
+                browser_schedule_probe_impl(25);
+            } else {
+                match kind {
+                    KeyKind::Break => match vk {
+                        0x25 | 0x24 => browser_mark_mid_text_impl(),
+                        0x23 => browser_mark_at_end_impl(),
+                        _ => browser_schedule_probe_impl(15),
+                    },
+                    KeyKind::Char('\n' | '\t') => browser_schedule_probe_impl(25),
+                    _ => {}
+                }
+            }
+        }
         // Game mode: Enter (Shift+Enter for all chat) opens or sends the chat; `/` opens it in
         // games such as Roblox and Minecraft. A key held down and Esc (menus) go through as they
         // are and end the word, Esc only when it is not set to restore the word; Esc, or a letter
@@ -501,12 +532,21 @@ impl HookState {
     }
 
     /// The inputs that delete `backspaces` characters and type `text`.
-    fn change_inputs(&self, mut backspaces: usize, text: &str) -> Vec<windows::Win32::UI::Input::KeyboardAndMouse::INPUT> {
+    fn change_inputs(&self, backspaces: usize, text: &str) -> Vec<windows::Win32::UI::Input::KeyboardAndMouse::INPUT> {
         let mut inputs = Vec::new();
-        if backspaces > 0 && self.settings.fix_browser && BROWSERS.contains(&self.exe.as_str()) {
-            // Replace any selected autocomplete with a character first, then delete it too.
-            system::text_inputs(0, "\u{200B}", &mut inputs);
-            backspaces += 1;
+        if backspaces > 0
+            && !self.game_app
+            && self.settings.fix_browser
+            && browser::is_browser_exe(&self.exe)
+            && browser_address_bar_state_impl() == browser::AddressBarState::AddressBarAtEnd
+        {
+            // Clear any inline autocomplete selection first without emitting Shift+Delete or
+            // letting Backspace eat the highlighted tail instead of the typed character.
+            system::delete_selection_inputs(
+                self.held[0] & SHIFT != 0,
+                self.held[1] & SHIFT != 0,
+                &mut inputs,
+            );
         }
         system::text_inputs(backspaces, text, &mut inputs);
         inputs
@@ -626,11 +666,48 @@ fn foreground_profile_is_vimek_impl() -> bool {
     crate::ime::register::foreground_profile_is_vimek()
 }
 
+#[cfg(not(test))]
+fn foreground_window_impl() -> HWND {
+    unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() }
+}
+
+#[cfg(not(test))]
+fn browser_address_bar_state_impl() -> browser::AddressBarState {
+    browser::state()
+}
+
+#[cfg(not(test))]
+fn browser_set_foreground_impl(is_browser: bool) {
+    browser::set_foreground_browser(is_browser);
+}
+
+#[cfg(not(test))]
+fn browser_schedule_probe_impl(delay_ms: u64) {
+    browser::schedule_probe(delay_ms);
+}
+
+#[cfg(not(test))]
+fn browser_assume_address_bar_at_end_impl() {
+    browser::assume_address_bar_at_end();
+}
+
+#[cfg(not(test))]
+fn browser_mark_mid_text_impl() {
+    browser::mark_mid_text();
+}
+
+#[cfg(not(test))]
+fn browser_mark_at_end_impl() {
+    browser::mark_at_end();
+}
+
 #[cfg(test)]
 thread_local! {
     pub(crate) static TEST_IME_CLAIMS_FOREGROUND: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     pub(crate) static TEST_ENGLISH_LAYOUT: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
     pub(crate) static TEST_VIMEK_PROFILE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    pub(crate) static TEST_BROWSER_ADDRESS_BAR: std::cell::Cell<browser::AddressBarState> =
+        const { std::cell::Cell::new(browser::AddressBarState::NotAddressBar) };
 }
 
 #[cfg(test)]
@@ -646,6 +723,49 @@ fn foreground_layout_is_english_impl() -> bool {
 #[cfg(test)]
 fn foreground_profile_is_vimek_impl() -> bool {
     TEST_VIMEK_PROFILE.with(|c| c.get())
+}
+
+#[cfg(test)]
+fn foreground_window_impl() -> HWND {
+    HWND::default()
+}
+
+#[cfg(test)]
+fn browser_address_bar_state_impl() -> browser::AddressBarState {
+    TEST_BROWSER_ADDRESS_BAR.with(|c| c.get())
+}
+
+#[cfg(test)]
+fn browser_set_foreground_impl(is_browser: bool) {
+    if !is_browser {
+        TEST_BROWSER_ADDRESS_BAR.with(|c| c.set(browser::AddressBarState::NotAddressBar));
+    }
+}
+
+#[cfg(test)]
+fn browser_schedule_probe_impl(_delay_ms: u64) {}
+
+#[cfg(test)]
+fn browser_assume_address_bar_at_end_impl() {
+    TEST_BROWSER_ADDRESS_BAR.with(|c| c.set(browser::AddressBarState::AddressBarAtEnd));
+}
+
+#[cfg(test)]
+fn browser_mark_mid_text_impl() {
+    TEST_BROWSER_ADDRESS_BAR.with(|c| {
+        if c.get() == browser::AddressBarState::AddressBarAtEnd {
+            c.set(browser::AddressBarState::AddressBarMidText);
+        }
+    });
+}
+
+#[cfg(test)]
+fn browser_mark_at_end_impl() {
+    TEST_BROWSER_ADDRESS_BAR.with(|c| {
+        if c.get() == browser::AddressBarState::AddressBarMidText {
+            c.set(browser::AddressBarState::AddressBarAtEnd);
+        }
+    });
 }
 
 #[cfg(not(test))]
@@ -824,6 +944,9 @@ unsafe extern "system" fn focus_proc(
     // Whatever was typed before the event may have gone to the new field: never count it.
     insights::discard();
     insights::focus_moved();
+    if browser::foreground_is_browser() {
+        browser::schedule_probe(0);
+    }
 }
 
 /// Runs the hooks on a new thread until the process ends.

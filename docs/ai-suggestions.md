@@ -26,7 +26,7 @@ runtime's minimum version. It copies the runtime DLLs and license notices beside
 
 ```powershell
 ./scripts/build-windows.ps1 -Platform x64 -NativeOnnx -OnnxRuntimePackage <extracted-package>
-./scripts/prepare-suggest-models.ps1 -Models <extracted suggest-models-3 asset>
+./scripts/prepare-suggest-models.ps1 -Models <extracted suggest-models-4 asset>
 ./scripts/package-windows.ps1 -Platform x64
 ```
 
@@ -36,7 +36,7 @@ runtime's minimum version. It copies the runtime DLLs and license notices beside
 ./scripts/build-suggest-server.ps1 -Virestore E:\vi-restore-llm -Models E:\vi-restore-llm\runs -Omni
 ```
 
-The server build's `-Omni` option uses `ds-boundary-v2`, `ds-tagger-large` and `ds-syllable-lm`.
+The server build's `-Omni` option uses `ds-boundary-v3`, `ds-tagger-v3-crf` and `ds-syllable-lm-v5`.
 `-LmModel` selects another already trained LM explicitly. It does not train or publish models.
 Keep the complete `suggest` folder beside the built VIMEK executable, containing:
 
@@ -51,8 +51,8 @@ An EOS weight stored in that JSON is also used by the Python server; an explicit
 `--lm-eos-weight` server argument overrides it. Both `eos_weight` and its alias
 `lm_eos_weight` are recognized; `eos_weight` takes precedence when both are present.
 The legacy server bundle remains available without `-Omni`. CI builds the x64 package with
-`-NativeOnnx` against ONNX Runtime 1.24.4 from NuGet and the `suggest-models-3` release asset
-(boundary v2, tagger large, syllable LM; PolyForm Noncommercial 1.0.0), which
+`-NativeOnnx` against ONNX Runtime 1.24.4 from NuGet and the `suggest-models-4` release asset
+(boundary v3, tagger v3 CRF, syllable LM v5; PolyForm Noncommercial 1.0.0), which
 `scripts/prepare-suggest-models.ps1` puts in
 `dist/suggest/models`. The server below is not part of release packages; building it needs
 access to the private vi-restore-llm repository.
@@ -77,19 +77,24 @@ invalid EOS values are rejected. Keep the complete bundle when switching modes s
 and marker files describe the intended configuration.
 The native path remains off after an inference failure until VIMEK restarts.
 
-## Optional personal history
+## Local personal history
 
-Add `-Personalize` to the server build to create `suggest/models/personalization.enabled`.
-This enables a local history at `%LOCALAPPDATA%\VIMEK\suggest-history.json`. It learns only
-explicit digit choices and only reorders generated candidates; showing a suggestion, Space and
-Esc do not create learning records. History is bounded, decays over time and is saved atomically.
-The marker is absent by default.
+In the control panel (**Chung > Học thói quen gõ trên máy**, enabled by default when AI suggestions
+are active, or via `suggest/models/personalization.enabled`), VIMEK maintains a bounded local
+history at `%LOCALAPPDATA%\VIMEK\suggest-history.json`. It combines strong weight updates from
+explicit candidate choices (`1-5` / `F1-F5`, decaying skipped top-1 suggestions) with light n-gram
+and syllable updates from accented Vietnamese clauses finished during normal typing. Password fields and terminal password prompts (or unverified terminal input) are never sent for
+suggestion or learning, and automatic clause learning is disabled across terminal windows as well
+as plain ASCII, URL/email/path text and offensive slurs. History decays over time
+and is saved atomically.
 
 The native worker owns this file while native inference is active. Before switching to HTTP it
 closes the native backend; the server then loads the current file. VIMEK does not send one choice
-to both writers. A failed save does not interrupt typing. To disable learning, close VIMEK,
-remove the marker and restart. To reset it, also delete the history while VIMEK and its server
-are stopped. Do not run a second manually configured server writing the same history file.
+to both writers. A failed save does not interrupt typing. To disable learning, turn off **Học thói
+quen gõ trên máy** in the control panel (and remove `suggest/models/personalization.enabled` if
+present, or add `suggest/models/personalization.disabled` when running the standalone Python
+server) and restart VIMEK. To reset it, also delete `suggest-history.json` while VIMEK and its
+server are stopped. Do not run a second manually configured server writing the same history file.
 
 ## Verification scope
 

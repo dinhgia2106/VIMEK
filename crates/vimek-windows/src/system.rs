@@ -16,7 +16,8 @@ use windows::Win32::System::Threading::{
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyboardLayout, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY,
-    KEYEVENTF_KEYUP, KEYEVENTF_SCANCODE, KEYEVENTF_UNICODE, VIRTUAL_KEY, VK_BACK, VK_RETURN, VK_TAB,
+    KEYEVENTF_KEYUP, KEYEVENTF_SCANCODE, KEYEVENTF_UNICODE, VIRTUAL_KEY, VK_BACK, VK_DELETE, VK_LSHIFT, VK_RETURN,
+    VK_RSHIFT, VK_TAB,
 };
 use windows::Win32::UI::Shell::{ShellExecuteExW, SHELLEXECUTEINFOW, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS};
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, SW_SHOWNORMAL};
@@ -30,6 +31,26 @@ fn key(vk: u16, scan: u16, flags: KEYBD_EVENT_FLAGS) -> INPUT {
         Anonymous: INPUT_0 {
             ki: KEYBDINPUT { wVk: VIRTUAL_KEY(vk), wScan: scan, dwFlags: flags, time: 0, dwExtraInfo: INJECTED_TAG },
         },
+    }
+}
+
+/// Deletes any active selection (such as browser address-bar autocomplete) using `VK_DELETE`,
+/// temporarily releasing any held Shift keys so `Shift+Delete` never cuts to the clipboard or
+/// deletes browser history entries.
+pub fn delete_selection_inputs(held_shift_left: bool, held_shift_right: bool, out: &mut Vec<INPUT>) {
+    if held_shift_left {
+        out.push(key(VK_LSHIFT.0, 0, KEYEVENTF_KEYUP));
+    }
+    if held_shift_right {
+        out.push(key(VK_RSHIFT.0, 0, KEYEVENTF_KEYUP));
+    }
+    out.push(key(VK_DELETE.0, 0, KEYEVENTF_EXTENDEDKEY));
+    out.push(key(VK_DELETE.0, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP));
+    if held_shift_left {
+        out.push(key(VK_LSHIFT.0, 0, KEYBD_EVENT_FLAGS(0)));
+    }
+    if held_shift_right {
+        out.push(key(VK_RSHIFT.0, 0, KEYBD_EVENT_FLAGS(0)));
     }
 }
 

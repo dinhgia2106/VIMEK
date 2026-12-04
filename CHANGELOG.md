@@ -1,5 +1,10 @@
 # Changelog
 
+## Chưa phát hành
+
+- Sửa: gõ trên thanh địa chỉ trình duyệt (Chrome, Edge, Brave, Firefox…) bị lặp chữ khi có gợi ý tự hoàn thành (như `dd` thành `dđ`), thay thế cách chèn ký tự ẩn trước đây bằng xoá phần gợi ý được chọn đúng ngữ cảnh thanh địa chỉ để không ảnh hưởng tới các ô nhập liệu trên trang web.
+- Gói Windows x64 và quy trình đóng gói tự động giờ kèm sẵn bộ trọng số gợi ý AI thế hệ mới **OmniIME v5 Max** (`suggest-models-4`: `ds-boundary-v3` nhận biết ngữ cảnh có dấu và viết tắt thông dụng, `ds-tagger-v3-crf` 12 tầng kèm ma trận chuyển tiếp nội âm tiết CRF $30 \times 30$, và mô hình ngôn ngữ âm tiết `ds-syllable-lm-v5` 8 tầng / 32k từ vựng hội thoại đa lĩnh vực kèm token `<mid>`), cải thiện rõ độ chính xác tách từ, gắn dấu cho các cụm đa nghĩa (`dùng ở đây` / `đứng ở đấy`) lẫn văn phong chat hàng ngày.
+
 ## 1.9.1 (2026-12-04)
 
 - Sửa: nút **Chuyển sang VIMEK IME** báo lỗi `0x80070057` (`E_INVALIDARG`) khi kích hoạt hồ sơ TSF mà thiếu cờ phạm vi phiên (`TF_IPPMF_FORSESSION`).

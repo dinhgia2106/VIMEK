@@ -5,16 +5,20 @@
 param(
     [Parameter(Mandatory)] [string]$Models,
     [string]$OutDir = 'dist/suggest',
-    [string]$BoundaryModel = 'ds-boundary-v2',
-    [string]$TaggerModel = 'ds-tagger-large',
-    [string]$LmModel = 'ds-syllable-lm',
+    [string]$BoundaryModel = 'ds-boundary-v3',
+    [string]$TaggerModel = 'ds-tagger-v3-crf',
+    [string]$LmModel = 'ds-syllable-lm-v5',
     [string]$Weights = ''
 )
 $ErrorActionPreference = 'Stop'
+$callerDir = $PWD.ProviderPath
+$modelsFull = if ([IO.Path]::IsPathRooted($Models)) { [IO.Path]::GetFullPath($Models) } else { [IO.Path]::GetFullPath((Join-Path $callerDir $Models)) }
+$weightsResolved = if ($Weights) {
+    if ([IO.Path]::IsPathRooted($Weights)) { [IO.Path]::GetFullPath($Weights) } else { [IO.Path]::GetFullPath((Join-Path $callerDir $Weights)) }
+} else { '' }
 $vimekRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $vimekRoot
 try {
-    $modelsFull = [IO.Path]::GetFullPath($Models)
     $outPath = [IO.Path]::GetFullPath((Join-Path $vimekRoot $OutDir))
     $rootPrefix = [IO.Path]::GetFullPath($vimekRoot).TrimEnd('\') + '\'
     if (-not $outPath.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase)) {
@@ -47,9 +51,8 @@ try {
     if (-not (Test-Path -LiteralPath $license)) {
         throw 'The model archive must include its LICENSE.'
     }
-    $weightsFull = ''
-    if ($Weights) {
-        $weightsFull = [IO.Path]::GetFullPath($Weights)
+    $weightsFull = $weightsResolved
+    if ($weightsFull) {
         if (-not (Test-Path -LiteralPath $weightsFull)) {
             throw "Missing weights file: $weightsFull"
         }

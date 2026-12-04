@@ -58,10 +58,19 @@ fn optional_models() -> Option<Models> {
 }
 
 fn paths(models: &Models, history: Option<&Path>) -> Paths {
+    let (boundary_dir, tagger_dir, lm_dir) = if models.runs.join("ds-boundary-v3").is_dir()
+        && models.runs.join("ds-tagger-v3-crf").is_dir()
+        && models.runs.join("ds-syllable-lm-v5").is_dir()
+        && std::env::var_os("VIMEK_LEGACY_MODELS").is_none()
+    {
+        ("ds-boundary-v3", "ds-tagger-v3-crf", "ds-syllable-lm-v5")
+    } else {
+        ("ds-boundary-v2", "ds-tagger-large", "ds-syllable-lm")
+    };
     Paths {
-        boundary: models.runs.join("ds-boundary-v2"),
-        tagger: models.runs.join("ds-tagger-large"),
-        lm: models.runs.join("ds-syllable-lm"),
+        boundary: models.runs.join(boundary_dir),
+        tagger: models.runs.join(tagger_dir),
+        lm: models.runs.join(lm_dir),
         history: history.map(Path::to_path_buf),
         weights: None,
         threads: 4,

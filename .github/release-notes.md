@@ -1,6 +1,16 @@
 VIMEK là bộ gõ tiếng Việt cho Windows, do GrazT phát triển, viết bằng Rust.
 
-**Bản này: tuỳ chọn tích hợp IME (TSF) và chặn gợi ý mật khẩu trong terminal.**
+**Bản này (1.10.0): tích hợp bộ trọng số gợi ý AI thế hệ mới OmniIME v5 Max.**
+
+- Gói Windows x64 giờ kèm sẵn bộ model **OmniIME v5 Max** (`suggest-models-4`: `ds-boundary-v3` hiểu ngữ cảnh có dấu và chữ viết tắt phổ biến, `ds-tagger-v3-crf` 12 tầng kèm CRF 30x30, và mô hình ngôn ngữ âm tiết `ds-syllable-lm-v5` 8 tầng / 32k từ vựng hội thoại đa lĩnh vực). Cải thiện rõ độ chính xác tách từ và đặt dấu trên câu dài, cụm nhập nhằng (`dùng ở đây` / `đứng ở đấy`) và văn phong trò chuyện hàng ngày (`ko`, `đc`, `vs`, `ib`...).
+
+**Từ 1.9.0 – 1.9.1: gợi ý AI co giãn đa trang, học thói quen gõ trên máy, Telex đơn giản, chuyển mã tệp và nhập gõ tắt.**
+
+- Danh sách gợi ý AI co giãn động `0..32` ứng viên theo độ mơ hồ (ẩn gợi ý rác khi câu đã rõ nghĩa hoặc gõ tiếng Anh, mở rộng nhiều trang cho từ đa nghĩa; dùng `PgDn` / `PgUp` để lật trang).
+- Học thói quen gõ liên tục ngay trên máy (**Cài đặt > Chung > Học thói quen gõ trên máy**, lưu cục bộ tại `%LOCALAPPDATA%\VIMEK\suggest-history.json`, tự chặn tuyệt đối ở ô mật khẩu và cửa sổ terminal).
+- Thêm tuỳ chọn **Kiểu Telex** (`Telex`, `Telex đơn giản 1`, `Telex đơn giản 2`), chuyển mã trực tiếp tệp văn bản (`.txt`, `.rtf`, `.csv`, `.srt`, `.md`, `.html`...), và nhập tệp gõ tắt từ **EVKey**, **UniKey**, **OpenKey**, **GoTiengViet**.
+
+**Từ 1.8.0: tuỳ chọn tích hợp IME (TSF) và chặn gợi ý mật khẩu trong terminal.**
 
 - Tuỳ chọn mới trong Cài đặt > Gõ phím > "Tích hợp IME (TSF)" (`VIMEK-IME64.dll`, `VIMEK-IME32.dll`), bộ gõ móc phím chuẩn vẫn là mặc định: soạn thảo trực tiếp tại con trỏ (gạch chân tuỳ chọn) và lấy vị trí ô nhập liệu trong ứng dụng cũng như khung chat game hỗ trợ IME/IMM32 để bảng gợi ý AI bám sát chỗ đang gõ; tự lùi về bộ gõ thường với ứng dụng UWP hoặc game chặn DLL chưa ký số.
 - Sửa lỗi gợi ý AI hiện khi gõ mật khẩu trong terminal (Windows Terminal, PowerShell, CMD, terminal trong IDE): chặn ngay khi thấy dấu nhắc mật khẩu hoặc chữ bị ẩn/không đọc được, và không thu thập chia sẻ dữ liệu ẩn danh trong terminal.
