@@ -43,7 +43,8 @@ impl CharGraph {
             .as_u64()
             .context("missing character max_len")? as usize;
         ensure!(max_len >= 2, "character max_len must be at least two");
-        let accepts_accents = vocab.keys().any(|c| !c.is_ascii());
+        const VI_PROBES: &[char] = &['á', 'à', 'ả', 'ã', 'ạ', 'ă', 'â', 'đ', 'ê', 'ô', 'ơ', 'ư'];
+        let accepts_accents = VI_PROBES.iter().all(|c| vocab.contains_key(c));
         let session = session(&dir.join(filename), threads)?;
         ensure!(
             session.inputs().len() == 1

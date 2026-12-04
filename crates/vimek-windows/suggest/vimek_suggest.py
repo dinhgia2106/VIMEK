@@ -31,7 +31,7 @@ def main() -> None:
     if os.path.isfile(weights):
         extra += ["--weights", weights]
     local = os.environ.get("LOCALAPPDATA")
-    if local and os.path.isfile(os.path.join(models, "personalization.enabled")):
+    if local and not os.path.isfile(os.path.join(models, "personalization.disabled")):
         extra += ["--history", os.path.join(local, "VIMEK", "suggest-history.json")]
     sys.argv = [sys.argv[0],
                 "--model", "tagger-onnx", "--tagger", os.path.join(models, "tagger"), "--onnx-file", "tagger.int8.onnx",

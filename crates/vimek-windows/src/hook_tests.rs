@@ -103,6 +103,15 @@ impl Field {
                 '0'..='9' => self.tap(c as u16),
                 ' ' => self.tap(0x20),
                 '.' => self.tap(0xBE),
+                '/' => self.tap(0xBF),
+                '-' => self.tap(0xBD),
+                '[' => self.tap(0xDB),
+                ']' => self.tap(0xDD),
+                '{' | '}' => {
+                    self.event(SHIFT_VK, true);
+                    self.tap(if c == '{' { 0xDB } else { 0xDD });
+                    self.event(SHIFT_VK, false)
+                }
                 '\u{8}' => self.tap(0x08),
                 _ => panic!("no key for {c:?}"),
             };
@@ -191,6 +200,30 @@ fn macros_through_the_hook() {
     let mut f = Field::new(Settings { macros_enabled: true, macros, ..settings() });
     f.type_text("vn VN ");
     assert_eq!(f.text(), "Việt Nam VIỆT NAM ");
+}
+
+#[test]
+fn symbol_and_digit_macros_expand_through_the_hook() {
+    for (keys, expected) in [("/- ", "divider "), ("/wb ", "welcome back "),
+        ("/in41\u{8}2 ", "info two ")] {
+        let macros = vec![("/-".into(), "divider".into()), ("/wb".into(), "welcome back".into()),
+            ("/in41".into(), "info one".into()), ("/in42".into(), "info two".into())];
+        let mut f = Field::new(Settings { macros_enabled: true, macros, ..settings() });
+        f.type_text(keys);
+        assert_eq!(f.text(), expected, "keys {keys:?}");
+    }
+}
+
+#[test]
+fn telex_bracket_undo_and_simple_bracket_passthrough_reach_the_field() {
+    let mut f = Field::new(settings());
+    f.type_text("[["); assert_eq!(f.text(), "[");
+    drop(f);
+    for method in [vimek_core::InputMethod::SimpleTelex1, vimek_core::InputMethod::SimpleTelex2] {
+        let mut f = Field::new(Settings { method, ..settings() });
+        f.type_text("[ ] { } [[ ]]");
+        assert_eq!(f.text(), "[ ] { } [[ ]]", "method {method:?}");
+    }
 }
 
 #[test]

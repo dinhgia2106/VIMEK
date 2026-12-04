@@ -4,7 +4,7 @@
 //! function of what was typed. Words are short; this costs nothing and keeps every rule in one
 //! place.
 
-use crate::letter::{Letter, Mark, Tone};
+use crate::letter::{Letter, Mark, Origin, Tone};
 use crate::syllable::{check, split, tone_position};
 use crate::InputMethod;
 
@@ -76,8 +76,9 @@ fn push(word: &mut Word, key: char, rules: &Rules, typed: &[char]) {
         word.letters.push(Letter::plain(key));
         return;
     }
+    let prev_key = typed.len().checked_sub(2).map(|j| typed[j]);
     let handled = quick_initial(word, key, rules)
-        || if is_telex(rules.method) { telex(word, key, rules) } else { vni(word, key, rules) }
+        || if is_telex(rules.method) { telex(word, key, prev_key, rules) } else { vni(word, key, rules) }
         || quick_telex(word, key, rules)
         || quick_final(word, key, rules);
     if !handled {
@@ -112,7 +113,7 @@ fn undo(word: &mut Word, key: char) {
     word.literal = true;
 }
 
-fn telex(word: &mut Word, key: char, rules: &Rules) -> bool {
+fn telex(word: &mut Word, key: char, prev_key: Option<char>, rules: &Rules) -> bool {
     let lower = key.to_ascii_lowercase();
     match lower {
         's' => tone(word, Tone::Acute, key, rules),
@@ -124,7 +125,7 @@ fn telex(word: &mut Word, key: char, rules: &Rules) -> bool {
         'a' | 'e' | 'o' => circumflex(word, Some(lower), key, rules),
         'w' => horn(word, &[Target::UoPair, Target::U, Target::O, Target::A], key, rules) || lone_u(word, key, rules),
         'd' => stroke(word, key, rules),
-        '[' | ']' | '{' | '}' if rules.method == InputMethod::Telex => bracket(word, key, rules),
+        '[' | ']' | '{' | '}' if rules.method == InputMethod::Telex => bracket(word, key, prev_key, rules),
         _ => false,
     }
 }
@@ -243,7 +244,7 @@ fn horn(word: &mut Word, targets: &[Target], key: char, rules: &Rules) -> bool {
         if change.iter().all(|&(p, m)| word.letters[p].mark == m) {
             // Undo. A lone ư made by `w` goes back to that `w`.
             if let [(p, _)] = change[..] {
-                if word.letters[p].from_w {
+                if word.letters[p].origin == Origin::LoneW {
                     word.letters[p] = Letter::plain(if word.letters[p].upper { 'W' } else { 'w' });
                     word.literal = true;
                     return true;
@@ -258,7 +259,7 @@ fn horn(word: &mut Word, targets: &[Target], key: char, rules: &Rules) -> bool {
         let mut letters = word.letters.clone();
         for &(p, m) in &change {
             letters[p].mark = m;
-            letters[p].from_w = false;
+            letters[p].origin = Origin::None;
         }
         if !rules.spell || acceptable_with(&letters, word.tone, rules) {
             word.letters = letters;
@@ -274,7 +275,7 @@ fn lone_u(word: &mut Word, key: char, rules: &Rules) -> bool {
         return false;
     }
     let mut letters = word.letters.clone();
-    letters.push(Letter { base: 'u', mark: Mark::Horn, upper: key.is_uppercase(), from_w: true });
+    letters.push(Letter { base: 'u', mark: Mark::Horn, upper: key.is_uppercase(), origin: Origin::LoneW });
     if rules.spell && !acceptable_with(&letters, word.tone, rules) {
         return false;
     }
@@ -307,7 +308,19 @@ fn stroke(word: &mut Word, key: char, rules: &Rules) -> bool {
     }
 }
 
-fn bracket(word: &mut Word, key: char, rules: &Rules) -> bool {
+fn bracket(word: &mut Word, key: char, prev_key: Option<char>, rules: &Rules) -> bool {
+    if prev_key == Some(key) {
+        if let Some(last) = word.letters.last_mut() {
+            if last.origin == Origin::Bracket(key) {
+                *last = Letter::plain(key);
+                if !word.has_vowel() {
+                    word.tone = Tone::None;
+                }
+                word.literal = true;
+                return true;
+            }
+        }
+    }
     let (base, upper) = match key {
         '[' => ('o', false),
         '{' => ('o', true),
@@ -315,7 +328,7 @@ fn bracket(word: &mut Word, key: char, rules: &Rules) -> bool {
         _ => ('u', true),
     };
     let mut letters = word.letters.clone();
-    letters.push(Letter::marked(base, Mark::Horn, upper));
+    letters.push(Letter { base, mark: Mark::Horn, upper, origin: Origin::Bracket(key) });
     if rules.spell && !acceptable_with(&letters, word.tone, rules) {
         return false;
     }
@@ -398,9 +411,18 @@ fn quick_final(word: &mut Word, key: char, rules: &Rules) -> bool {
 pub(crate) fn keys_for(word: &Word, method: InputMethod) -> Vec<char> {
     let mut keys = Vec::new();
     for (i, l) in word.letters.iter().enumerate() {
-        if l.from_w && method == InputMethod::Telex {
-            keys.push(if l.upper { 'W' } else { 'w' });
-            continue;
+        if method == InputMethod::Telex {
+            match l.origin {
+                Origin::LoneW => {
+                    keys.push(if l.upper { 'W' } else { 'w' });
+                    continue;
+                }
+                Origin::Bracket(ch) => {
+                    keys.push(ch);
+                    continue;
+                }
+                Origin::None => {}
+            }
         }
         let base = if l.upper { l.base.to_ascii_uppercase() } else { l.base };
         if !l.is_ascii_letter() {

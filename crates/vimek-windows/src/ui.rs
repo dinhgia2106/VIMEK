@@ -2,15 +2,16 @@
 //! dark appearance. It runs as its own process (`VIMEK.exe --settings`), reads the settings
 //! file, and sends every change to the resident VIMEK, which applies and saves it.
 
-use crate::settings::{CaseMode, Hotkey, Settings, Typing};
+use crate::settings::{CaseMode, Hotkey, Settings, TelexVariant, Typing};
 use crate::{icons, ime, insights, ipc, system, theme};
 use egui::{
     vec2, Align, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Frame, Layout, Margin,
     RichText, ScrollArea, Sense, Stroke, TextEdit, Ui,
 };
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
-use vimek_core::convert::{convert, ConvertOptions};
+use vimek_core::convert::{convert, convert_bytes, decode_file_bytes, encode_file_bytes, ConvertOptions};
 use vimek_core::{Charset, MacroTable};
 use windows::Win32::Foundation::GetLastError;
 use windows::Win32::System::Threading::CreateMutexW;
@@ -20,6 +21,8 @@ const TITLE: &str = "VIMEK — Bảng điều khiển";
 const WEBSITE: &str = "https://dinhgia2106.github.io/VIMEK/";
 const REPOSITORY: &str = "https://github.com/dinhgia2106/VIMEK";
 const TYPING_CHARSETS: [Charset; 5] = [Charset::Unicode, Charset::UnicodeCombining, Charset::Cp1258, Charset::Tcvn3, Charset::VniWindows];
+const MAX_CONVERT_FILE_BYTES: u64 = 50 * 1024 * 1024;
+const MAX_LOAD_TEXT_BYTES: u64 = 1024 * 1024;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Page {
@@ -171,6 +174,9 @@ struct App {
     editing: Option<usize>,
     // Convert page
     convert_input: String,
+    convert_file_in: Option<PathBuf>,
+    convert_file_out: Option<PathBuf>,
+    convert_file_out_custom: bool,
     // Apps page
     new_app: String,
     new_game: String,
@@ -212,6 +218,9 @@ impl App {
             new_text: String::new(),
             editing: None,
             convert_input: String::new(),
+            convert_file_in: None,
+            convert_file_out: None,
+            convert_file_out_custom: false,
             new_app: String::new(),
             new_game: String::new(),
             status: None,
@@ -418,12 +427,26 @@ impl App {
                 }
                 app.commit();
             }
-            let sample = match typing {
-                Typing::Ai => "Gõ không dấu, AI gợi ý dấu: xinchao → 1. xin chào (phím 1-5 chọn)",
-                Typing::TelexAi => "Ví dụ: tieengs Vieetj → tiếng Việt; gõ liền không dấu xinchao để AI gợi ý",
-                Typing::VniAi => "Ví dụ: tie6ng1 Vie6t5 → tiếng Việt; gõ liền không dấu để AI gợi ý (F1-F5 chọn)",
-                Typing::Telex => "Ví dụ: tieengs Vieetj → tiếng Việt",
-                Typing::Vni => "Ví dụ: tie6ng1 Vie6t5 → tiếng Việt",
+            if typing.is_telex() {
+                ui.add_space(4.0);
+                ui.label(RichText::new("Kiểu Telex").small().color(p.muted));
+                let mut variant = app.settings.telex_variant();
+                let variants: Vec<(TelexVariant, &str)> = TelexVariant::ALL.iter().map(|v| (*v, v.name())).collect();
+                if segmented(ui, &mut variant, &variants, &p, 0.0) {
+                    app.settings.set_telex_variant(variant);
+                    app.commit();
+                }
+            }
+            let sample = match (typing, app.settings.telex_variant()) {
+                (Typing::Ai, _) => "Gõ không dấu, AI gợi ý dấu: xinchao → 1. xin chào (phím 1-5 chọn)",
+                (Typing::TelexAi, TelexVariant::Standard) => "Ví dụ: tieengs Vieetj → tiếng Việt; w → ư, [ → ơ, ] → ư; gõ liền không dấu xinchao để AI gợi ý",
+                (Typing::TelexAi, TelexVariant::Simple1) => "Bỏ dấu tự do, không biến w → ư và [ ] thành ơ ư; gõ liền không dấu xinchao để AI gợi ý",
+                (Typing::TelexAi, TelexVariant::Simple2) => "Chỉ bỏ dấu ngay sau chữ cái (aa, aw, dd…), không biến w → ư và [ ]; gõ liền để AI gợi ý",
+                (Typing::VniAi, _) => "Ví dụ: tie6ng1 Vie6t5 → tiếng Việt; gõ liền không dấu để AI gợi ý (F1-F5 chọn)",
+                (Typing::Telex, TelexVariant::Standard) => "Ví dụ: tieengs Vieetj → tiếng Việt; w → ư, [ → ơ, ] → ư (gõ hai lần để lấy ký tự gốc)",
+                (Typing::Telex, TelexVariant::Simple1) => "Telex đơn giản 1: bỏ dấu tự do, không biến w → ư hay [ ] { } thành ơ ư",
+                (Typing::Telex, TelexVariant::Simple2) => "Telex đơn giản 2: chỉ bỏ dấu ngay sau chữ cái (aa, aw, dd…), giữ nguyên w và [ ] { }",
+                (Typing::Vni, _) => "Ví dụ: tie6ng1 Vie6t5 → tiếng Việt",
             };
             ui.label(RichText::new(sample).small().color(p.muted));
             if typing.has_ai() && app.settings.charset != Charset::Unicode {
@@ -460,7 +483,7 @@ impl App {
         ui.add_space(8.0);
         self.card(ui, "Gợi ý dấu bằng AI (thử nghiệm)", |app, ui| {
             let about = if app.settings.ai_suggest {
-                "Gõ liền không dấu, không cách, ví dụ xinchao → xin chào. Phím 1-5 chọn gợi ý (VNI + AI: F1-F5, phím số vẫn gõ dấu). Esc giữ chữ đã gõ. Chỉ với bảng mã Unicode. Model chạy ngay trên máy; chữ bạn gõ không được gửi đi."
+                "Gõ liền không dấu, không cách, ví dụ xinchao → xin chào. Phím 1-5 chọn gợi ý (VNI + AI: F1-F5, phím số vẫn gõ dấu), PgDn/PgUp lật trang khi có nhiều gợi ý, Esc giữ chữ đã gõ. Chỉ với bảng mã Unicode. Model chạy ngay trên máy; chữ bạn gõ không được gửi đi."
             } else {
                 "Đang tắt. Chọn AI, Telex + AI hoặc VNI + AI ở mục Kiểu gõ để bật."
             };
@@ -514,6 +537,13 @@ impl App {
                         }
                     }
                 }
+                app.separator(ui);
+                app.toggle_row(
+                    ui,
+                    "Học thói quen gõ trên máy",
+                    "Tự ưu tiên từ vựng và cụm từ có dấu bạn thường chọn hoặc gõ xong (chỉ lưu trên máy, không học ở ô mật khẩu hay terminal).",
+                    |s| &mut s.ai_personalize,
+                );
             }
         });
         ui.add_space(8.0);
@@ -760,7 +790,7 @@ impl App {
         self.heading(
             ui,
             "Gõ tắt",
-            "Gõ chữ viết tắt rồi một dấu cách hoặc dấu câu để thay bằng nội dung đầy đủ. Với Telex, chữ tắt chỉ gồm chữ cái.",
+            "Gõ chữ viết tắt rồi một dấu cách hoặc dấu câu để thay bằng nội dung đầy đủ (hỗ trợ cả ký tự đặc biệt và số như /wb, /in41, /-). Có thể nhập tệp gõ tắt từ VIMEK, EVKey, UniKey, OpenKey, GoTiengViet.",
         );
         self.card(ui, "", |app, ui| {
             app.toggle_row(ui, "Bật gõ tắt", "", |s| &mut s.macros_enabled);
@@ -852,20 +882,34 @@ impl App {
     }
 
     fn import_macros(&mut self) {
-        let Some(path) = rfd::FileDialog::new().add_filter("Gõ tắt", &["txt"]).pick_file() else { return };
-        let Ok(text) = std::fs::read_to_string(&path) else {
+        let Some(path) = rfd::FileDialog::new()
+            .add_filter("Tệp gõ tắt", &["txt", "dat", "ini", "cfg"])
+            .add_filter("Tất cả tệp", &["*"])
+            .pick_file()
+        else {
+            return;
+        };
+        let Ok(bytes) = std::fs::read(&path) else {
             self.flash("Không đọc được tệp.");
             return;
         };
-        let table = MacroTable::from_text(&text);
-        let n = table.len();
-        for (k, v) in table.iter() {
+        let Ok(imported) = MacroTable::import_bytes(&bytes) else {
+            self.flash("Không nhận dạng được bảng mã chữ trong tệp.");
+            return;
+        };
+        let n = imported.table.len();
+        if n == 0 {
+            self.flash("Không tìm thấy chữ tắt nào trong tệp.");
+            return;
+        }
+        for (k, v) in imported.table.iter() {
             self.settings.macros.retain(|(a, _)| a != k);
             self.settings.macros.push((k.to_string(), v.to_string()));
         }
         self.settings.macros.sort_by(|a, b| a.0.to_lowercase().cmp(&b.0.to_lowercase()));
+        self.editing = None;
         self.commit();
-        self.flash(format!("Đã nhập {n} chữ tắt."));
+        self.flash(format!("Đã nhập {n} chữ tắt ({}).", imported.format.name()));
     }
 
     fn export_macros(&mut self) {
@@ -879,9 +923,18 @@ impl App {
         }
     }
 
+    fn set_convert_input_file(&mut self, path: PathBuf) {
+        self.convert_file_out = Some(suggested_output_path(&path, self.settings.convert.to));
+        self.convert_file_in = Some(path);
+        self.convert_file_out_custom = false;
+    }
+
     fn convert(&mut self, ui: &mut Ui) {
         let p = self.palette;
-        self.heading(ui, "Chuyển mã", "Đổi văn bản giữa các bảng mã tiếng Việt, đổi chữ hoa thường, bỏ dấu.");
+        if let Some(dropped) = ui.ctx().input(|i| i.raw.dropped_files.first().map(|f| f.path().to_path_buf())) {
+            self.set_convert_input_file(dropped);
+        }
+        self.heading(ui, "Chuyển mã", "Đổi văn bản hoặc tệp giữa các bảng mã tiếng Việt, đổi chữ hoa thường, bỏ dấu.");
         self.card(ui, "Cách chuyển", |app, ui| {
             let mut c = app.settings.convert.clone();
             ui.horizontal(|ui| {
@@ -906,8 +959,101 @@ impl App {
                 c.hotkey = h;
             }
             if c != app.settings.convert {
+                let to_changed = c.to != app.settings.convert.to;
                 app.settings.convert = c;
+                if to_changed && !app.convert_file_out_custom {
+                    app.convert_file_out = app.convert_file_in.as_deref().map(|path| suggested_output_path(path, app.settings.convert.to));
+                }
                 app.commit();
+            }
+        });
+        ui.add_space(8.0);
+        self.card(ui, "Chuyển mã tệp", |app, ui| {
+            let mut pick_in = false;
+            let mut pick_out = false;
+            let mut run_convert = false;
+            let mut load_text = false;
+
+            let in_label = app
+                .convert_file_in
+                .as_ref()
+                .map(|path| path.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "Chưa chọn tệp (hỗ trợ .txt, .rtf, .csv, .srt, .md, .html…; có thể kéo thả vào cửa sổ)".into());
+            app.row(ui, "Tệp nguồn", &in_label, |ui| {
+                pick_in = ui.button("Chọn tệp…").clicked();
+            });
+            app.separator(ui);
+            let out_label = app
+                .convert_file_out
+                .as_ref()
+                .map(|path| path.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "Chọn tệp nguồn trước".into());
+            app.row(ui, "Tệp đích", &out_label, |ui| {
+                pick_out = ui.add_enabled(app.convert_file_in.is_some(), egui::Button::new("Lưu thành…")).clicked();
+            });
+            app.separator(ui);
+            let can_convert = app.convert_file_in.is_some() && app.convert_file_out.is_some();
+            let can_load_text = app.convert_file_in.as_ref().is_some_and(|path| {
+                !path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("rtf"))
+            });
+            ui.horizontal(|ui| {
+                run_convert = ui.add_enabled(can_convert, primary_button("Chuyển mã tệp", &p)).clicked();
+                load_text = ui.add_enabled(can_load_text, egui::Button::new("Nạp vào ô văn bản")).clicked();
+            });
+
+            if pick_in {
+                if let Some(path) = rfd::FileDialog::new()
+                    .add_filter("Tệp văn bản & RTF", &["txt", "rtf", "csv", "srt", "sub", "md", "html", "htm", "xml", "json"])
+                    .add_filter("Tất cả tệp", &["*"])
+                    .pick_file()
+                {
+                    app.set_convert_input_file(path);
+                }
+            }
+            if pick_out {
+                let mut dialog = rfd::FileDialog::new();
+                if let Some(out) = &app.convert_file_out {
+                    if let Some(dir) = out.parent() {
+                        dialog = dialog.set_directory(dir);
+                    }
+                    if let Some(name) = out.file_name().and_then(|n| n.to_str()) {
+                        dialog = dialog.set_file_name(name);
+                    }
+                }
+                if let Some(path) = dialog.save_file() {
+                    app.convert_file_out = Some(path);
+                    app.convert_file_out_custom = true;
+                }
+            }
+            if run_convert {
+                if let (Some(input), Some(output)) = (app.convert_file_in.clone(), app.convert_file_out.clone()) {
+                    let c = &app.settings.convert;
+                    let opts = ConvertOptions { case: c.case.core(), strip_marks: c.strip_marks };
+                    match convert_file_on_disk(&input, &output, c.from, c.to, &opts) {
+                        Ok(()) => app.flash("Đã chuyển mã tệp."),
+                        Err(err) => app.flash(err),
+                    }
+                }
+            }
+            if load_text {
+                if let Some(input) = app.convert_file_in.clone() {
+                    match std::fs::metadata(&input) {
+                        Ok(meta) if meta.len() > MAX_LOAD_TEXT_BYTES => {
+                            app.flash("Tệp quá lớn để nạp vào ô văn bản (tối đa 1 MB).");
+                        }
+                        Ok(_) => match std::fs::read(&input) {
+                            Ok(bytes) => match decode_file_bytes(&bytes, app.settings.convert.from) {
+                                Ok(text) => {
+                                    app.convert_input = text;
+                                    app.flash("Đã nạp nội dung tệp.");
+                                }
+                                Err(_) => app.flash("Không nhận dạng được bảng mã chữ trong tệp."),
+                            },
+                            Err(_) => app.flash("Không đọc được tệp nguồn."),
+                        },
+                        Err(_) => app.flash("Không đọc được tệp nguồn."),
+                    }
+                }
             }
         });
         ui.add_space(8.0);
@@ -922,12 +1068,29 @@ impl App {
             });
             ui.add(TextEdit::multiline(&mut app.convert_input).hint_text("Dán văn bản vào đây…").desired_rows(5).desired_width(f32::INFINITY));
             let c = &app.settings.convert;
+            let to = c.to;
             let mut output = convert(&app.convert_input, c.from, c.to, &ConvertOptions { case: c.case.core(), strip_marks: c.strip_marks });
             ui.label(RichText::new("Kết quả").small().color(p.muted));
             ui.add(TextEdit::multiline(&mut output).desired_rows(5).desired_width(f32::INFINITY));
-            if ui.button("Sao chép kết quả").clicked() && system::set_clipboard_text(&output) {
-                app.flash("Đã sao chép.");
-            }
+            ui.horizontal(|ui| {
+                if ui.button("Sao chép kết quả").clicked() && system::set_clipboard_text(&output) {
+                    app.flash("Đã sao chép.");
+                }
+                if ui.button("Lưu kết quả…").clicked() {
+                    if let Some(path) = rfd::FileDialog::new()
+                        .add_filter("Tệp văn bản", &["txt"])
+                        .add_filter("Tất cả tệp", &["*"])
+                        .set_file_name("ket-qua.txt")
+                        .save_file()
+                    {
+                        let bytes = encode_file_bytes(&output, to);
+                        match std::fs::write(&path, bytes) {
+                            Ok(()) => app.flash("Đã lưu kết quả."),
+                            Err(_) => app.flash("Không ghi được tệp."),
+                        }
+                    }
+                }
+            });
         });
     }
 
@@ -1600,4 +1763,163 @@ pub fn run(page: String) -> i32 {
         }),
     );
     i32::from(result.is_err())
+}
+
+pub(crate) fn suggested_output_path(input: &Path, to: Charset) -> PathBuf {
+    let tag = match to {
+        Charset::Unicode => "unicode",
+        Charset::UnicodeCombining => "to-hop",
+        Charset::Cp1258 => "cp1258",
+        Charset::Tcvn3 => "tcvn3",
+        Charset::VniWindows => "vni",
+        Charset::Viqr => "viqr",
+    };
+    let stem = input.file_stem().and_then(|s| s.to_str()).unwrap_or("ket-qua");
+    let name = match input.extension().and_then(|e| e.to_str()) {
+        Some(ext) if !ext.is_empty() => format!("{stem}-{tag}.{ext}"),
+        _ => format!("{stem}-{tag}"),
+    };
+    input.with_file_name(name)
+}
+
+pub(crate) fn convert_file_on_disk(
+    input: &Path,
+    output: &Path,
+    from: Charset,
+    to: Charset,
+    options: &ConvertOptions,
+) -> Result<(), String> {
+    let meta = std::fs::metadata(input).map_err(|_| "Không đọc được tệp nguồn.".to_string())?;
+    if meta.len() > MAX_CONVERT_FILE_BYTES {
+        return Err("Tệp quá lớn (tối đa 50 MB).".into());
+    }
+    let bytes = std::fs::read(input).map_err(|_| "Không đọc được tệp nguồn.".to_string())?;
+    let converted = convert_bytes(&bytes, from, to, options)
+        .map_err(|_| "Không nhận dạng được bảng mã chữ trong tệp.".to_string())?;
+    if let Some(parent) = output.parent() {
+        if !parent.as_os_str().is_empty() {
+            std::fs::create_dir_all(parent).map_err(|_| "Không tạo được thư mục đích.".to_string())?;
+        }
+    }
+    static TMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let seq = TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let file_name = output.file_name().and_then(|n| n.to_str()).unwrap_or("output");
+    let tmp = output.with_file_name(format!(".{file_name}.vimek-tmp-{}-{seq}", std::process::id()));
+    std::fs::write(&tmp, converted).map_err(|_| {
+        let _ = std::fs::remove_file(&tmp);
+        "Không ghi được tệp đích.".to_string()
+    })?;
+    if std::fs::rename(&tmp, output).is_err() {
+        let _ = std::fs::remove_file(&tmp);
+        return Err("Không ghi được tệp đích.".into());
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod independent_file_contract_tests {
+    use super::{convert_file_on_disk, suggested_output_path};
+    use std::path::{Path, PathBuf};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use vimek_core::{Charset, convert::{Case, ConvertOptions}};
+
+    struct TestDirectory(PathBuf);
+
+    impl TestDirectory {
+        fn new() -> Self {
+            static NEXT: AtomicUsize = AtomicUsize::new(0);
+            let path = std::env::temp_dir().join(format!("vimek-convert-contract-{}-{}-{}",
+                std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos(),
+                NEXT.fetch_add(1, Ordering::Relaxed)));
+            std::fs::create_dir(&path).unwrap();
+            Self(path)
+        }
+    }
+
+    impl Drop for TestDirectory {
+        fn drop(&mut self) {
+            // Remove only the files created by this test, without recursive deletion.
+            if let Ok(entries) = std::fs::read_dir(&self.0) {
+                for entry in entries.flatten() { let _ = std::fs::remove_file(entry.path()); }
+            }
+            let _ = std::fs::remove_dir(&self.0);
+        }
+    }
+
+    fn options() -> ConvertOptions {
+        ConvertOptions { case: Case::Keep, strip_marks: false }
+    }
+
+    #[test]
+    fn suggested_paths_keep_the_directory_and_file_extension() {
+        for name in ["folder/input.txt", "folder/input.rtf", "folder/file.with.dots.txt", "folder/no_extension"] {
+            let input = Path::new(name);
+            for charset in [Charset::Unicode, Charset::Tcvn3, Charset::VniWindows, Charset::Cp1258] {
+                let output = suggested_output_path(input, charset);
+                assert_eq!(output.parent(), input.parent());
+                assert_eq!(output.extension(), input.extension());
+                assert_ne!(output, input);
+                assert!(output.file_stem().unwrap().to_string_lossy().starts_with(&*input.file_stem().unwrap().to_string_lossy()));
+                assert_eq!(suggested_output_path(input, charset), output);
+            }
+        }
+    }
+
+    #[test]
+    fn disk_conversion_writes_expected_bytes_and_preserves_the_input() {
+        let directory = TestDirectory::new();
+        let input = directory.0.join("input.txt");
+        let output = suggested_output_path(&input, Charset::Tcvn3);
+        std::fs::write(&input, "á à đ").unwrap();
+        convert_file_on_disk(&input, &output, Charset::Unicode, Charset::Tcvn3, &options()).unwrap();
+        assert_eq!(std::fs::read(&output).unwrap(), [0xb8, 0x20, 0xb5, 0x20, 0xae]);
+        assert_eq!(std::fs::read_to_string(&input).unwrap(), "á à đ");
+    }
+
+    #[test]
+    fn disk_conversion_preserves_rtf_formatting() {
+        let directory = TestDirectory::new();
+        let input = directory.0.join("input.rtf");
+        let output = suggested_output_path(&input, Charset::Tcvn3);
+        std::fs::write(&input, br"{\rtf1\ansi{\fonttbl{\f0 Arial;}}\b \u225?\b0}").unwrap();
+        convert_file_on_disk(&input, &output, Charset::Unicode, Charset::Tcvn3, &options()).unwrap();
+        assert_eq!(std::fs::read_to_string(&output).unwrap(), r"{\rtf1\ansi{\fonttbl{\f0 Arial;}}\b \'b8\b0}");
+    }
+
+    #[test]
+    fn disk_conversion_can_overwrite_the_input_after_reading_it() {
+        let directory = TestDirectory::new();
+        let path = directory.0.join("in_place.txt");
+        std::fs::write(&path, "á").unwrap();
+        convert_file_on_disk(&path, &path, Charset::Unicode, Charset::Tcvn3, &options()).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), [0xb8]);
+        convert_file_on_disk(&path, &path, Charset::Tcvn3, Charset::Unicode, &options()).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "á");
+    }
+
+    #[test]
+    fn disk_conversion_reports_invalid_encoding_without_overwriting_files() {
+        let directory = TestDirectory::new();
+        let input = directory.0.join("binary.txt");
+        let output = directory.0.join("existing.txt");
+        let bytes = b"abc\0def";
+        std::fs::write(&input, bytes).unwrap();
+        std::fs::write(&output, "keep me").unwrap();
+        let error = convert_file_on_disk(&input, &output, Charset::Unicode, Charset::Tcvn3, &options()).unwrap_err();
+        assert!(!error.is_empty());
+        assert_eq!(std::fs::read(&input).unwrap(), bytes);
+        assert_eq!(std::fs::read_to_string(&output).unwrap(), "keep me");
+        assert!(convert_file_on_disk(&input, &input, Charset::Unicode, Charset::Tcvn3, &options()).is_err());
+        assert_eq!(std::fs::read(&input).unwrap(), bytes);
+    }
+
+    #[test]
+    fn disk_conversion_reports_a_missing_input_without_creating_output() {
+        let directory = TestDirectory::new();
+        let input = directory.0.join("missing.txt");
+        let output = directory.0.join("output.txt");
+        let error = convert_file_on_disk(&input, &output, Charset::Unicode, Charset::Tcvn3, &options()).unwrap_err();
+        assert!(!error.is_empty());
+        assert!(!output.exists());
+    }
 }

@@ -245,14 +245,48 @@ pub fn chunk_json(context: &str, screen: &str, raw: &str, k: usize) -> String {
     out
 }
 
+/// Body of an elastic `POST /chunk` (`0..k` dynamic candidates with garbage pruning).
+pub fn elastic_chunk_json(context: &str, screen: &str, raw: &str, k: usize) -> String {
+    let mut out = String::from("{\"context\":");
+    put_json_string(&mut out, context);
+    out.push_str(",\"screen\":");
+    put_json_string(&mut out, screen);
+    out.push_str(",\"raw\":");
+    put_json_string(&mut out, raw);
+    out.push_str(&format!(",\"k\":{k},\"elastic\":true}}"));
+    out
+}
+
 /// Body of an explicit `POST /select`. Displaying a candidate must not call this endpoint.
 pub fn selection_json(context: &str, raw: &str, candidate: &str) -> String {
+    selection_choice_json(context, raw, candidate, None)
+}
+
+/// Body of an explicit `POST /select` with an optional rejected top candidate.
+pub fn selection_choice_json(
+    context: &str,
+    raw: &str,
+    candidate: &str,
+    rejected: Option<&str>,
+) -> String {
     let mut out = String::from("{\"context\":");
     put_json_string(&mut out, context);
     out.push_str(",\"raw\":");
     put_json_string(&mut out, raw);
     out.push_str(",\"candidate\":");
     put_json_string(&mut out, candidate);
+    if let Some(rej) = rejected.filter(|r| !r.is_empty() && *r != candidate) {
+        out.push_str(",\"rejected\":");
+        put_json_string(&mut out, rej);
+    }
+    out.push('}');
+    out
+}
+
+/// Body of `POST /commit` for local continual adaptation on finished accented text.
+pub fn commit_json(text: &str) -> String {
+    let mut out = String::from("{\"text\":");
+    put_json_string(&mut out, text);
     out.push('}');
     out
 }

@@ -3,6 +3,41 @@ use common::{cases, options, Document};
 use vimek_core::{InputMethod, Key};
 
 #[test]
+fn telex_bracket_undo_requires_the_same_adjacent_key() {
+    cases(options, &[
+        ("[[", "["), ("{{", "{"), ("]]", "]"), ("}}", "}"),
+        ("[[[", "[["), ("{{{", "{{"), ("[{", "[{"), ("[]", "[]"), ("{}", "{}"),
+        ("c[[", "c["), ("][", "ươ"), ("][[", "ư["), ("]s[[", "ứ["),
+        ("[s[", "[s["), ("[[as", "[as"), ("[[ as", "[ á"),
+    ]);
+}
+
+#[test]
+fn telex_bracket_undo_works_without_spelling_or_restoration() {
+    cases(|| { let mut o = options(); o.spell_check = false; o.restore_invalid = false; o }, &[
+        ("[[", "["), ("]]", "]"), ("{{", "{"), ("}}", "}"),
+    ]);
+}
+
+#[test]
+fn backspace_after_bracket_undo_allows_a_fresh_bracket() {
+    let mut doc = Document::new(options());
+    doc.type_keys("[["); doc.expect("[");
+    doc.key(Key::Backspace); doc.expect("");
+    doc.type_keys("["); doc.expect("ơ");
+}
+
+#[test]
+fn simple_telex_brackets_are_always_literal() {
+    for method in [InputMethod::SimpleTelex1, InputMethod::SimpleTelex2] {
+        let mut o = options(); o.method = method;
+        let mut doc = Document::new(o);
+        doc.type_keys("[ ] { } [[ ]] {{ }}");
+        doc.expect("[ ] { } [[ ]] {{ }}");
+    }
+}
+
+#[test]
 fn telex_every_key_and_target_priority() {
     cases(options, &[
         ("as", "á"), ("af", "à"), ("ar", "ả"), ("ax", "ã"), ("aj", "ạ"),

@@ -1,5 +1,16 @@
 # Changelog
 
+## Chưa phát hành
+
+- Thêm tuỳ chọn **Kiểu Telex** (`Telex`, `Telex đơn giản 1`, `Telex đơn giản 2`) ngay dưới mục Kiểu gõ trong **Cài đặt > Chung** và menu khay hệ thống khi đang chọn `Telex` hoặc `Telex + AI` (giữ nguyên biến thể đã chọn khi bật/tắt AI).
+- Sửa: trong kiểu gõ Telex chuẩn, bấm hai lần liên tiếp phím ngoặc (`[[`, `]]`, `{{`, `}}`) giờ trả lại đúng một ký tự ngoặc gốc (`[`, `]`, `{`, `}`) thay vì xoá ký tự thừa, đồng thời hỗ trợ gõ tiếp bình thường (`[[[` → `[[`).
+- Chuyển mã tệp: mục **Cài đặt > Chuyển mã** bổ sung chuyển mã trực tiếp tệp văn bản (`.txt`, `.rtf`, `.csv`, `.srt`, `.md`, `.html`…), hỗ trợ kéo thả tệp vào cửa sổ, nhận dạng UTF-8/UTF-16 và các bảng mã TCVN3, VNI Windows, CP1258, giữ nguyên định dạng RTF và cho phép lưu kết quả thành tệp.
+- Gõ tắt: hỗ trợ nhập tệp gõ tắt từ **EVKey**, **UniKey**, **OpenKey**, **GoTiengViet** và danh sách `tắt=nội dung` (tự nhận dạng định dạng và mã hoá UTF-8/UTF-16), đồng thời mở rộng gõ tắt cho cả chữ tắt chứa ký tự đặc biệt và chữ số (như `/-`, `/wb`, `/in41`, `/cta1`).
+- Nâng cấp toàn diện bộ gợi ý AI thế hệ mới (OmniIME v5) và thanh ứng viên co giãn thông minh:
+  - Huấn luyện bộ model hội thoại mới trên văn bản đa lĩnh vực kết hợp bình luận thực tế (giữ nguyên từ lóng, từ mượn và viết tắt chat như `ko`, `đc`, `vs`, `ok`, `ib`, `rep`...), bổ sung nhận diện ngữ cảnh có dấu, ma trận chuyển tiếp nội âm tiết CRF $30 \times 30$, chuẩn hóa biên xác suất IPF, token giữa câu `<mid>`, tỉa nhánh phân đoạn nhanh và bộ xếp hạng đa đặc trưng phát hiện mắt xích yếu.
+  - Danh sách ứng viên co giãn động `0..32` ứng viên theo độ mơ hồ thực tế (tự động ẩn gợi ý rác khi câu đã rõ nghĩa như `xinchao` → chỉ hiện `xin chào`, ẩn hoàn toàn trên từ tiếng Anh/chuỗi vô nghĩa, và mở rộng nhiều trang cho các âm tiết/cụm đa nghĩa như `dung`, `dungoday`). Khi có nhiều hơn 5 gợi ý, dùng phím `PgDn` / `PgUp` để lật trang trực tiếp trên thanh gợi ý.
+  - Học thói quen gõ liên tục ngay trên máy (**Cài đặt > Chung > Học thói quen gõ trên máy**, bật mặc định khi dùng gợi ý AI): kết hợp học mạnh khi chọn ứng viên (kèm hạ trọng số ứng viên đầu bị bỏ qua) và học nhẹ từ vựng/cụm 2–3 từ có dấu người dùng gõ xong, lưu cục bộ tại `%LOCALAPPDATA%\VIMEK\suggest-history.json` và tự động chặn tuyệt đối ở ô mật khẩu lẫn cửa sổ terminal.
+
 ## 1.8.0 (2026-12-04)
 
 - Tuỳ chọn tích hợp **IME (Windows Text Services Framework — TSF)** trong **Cài đặt > Gõ phím > Tích hợp IME (TSF)** (`VIMEK-IME64.dll` và `VIMEK-IME32.dll` cho WOW64), vẫn giữ bộ gõ móc phím chuẩn làm mặc định:

@@ -84,6 +84,17 @@ impl Mark {
     }
 }
 
+/// Where a lone vowel came from, so repeating the key that created it can undo it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub(crate) enum Origin {
+    #[default]
+    None,
+    /// Lone `ư`/`Ư` typed with Telex `w`/`W`.
+    LoneW,
+    /// `ơ`/`Ơ`/`ư`/`Ư` typed with Telex `[`/`{`/`]`/`}`.
+    Bracket(char),
+}
+
 /// One letter of a word as the engine holds it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) struct Letter {
@@ -91,19 +102,18 @@ pub(crate) struct Letter {
     pub base: char,
     pub mark: Mark,
     pub upper: bool,
-    /// A lone `ư` typed with Telex `w`: undoing it gives back `w`.
-    pub from_w: bool,
+    pub origin: Origin,
 }
 
 impl Letter {
     pub fn plain(c: char) -> Letter {
         let upper = c.is_uppercase();
         let base = if c.is_ascii_alphabetic() { c.to_ascii_lowercase() } else { c };
-        Letter { base, mark: Mark::None, upper, from_w: false }
+        Letter { base, mark: Mark::None, upper, origin: Origin::None }
     }
 
     pub fn marked(base: char, mark: Mark, upper: bool) -> Letter {
-        Letter { base, mark, upper, from_w: false }
+        Letter { base, mark, upper, origin: Origin::None }
     }
 
     pub fn is_vowel(&self) -> bool {

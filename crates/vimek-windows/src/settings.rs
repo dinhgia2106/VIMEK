@@ -139,6 +139,38 @@ impl Typing {
     pub fn has_ai(self) -> bool {
         !matches!(self, Typing::Telex | Typing::Vni)
     }
+
+    pub fn is_telex(self) -> bool {
+        matches!(self, Typing::Telex | Typing::TelexAi)
+    }
+}
+
+/// Telex sub-option: standard Telex, Simple Telex 1, or Simple Telex 2.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TelexVariant {
+    Standard,
+    Simple1,
+    Simple2,
+}
+
+impl TelexVariant {
+    pub const ALL: [TelexVariant; 3] = [TelexVariant::Standard, TelexVariant::Simple1, TelexVariant::Simple2];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            TelexVariant::Standard => "Telex",
+            TelexVariant::Simple1 => "Telex đơn giản 1",
+            TelexVariant::Simple2 => "Telex đơn giản 2",
+        }
+    }
+
+    pub fn method(self) -> InputMethod {
+        match self {
+            TelexVariant::Standard => InputMethod::Telex,
+            TelexVariant::Simple1 => InputMethod::SimpleTelex1,
+            TelexVariant::Simple2 => InputMethod::SimpleTelex2,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -187,6 +219,7 @@ pub struct Settings {
     /// Typing "AI": keys reach the screen as typed, without Telex or VNI, and AI suggestions add
     /// the marks. `ai_suggest` is on with it.
     pub ai_only: bool,
+    pub ai_personalize: bool,
     pub ai_suggest_port: u16,
     // IME (TSF)
     pub ime_enabled: bool,
@@ -232,6 +265,7 @@ impl Default for Settings {
             run_as_admin: false,
             ai_suggest: false,
             ai_only: false,
+            ai_personalize: true,
             ai_suggest_port: 8765,
             ime_enabled: false,
             ime_underline: true,
@@ -244,7 +278,7 @@ impl Default for Settings {
 }
 
 impl Settings {
-    /// The way of typing chosen. Simple Telex, which is no longer offered, shows as Telex.
+    /// The way of typing chosen.
     pub fn typing(&self) -> Typing {
         match (self.ai_only, self.method == InputMethod::Vni, self.ai_suggest) {
             (true, _, _) => Typing::Ai,
@@ -256,13 +290,42 @@ impl Settings {
     }
 
     /// AI alone reads the keys as Telex does, so suggestions are chosen with 1-5.
+    /// Switching between `Telex` and `Telex + AI` preserves the chosen Telex variant.
     pub fn set_typing(&mut self, typing: Typing) {
         self.ai_only = typing == Typing::Ai;
         self.ai_suggest = typing.has_ai();
         self.method = match typing {
             Typing::VniAi | Typing::Vni => InputMethod::Vni,
-            _ => InputMethod::Telex,
+            Typing::Ai => InputMethod::Telex,
+            Typing::TelexAi | Typing::Telex => match self.method {
+                InputMethod::SimpleTelex1 | InputMethod::SimpleTelex2 => self.method,
+                _ => InputMethod::Telex,
+            },
         };
+    }
+
+    pub fn telex_variant(&self) -> TelexVariant {
+        match self.method {
+            InputMethod::SimpleTelex1 => TelexVariant::Simple1,
+            InputMethod::SimpleTelex2 => TelexVariant::Simple2,
+            _ => TelexVariant::Standard,
+        }
+    }
+
+    pub fn set_telex_variant(&mut self, variant: TelexVariant) {
+        if self.typing().is_telex() {
+            self.method = variant.method();
+        }
+    }
+
+    pub fn typing_label(&self) -> &'static str {
+        match (self.typing(), self.telex_variant()) {
+            (Typing::Telex, TelexVariant::Simple1) => "Telex đơn giản 1",
+            (Typing::Telex, TelexVariant::Simple2) => "Telex đơn giản 2",
+            (Typing::TelexAi, TelexVariant::Simple1) => "Telex đơn giản 1 + AI",
+            (Typing::TelexAi, TelexVariant::Simple2) => "Telex đơn giản 2 + AI",
+            (typing, _) => typing.name(),
+        }
     }
 
     pub fn options(&self) -> Options {
@@ -475,6 +538,80 @@ mod tests {
             assert_eq!(restored.ai_suggest, expected_ai_suggest, "{mode:?}");
             assert_eq!(restored.typing(), mode, "{mode:?}");
             assert_eq!(restored, settings, "{mode:?}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod independent_contract_tests {
+    use super::*;
+
+    #[test]
+    fn telex_variants_map_to_methods_and_labels() {
+        assert_eq!(TelexVariant::ALL, [TelexVariant::Standard, TelexVariant::Simple1, TelexVariant::Simple2]);
+        for (variant, method, label) in [
+            (TelexVariant::Standard, InputMethod::Telex, "Telex"),
+            (TelexVariant::Simple1, InputMethod::SimpleTelex1, "Telex đơn giản 1"),
+            (TelexVariant::Simple2, InputMethod::SimpleTelex2, "Telex đơn giản 2"),
+        ] {
+            assert_eq!(variant.method(), method);
+            assert_eq!(variant.name(), label);
+            let mut settings = Settings::default();
+            settings.set_typing(Typing::Telex);
+            settings.set_telex_variant(variant);
+            assert_eq!(settings.method, method);
+            assert_eq!(settings.telex_variant(), variant);
+            assert_eq!(settings.typing_label(), label);
+            for typing in [Typing::TelexAi, Typing::Telex, Typing::TelexAi] {
+                settings.set_typing(typing);
+                assert_eq!(settings.typing(), typing);
+                assert_eq!(settings.method, method);
+                assert_eq!(settings.telex_variant(), variant);
+                assert!(settings.typing_label().contains(label));
+                if typing == Typing::TelexAi { assert!(settings.typing_label().contains("AI")); }
+            }
+        }
+    }
+
+    #[test]
+    fn typing_families_reset_methods_and_ignore_telex_variant_changes() {
+        for typing in [Typing::Telex, Typing::TelexAi, Typing::Vni, Typing::VniAi, Typing::Ai] {
+            assert_eq!(typing.is_telex(), matches!(typing, Typing::Telex | Typing::TelexAi));
+        }
+        for variant in TelexVariant::ALL {
+            for (typing, method) in [(Typing::Vni, InputMethod::Vni),
+                (Typing::VniAi, InputMethod::Vni), (Typing::Ai, InputMethod::Telex)] {
+                let mut settings = Settings::default();
+                settings.set_typing(Typing::Telex);
+                settings.set_telex_variant(variant);
+                settings.set_typing(typing);
+                assert_eq!(settings.typing(), typing);
+                assert_eq!(settings.method, method);
+                let unchanged = settings.clone();
+                for ignored in TelexVariant::ALL {
+                    settings.set_telex_variant(ignored);
+                    assert_eq!(settings, unchanged);
+                }
+                settings.set_typing(Typing::Telex);
+                assert_eq!(settings.method, InputMethod::Telex);
+                assert_eq!(settings.telex_variant(), TelexVariant::Standard);
+            }
+        }
+    }
+
+    #[test]
+    fn legacy_simple_telex_json_loads_with_the_correct_variant() {
+        for (name, method, variant) in [("SimpleTelex1", InputMethod::SimpleTelex1, TelexVariant::Simple1),
+            ("SimpleTelex2", InputMethod::SimpleTelex2, TelexVariant::Simple2)] {
+            for ai_suggest in [false, true] {
+                let json = format!(r#"{{"method":"{name}","ai_suggest":{ai_suggest}}}"#);
+                let settings: Settings = serde_json::from_str(&json).unwrap();
+                assert_eq!(settings.method, method);
+                assert_eq!(settings.telex_variant(), variant);
+                assert_eq!(settings.typing(), if ai_suggest { Typing::TelexAi } else { Typing::Telex });
+                let restored: Settings = serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
+                assert_eq!(restored, settings);
+            }
         }
     }
 }

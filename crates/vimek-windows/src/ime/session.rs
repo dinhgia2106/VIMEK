@@ -14,7 +14,20 @@ use windows::Win32::Foundation::RECT;
 pub trait SuggestHost: Send + Sync {
     fn is_visible(&self) -> bool;
     fn shown_for(&self, run: &SuggestRun) -> Vec<String>;
+    fn top_for(&self, run: &SuggestRun) -> Option<String> {
+        self.shown_for(run).into_iter().next()
+    }
+    fn has_pages(&self, _run: &SuggestRun) -> bool {
+        false
+    }
+    fn turn_page(&self, _run: &SuggestRun, _forward: bool) -> bool {
+        false
+    }
     fn selected(&self, run: &SuggestRun, candidate: &str);
+    fn selected_choice(&self, run: &SuggestRun, candidate: &str, _rejected: Option<String>) {
+        self.selected(run, candidate);
+    }
+    fn committed(&self, _text: &str, _game: bool) {}
     fn changed(&self, run: &SuggestRun, game: bool, caret: Option<RECT>);
     fn hide(&self);
 }
@@ -30,8 +43,28 @@ impl SuggestHost for LiveSuggestHost {
         crate::suggest::shown_for(run)
     }
 
+    fn top_for(&self, run: &SuggestRun) -> Option<String> {
+        crate::suggest::top_for(run)
+    }
+
+    fn has_pages(&self, run: &SuggestRun) -> bool {
+        crate::suggest::has_pages(run)
+    }
+
+    fn turn_page(&self, run: &SuggestRun, forward: bool) -> bool {
+        crate::suggest::turn_page(run, forward)
+    }
+
     fn selected(&self, run: &SuggestRun, candidate: &str) {
         crate::suggest::selected(run, candidate);
+    }
+
+    fn selected_choice(&self, run: &SuggestRun, candidate: &str, rejected: Option<String>) {
+        crate::suggest::selected_choice(run, candidate, rejected);
+    }
+
+    fn committed(&self, text: &str, game: bool) {
+        crate::suggest::committed(text, game, "", true);
     }
 
     fn changed(&self, run: &SuggestRun, game: bool, caret: Option<RECT>) {
@@ -254,6 +287,9 @@ impl<S: SuggestHost> ImeSession<S> {
             if self.suggestion_index(vk, flags, kind).is_some() {
                 return TestAction::Eat;
             }
+            if flags & FLAG_SHIFT == 0 && matches!(vk, 0x21 | 0x22) && self.host.has_pages(&self.run) {
+                return TestAction::Eat;
+            }
             if kind == KeyKind::Escape {
                 return TestAction::Eat;
             }
@@ -261,6 +297,12 @@ impl<S: SuggestHost> ImeSession<S> {
 
         if kind == KeyKind::Break {
             self.engine.key(Key::Break);
+            if self.suggest_active() && !password {
+                let clause = self.run.screen();
+                if !clause.is_ascii() {
+                    self.host.committed(&clause, self.game_app);
+                }
+            }
             self.reset_suggest();
             if insights::active() {
                 insights::boundary();
@@ -282,10 +324,19 @@ impl<S: SuggestHost> ImeSession<S> {
                 }
             }
             KeyKind::Char(c @ ('\n' | '\t')) => {
+                if self.engine.would_expand_macro(c) {
+                    return TestAction::Eat;
+                }
                 let had_comp = !self.comp.is_empty() || !self.preserved_prefix.is_empty();
                 let out = self.engine.key(Key::Char(c));
                 self.track_insights(kind, &out, password);
                 self.apply_output_to_comp(&out, 0, None);
+                if self.suggest_active() && !password {
+                    let clause = self.run.screen();
+                    if !clause.is_ascii() {
+                        self.host.committed(&clause, self.game_app);
+                    }
+                }
                 self.reset_suggest();
                 self.recent_committed.clear();
                 if had_comp || !self.comp.is_empty() {
@@ -303,7 +354,11 @@ impl<S: SuggestHost> ImeSession<S> {
                 if !self.comp.is_empty() {
                     TestAction::Eat
                 } else {
-                    self.engine.reset();
+                    if self.engine.has_macro_prefix() {
+                        let _ = self.engine.key(Key::Backspace);
+                    } else {
+                        self.engine.reset();
+                    }
                     self.auto_space = false;
                     self.recent_committed.pop();
                     if self.suggest_active() && !password && !self.run.is_empty() {
@@ -321,6 +376,9 @@ impl<S: SuggestHost> ImeSession<S> {
             }
             KeyKind::Char(c) => {
                 if self.comp.is_empty() && !self.is_word_char_for_comp(c) {
+                    if self.engine.would_expand_macro(c) {
+                        return TestAction::Eat;
+                    }
                     // Let standalone spaces or punctuation pass directly without opening composition,
                     // while updating sentence state and insights.
                     let out = self.engine.key(Key::Char(c));
@@ -386,7 +444,8 @@ impl<S: SuggestHost> ImeSession<S> {
         if self.host.is_visible() && self.suggest_active() && !password {
             if let Some(index) = self.suggestion_index(vk, flags, kind) {
                 if let Some(choice) = self.host.shown_for(&self.run).get(index).cloned() {
-                    self.host.selected(&self.run, &choice);
+                    let rejected = self.host.top_for(&self.run);
+                    self.host.selected_choice(&self.run, &choice, rejected);
                     if insights::active() {
                         if self.collecting(password) && insights::current_is(&self.run.window()) {
                             insights::suggestion_accepted(&choice, (index + 1) as u8);
@@ -407,6 +466,8 @@ impl<S: SuggestHost> ImeSession<S> {
                 if self.settings.method == InputMethod::Vni {
                     return KeyAction::Swallow;
                 }
+            } else if !shift && matches!(vk, 0x21 | 0x22) && self.host.turn_page(&self.run, vk == 0x22) {
+                return KeyAction::Swallow;
             } else if kind == KeyKind::Escape {
                 if insights::active() && self.collecting(password) {
                     insights::suggestion_dismissed();

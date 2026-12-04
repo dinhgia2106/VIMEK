@@ -78,7 +78,9 @@ and types the key as a plain letter: `aaa` → `aa`, `ass` → `as`, `ddd` → `
 `a11` → `a1`. After such an undo the rest of the word is typed literally: no key in it changes
 any letter until the next break (`asss` → `ass`).
 
-A lone `ư` typed with `w`, followed by `w`, becomes a plain `w`.
+A lone `ư` typed with `w`, followed by `w`, becomes a plain `w`. Likewise, pressing the same Telex
+bracket key twice in a row (`[[`, `]]`, `{{`, `}}`) undoes the `ơ`/`ư` and leaves that bracket
+as a plain character (`[[` → `[`, `[[[` → `[[`), after which the rest of the word is literal.
 
 Telex `z` (VNI `0`) on a word without a tone is a plain letter (digit).
 
@@ -221,12 +223,19 @@ is forgotten by `reset()` and `Key::Break`.
 
 A macro maps an abbreviation to a text. With `macros` on, when a word ends and the word as shown
 (or else the keys as typed) equals an abbreviation, it is replaced by the text, then the break key
-is typed. With `macro_in_english`, macros also work in English mode.
+is typed. Abbreviations may also include symbols and digits (such as `/-`, `/wb`, `/in41`); when a
+non-whitespace break key extends a valid macro prefix, expansion waits so longer abbreviations can
+complete, and expands at the following break key. With `macro_in_english`, macros also work in
+English mode.
 
 With `macro_auto_caps` (default on) the match ignores case, and the text follows the case of what
 was typed: all uppercase (two letters or more) → the text in uppercase; first letter uppercase →
 the text with its first letter uppercase; otherwise the text as written. Without it, the match
 is exact.
+
+`MacroTable::import_text` and `MacroTable::import_bytes` auto-detect and import macro files from
+VIMEK, EVKey, UniKey, OpenKey, GoTiengViet, and plain `key=value` lists across UTF-8 and UTF-16
+encodings.
 
 ## 9. Escape
 
@@ -258,6 +267,12 @@ The backspace counts the engine asks for are counted in these characters.
 `convert(text, from, to, options)` decodes `text` from `from`, then optionally changes case
 (upper, lower, first letter of each sentence, first letter of each word) and removes marks and
 tones, then encodes to `to`. Characters a charset cannot express are kept as they are.
+
+For files and raw byte streams: `decode_file_bytes` decodes UTF-8 (with or without BOM), UTF-16
+LE/BE, or raw single-byte TCVN3 / VNI Windows / CP1258 bytes; `encode_file_bytes` writes UTF-8
+or single-byte legacy codepage bytes; and `convert_bytes` converts both plain text files and RTF
+documents (converting visible text runs and escapes while preserving formatting groups and skipped
+destinations).
 
 ## 12. Public API (`vimek_core`)
 
@@ -300,6 +315,15 @@ impl Engine {
     pub fn key(&mut self, key: Key) -> Output;
     pub fn reset(&mut self);                         // caret moved: forget the word
     pub fn word(&self) -> String;                    // current word as shown, in Unicode
+    pub fn would_expand_macro(&self, break_char: char) -> bool;
+    pub fn has_macro_prefix(&self) -> bool;
+    pub fn pop_macro_prefix_char(&mut self) -> bool;
+}
+
+pub mod macros {
+    pub enum MacroFormat { Vimek, Evkey, Unikey, OpenKey, GoTiengViet, Plain }
+    pub struct ImportedMacros { pub format: MacroFormat, pub table: MacroTable }
+    pub enum MacroImportError { InvalidEncoding }
 }
 
 pub struct MacroTable;
@@ -312,6 +336,8 @@ impl MacroTable {
     pub fn len(&self) -> usize;
     pub fn to_text(&self) -> String;                 // one `abbreviation<TAB>text` per line, \n \t \\ escaped
     pub fn from_text(text: &str) -> MacroTable;
+    pub fn import_text(text: &str) -> ImportedMacros;
+    pub fn import_bytes(bytes: &[u8]) -> Result<ImportedMacros, MacroImportError>;
 }
 
 pub mod charset {
@@ -321,7 +347,11 @@ pub mod charset {
 pub mod convert {
     pub enum Case { Keep, Upper, Lower, Sentence, Words }
     pub struct ConvertOptions { pub case: Case, pub strip_marks: bool }
+    pub enum FileError { InvalidEncoding }
     pub fn convert(text: &str, from: Charset, to: Charset, options: &ConvertOptions) -> String;
+    pub fn decode_file_bytes(bytes: &[u8], from: Charset) -> Result<String, FileError>;
+    pub fn encode_file_bytes(text: &str, to: Charset) -> Vec<u8>;
+    pub fn convert_bytes(bytes: &[u8], from: Charset, to: Charset, options: &ConvertOptions) -> Result<Vec<u8>, FileError>;
 }
 ```
 

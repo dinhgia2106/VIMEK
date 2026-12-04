@@ -1,7 +1,7 @@
 //! The resident process: tray icon and menu, settings persistence, and commands from the
 //! settings window. Keys are handled on the hook thread (`hook.rs`).
 
-use crate::settings::{Settings, Typing};
+use crate::settings::{Settings, TelexVariant, Typing};
 use crate::state::{self, WM_VIMEK_CONVERT, WM_VIMEK_STATE, WM_VIMEK_TRAY, WM_VIMEK_UPDATE};
 use crate::{hook, icons, ime, insights, ipc, suggest, system, theme, update};
 use vimek_core::convert::{convert, ConvertOptions};
@@ -32,6 +32,7 @@ const SAVE_TIMER: usize = 1;
 const MENU_VIETNAMESE: u32 = 100;
 const MENU_ENGLISH: u32 = 101;
 const MENU_METHOD: u32 = 110;
+const MENU_TELEX_VARIANT: u32 = 170;
 const MENU_CHARSET: u32 = 120;
 const MENU_SPELL: u32 = 130;
 const MENU_MACROS: u32 = 131;
@@ -58,7 +59,7 @@ fn tip() -> String {
         } else {
             "VIMEK"
         };
-        format!("{label}: Tiếng Việt ({}, {})", s.typing().name(), s.charset.name())
+        format!("{label}: Tiếng Việt ({}, {})", s.typing_label(), s.charset.name())
     } else {
         "VIMEK: English".into()
     }
@@ -262,6 +263,15 @@ fn show_menu(window: HWND) {
             let t: Vec<u16> = format!("Kiểu gõ: {}", s.typing().name()).encode_utf16().chain([0]).collect();
             let _ = AppendMenuW(menu, MF_POPUP, methods.0 as usize, PCWSTR(t.as_ptr()));
         }
+        if s.typing().is_telex() {
+            if let Ok(variants) = CreatePopupMenu() {
+                for (i, v) in TelexVariant::ALL.iter().enumerate() {
+                    item(variants, MENU_TELEX_VARIANT + i as u32, v.name(), *v == s.telex_variant());
+                }
+                let t: Vec<u16> = format!("Kiểu Telex: {}", s.telex_variant().name()).encode_utf16().chain([0]).collect();
+                let _ = AppendMenuW(menu, MF_POPUP, variants.0 as usize, PCWSTR(t.as_ptr()));
+            }
+        }
         if let Ok(charsets) = CreatePopupMenu() {
             for (i, c) in TYPING_CHARSETS.iter().enumerate() {
                 item(charsets, MENU_CHARSET + i as u32, c.name(), *c == s.charset);
@@ -300,6 +310,9 @@ fn command(id: u32) {
         MENU_ENGLISH => set_vietnamese(false, true),
         x if (MENU_METHOD..MENU_METHOD + Typing::ALL.len() as u32).contains(&x) => {
             toggle(|s| s.set_typing(Typing::ALL[(x - MENU_METHOD) as usize]))
+        }
+        x if (MENU_TELEX_VARIANT..MENU_TELEX_VARIANT + TelexVariant::ALL.len() as u32).contains(&x) => {
+            toggle(|s| s.set_telex_variant(TelexVariant::ALL[(x - MENU_TELEX_VARIANT) as usize]))
         }
         x if (MENU_CHARSET..MENU_CHARSET + 5).contains(&x) => {
             toggle(|s| s.charset = TYPING_CHARSETS[(x - MENU_CHARSET) as usize])

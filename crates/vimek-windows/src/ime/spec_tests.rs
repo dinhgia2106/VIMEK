@@ -84,8 +84,16 @@ fn physical_key(c: char) -> (u16, u8) {
         'A'..='Z' => (c as u16, FLAG_SHIFT),
         '0'..='9' => (c as u16, 0),
         ' ' => (0x20, 0),
+        '\n' => (0x0D, 0),
+        '\t' => (0x09, 0),
         '.' => (0xBE, 0),
         ',' => (0xBC, 0),
+        '/' => (0xBF, 0),
+        '-' => (0xBD, 0),
+        '[' => (0xDB, 0),
+        ']' => (0xDD, 0),
+        '{' => (0xDB, FLAG_SHIFT),
+        '}' => (0xDD, FLAG_SHIFT),
         _ => panic!("No physical key mapped for {c:?}"),
     }
 }
@@ -206,6 +214,91 @@ fn english_macros_expand_when_explicitly_enabled() {
         assert_eq!(press(&mut session, 0x20, 0), KeyAction::Commit { text: "by the way ".into() });
         assert!(!session.is_composing());
     }
+}
+
+#[test]
+fn symbol_macros_commit_the_expansion_through_tsf() {
+    for (typed, expected) in [("/- ", "divider "), ("/wb ", "welcome back "), ("/wb\n", "welcome back\n"), ("/-\t", "divider\t")] {
+        let (mut session, _) = session(Settings {
+            macros_enabled: true,
+            macros: vec![("/-".into(), "divider".into()), ("/wb".into(), "welcome back".into())],
+            ..settings()
+        });
+        assert_eq!(tsf_visible_text(&mut session, typed), expected);
+        assert!(!session.is_composing());
+    }
+}
+
+#[test]
+fn digit_macro_backspace_edits_preedit_before_tsf_commit() {
+    let (mut session, _) = session(Settings {
+        macros_enabled: true,
+        macros: vec![("/in41".into(), "info one".into()), ("/in42".into(), "info two".into())],
+        ..settings()
+    });
+    assert_eq!(tsf_visible_text(&mut session, "/in41\u{8}2 "), "info two ");
+    assert!(!session.is_composing());
+}
+
+#[test]
+fn simple_telex_brackets_pass_through_tsf_without_transformation() {
+    for method in [InputMethod::SimpleTelex1, InputMethod::SimpleTelex2] {
+        for c in "[]{}".chars() {
+            let (mut session, _) = session(Settings { method, ..settings() });
+            let (vk, flags) = physical_key(c);
+            assert_eq!(test_key(&mut session, vk, flags, false, true, false), TestAction::Pass);
+            assert!(!session.is_composing());
+        }
+        let (mut session, _) = session(Settings { method, ..settings() });
+        assert_eq!(tsf_visible_text(&mut session, "[]{}"), "[]{}");
+        type_composition(&mut session, "tieengs", true);
+        assert_eq!(session.composition_text(), "tiếng");
+        assert_eq!(press(&mut session, 0x20, 0), KeyAction::Commit { text: "tiếng ".into() });
+    }
+}
+
+// Model the application side of the TSF protocol, including keys passed naturally.
+fn tsf_visible_text(session: &mut ImeSession<MockSuggestHost>, keys: &str) -> String {
+    let mut committed = String::new();
+    let mut composition = String::new();
+    for c in keys.chars() {
+        let (vk, flags) = if c == '\u{8}' { (0x08, 0) } else { physical_key(c) };
+        let natural = match test_key(session, vk, flags, false, true, false) {
+            TestAction::Pass => true,
+            TestAction::CommitAndPass { text } => {
+                committed.push_str(&text); composition.clear(); true
+            }
+            TestAction::Eat => {
+                match key_down(session, vk, flags, false, true, false) {
+                    KeyAction::Pass => {
+                        if c == '\u{8}' { committed.pop(); } else { committed.push(c); }
+                    }
+                    KeyAction::Swallow => {}
+                    KeyAction::UpdateComposition { text, cursor_utf16, .. } => {
+                        assert_eq!(cursor_utf16 as usize, text.encode_utf16().count());
+                        composition = text;
+                    }
+                    KeyAction::Commit { text } => { committed.push_str(&text); composition.clear(); }
+                    KeyAction::CancelComposition => composition.clear(),
+                    KeyAction::ReplaceAndCommit { delete_before_comp_utf16, text } => {
+                        let mut remaining = delete_before_comp_utf16 as usize;
+                        while remaining > 0 {
+                            let removed = committed.pop().expect("replacement must stay inside the document");
+                            remaining = remaining.checked_sub(removed.len_utf16()).expect("replacement must not split a surrogate pair");
+                        }
+                        committed.push_str(&text); composition.clear();
+                    }
+                }
+                false
+            }
+        };
+        if natural {
+            if c == '\u{8}' { committed.pop(); } else { committed.push(c); }
+        }
+        assert_eq!(session.composition_text(), composition, "key {c:?}");
+    }
+    committed.push_str(&composition);
+    committed
 }
 
 #[test]
@@ -457,4 +550,265 @@ fn idle_space_passes_and_ai_auto_space_punctuation_emits_replace_and_commit() {
             text: ".".into(),
         }
     );
+}
+
+// ---------------------------------------------------------------------------
+// Independent contracts: multi-page candidate paging, rejection feedback on choice,
+// and implicit commit learning (never for passwords or pure ASCII clauses).
+// ---------------------------------------------------------------------------
+
+const PAGE_SIZE: usize = 5;
+
+#[derive(Default)]
+struct PagingState {
+    visible: bool,
+    all: Vec<String>,
+    page: usize,
+    choices: Vec<(String, Option<String>)>,
+    committed: Vec<(String, bool)>,
+}
+
+/// A popup host that models `SHOWN = 5` pages the same way the live popup does.
+#[derive(Clone, Default)]
+struct PagingHost(Arc<Mutex<PagingState>>);
+
+impl PagingHost {
+    fn show(&self, candidates: &[&str]) {
+        let mut state = self.0.lock().unwrap();
+        state.all = candidates.iter().map(|s| (*s).into()).collect();
+        state.page = 0;
+        state.visible = true;
+    }
+
+    fn page(&self) -> usize {
+        self.0.lock().unwrap().page
+    }
+
+    fn choices(&self) -> Vec<(String, Option<String>)> {
+        self.0.lock().unwrap().choices.clone()
+    }
+
+    fn committed(&self) -> Vec<(String, bool)> {
+        self.0.lock().unwrap().committed.clone()
+    }
+}
+
+impl SuggestHost for PagingHost {
+    fn is_visible(&self) -> bool {
+        self.0.lock().unwrap().visible
+    }
+
+    fn shown_for(&self, _run: &SuggestRun) -> Vec<String> {
+        let state = self.0.lock().unwrap();
+        if !state.visible {
+            return Vec::new();
+        }
+        state.all.iter().skip(state.page * PAGE_SIZE).take(PAGE_SIZE).cloned().collect()
+    }
+
+    fn top_for(&self, _run: &SuggestRun) -> Option<String> {
+        let state = self.0.lock().unwrap();
+        if state.visible { state.all.first().cloned() } else { None }
+    }
+
+    fn has_pages(&self, _run: &SuggestRun) -> bool {
+        let state = self.0.lock().unwrap();
+        state.visible && state.all.len() > PAGE_SIZE
+    }
+
+    fn turn_page(&self, _run: &SuggestRun, forward: bool) -> bool {
+        let mut state = self.0.lock().unwrap();
+        if !state.visible || state.all.len() <= PAGE_SIZE {
+            return false;
+        }
+        let total = state.all.len().div_ceil(PAGE_SIZE);
+        state.page = if forward { (state.page + 1) % total } else { (state.page + total - 1) % total };
+        true
+    }
+
+    fn selected(&self, _run: &SuggestRun, candidate: &str) {
+        self.0.lock().unwrap().choices.push((candidate.into(), None));
+    }
+
+    fn selected_choice(&self, _run: &SuggestRun, candidate: &str, rejected: Option<String>) {
+        self.0.lock().unwrap().choices.push((candidate.into(), rejected));
+    }
+
+    fn committed(&self, text: &str, game: bool) {
+        self.0.lock().unwrap().committed.push((text.into(), game));
+    }
+
+    fn changed(&self, _run: &SuggestRun, _game: bool, _caret: Option<RECT>) {}
+
+    fn hide(&self) {
+        self.0.lock().unwrap().visible = false;
+    }
+}
+
+const PAGE_CANDIDATES: [&str; 12] = [
+    "xin chào", "xin lỗi", "xin mời", "xin phép", "xin cảm ơn", "xin hỏi",
+    "xin vâng", "xin thưa", "xin nghỉ", "xin số", "xin tiền", "xin việc",
+];
+
+fn paging_session(settings: Settings) -> (ImeSession<PagingHost>, PagingHost) {
+    let host = PagingHost::default();
+    (ImeSession::with_host(settings, "paging-editor.exe".into(), host.clone()), host)
+}
+
+fn paging_type(session: &mut ImeSession<PagingHost>, text: &str, password: bool) {
+    for c in text.chars() {
+        let (vk, flags) = physical_key(c);
+        if session.test_key(1, vk, flags, false, true, password, None) == TestAction::Eat {
+            let _ = session.key_down(1, vk, flags, false, true, password, None);
+        }
+    }
+}
+
+fn paging_test(session: &mut ImeSession<PagingHost>, vk: u16, flags: u8) -> TestAction {
+    session.test_key(1, vk, flags, false, true, false, None)
+}
+
+fn paging_down(session: &mut ImeSession<PagingHost>, vk: u16, flags: u8) -> KeyAction {
+    session.key_down(1, vk, flags, false, true, false, None)
+}
+
+fn telex_ai_settings() -> Settings {
+    let mut settings = settings();
+    settings.set_typing(Typing::TelexAi);
+    settings
+}
+
+#[test]
+fn page_down_and_page_up_turn_pages_and_swallow_with_multiple_pages() {
+    let (mut session, host) = paging_session(ai_settings());
+    paging_type(&mut session, "xin", false);
+    host.show(&PAGE_CANDIDATES);
+
+    assert_eq!(paging_test(&mut session, 0x22, 0), TestAction::Eat);
+    assert_eq!(paging_down(&mut session, 0x22, 0), KeyAction::Swallow);
+    assert_eq!(host.page(), 1);
+    assert_eq!(session.composition_text(), "xin", "paging must keep the preedit");
+
+    assert_eq!(paging_test(&mut session, 0x22, 0), TestAction::Eat);
+    assert_eq!(paging_down(&mut session, 0x22, 0), KeyAction::Swallow);
+    assert_eq!(host.page(), 2);
+
+    assert_eq!(paging_test(&mut session, 0x22, 0), TestAction::Eat);
+    assert_eq!(paging_down(&mut session, 0x22, 0), KeyAction::Swallow);
+    assert_eq!(host.page(), 0, "PageDown on the last page wraps");
+
+    assert_eq!(paging_test(&mut session, 0x21, 0), TestAction::Eat);
+    assert_eq!(paging_down(&mut session, 0x21, 0), KeyAction::Swallow);
+    assert_eq!(host.page(), 2, "PageUp on the first page wraps");
+
+    assert_eq!(paging_test(&mut session, 0x21, 0), TestAction::Eat);
+    assert_eq!(paging_down(&mut session, 0x21, 0), KeyAction::Swallow);
+    assert_eq!(host.page(), 1);
+    assert!(session.is_composing());
+    assert!(host.choices().is_empty(), "paging must not select a candidate");
+}
+
+#[test]
+fn page_keys_pass_through_with_a_single_page() {
+    for n in [1usize, 5] {
+        for vk in [0x21u16, 0x22] {
+            let (mut session, host) = paging_session(ai_settings());
+            paging_type(&mut session, "xin", false);
+            host.show(&PAGE_CANDIDATES[..n]);
+            assert_ne!(paging_test(&mut session, vk, 0), TestAction::Eat, "{n} candidates, vk {vk:#x}");
+            assert_ne!(paging_down(&mut session, vk, 0), KeyAction::Swallow, "{n} candidates, vk {vk:#x}");
+            assert_eq!(host.page(), 0);
+            assert!(host.choices().is_empty());
+        }
+    }
+}
+
+#[test]
+fn shifted_or_hidden_page_keys_do_not_page() {
+    for vk in [0x21u16, 0x22] {
+        let (mut session, host) = paging_session(ai_settings());
+        paging_type(&mut session, "xin", false);
+        host.show(&PAGE_CANDIDATES);
+        assert_ne!(paging_test(&mut session, vk, FLAG_SHIFT), TestAction::Eat);
+        assert_eq!(host.page(), 0);
+
+        let (mut session, host) = paging_session(ai_settings());
+        paging_type(&mut session, "xin", false);
+        host.show(&PAGE_CANDIDATES);
+        host.hide();
+        assert_ne!(paging_test(&mut session, vk, 0), TestAction::Eat);
+        assert_eq!(host.page(), 0);
+    }
+}
+
+#[test]
+fn choosing_on_a_later_page_reports_overall_top_as_rejected() {
+    for index in 0..5u16 {
+        let (mut session, host) = paging_session(ai_settings());
+        paging_type(&mut session, "xin", false);
+        host.show(&PAGE_CANDIDATES);
+        assert_eq!(paging_test(&mut session, 0x22, 0), TestAction::Eat);
+        assert_eq!(paging_down(&mut session, 0x22, 0), KeyAction::Swallow);
+
+        let expected = PAGE_CANDIDATES[5 + index as usize];
+        assert_eq!(paging_test(&mut session, 0x31 + index, 0), TestAction::Eat);
+        assert_eq!(paging_down(&mut session, 0x31 + index, 0), KeyAction::Commit { text: format!("{expected} ") });
+        assert_eq!(host.choices(), vec![(expected.to_string(), Some(PAGE_CANDIDATES[0].to_string()))]);
+    }
+}
+
+#[test]
+fn choosing_on_the_first_page_reports_top_for() {
+    for index in 0..5u16 {
+        let (mut session, host) = paging_session(ai_settings());
+        paging_type(&mut session, "xin", false);
+        host.show(&PAGE_CANDIDATES);
+        let expected = PAGE_CANDIDATES[index as usize];
+        assert_eq!(paging_test(&mut session, 0x31 + index, 0), TestAction::Eat);
+        assert_eq!(paging_down(&mut session, 0x31 + index, 0), KeyAction::Commit { text: format!("{expected} ") });
+        assert_eq!(host.choices(), vec![(expected.to_string(), Some(PAGE_CANDIDATES[0].to_string()))]);
+    }
+}
+
+#[test]
+fn enter_on_an_accented_clause_reports_the_commit() {
+    let (mut session, host) = paging_session(telex_ai_settings());
+    paging_type(&mut session, "vieetj", false);
+    assert_eq!(session.composition_text(), "việt");
+    assert!(host.committed().is_empty(), "typing alone must not report a commit");
+    assert!(matches!(paging_test(&mut session, 0x0D, 0), TestAction::CommitAndPass { .. }));
+    assert_eq!(host.committed(), vec![("việt".to_string(), false)]);
+}
+
+#[test]
+fn break_on_an_accented_clause_reports_the_commit() {
+    let (mut session, host) = paging_session(telex_ai_settings());
+    paging_type(&mut session, "tooi ddi hocj", false);
+    let _ = paging_test(&mut session, 0x25, 0); // Left arrow is a break key.
+    let committed = host.committed();
+    assert_eq!(committed.len(), 1, "{committed:?}");
+    assert!(!committed[0].0.is_ascii());
+    assert!(committed[0].0.contains("học"), "{committed:?}");
+    assert!(!committed[0].1);
+}
+
+#[test]
+fn password_fields_never_report_commits() {
+    for vk in [0x0Du16, 0x25] {
+        let (mut session, host) = paging_session(telex_ai_settings());
+        paging_type(&mut session, "vieetj", true);
+        let _ = session.test_key(1, vk, 0, false, true, true, None);
+        let _ = session.key_down(1, vk, 0, false, true, true, None);
+        assert!(host.committed().is_empty(), "vk {vk:#x}: password text must never be learned");
+    }
+}
+
+#[test]
+fn ascii_clauses_never_report_commits() {
+    for vk in [0x0Du16, 0x25] {
+        let (mut session, host) = paging_session(telex_ai_settings());
+        paging_type(&mut session, "xin chao", false);
+        let _ = paging_test(&mut session, vk, 0);
+        assert!(host.committed().is_empty(), "vk {vk:#x}: {:?}", host.committed());
+    }
 }

@@ -25,6 +25,95 @@ fn byte_char(b: u8) -> char {
     }
 }
 
+pub(crate) fn cp1252_byte(c: char) -> Option<u8> {
+    let code = c as u32;
+    if code < 0x80 || (0xA0..=0xFF).contains(&code) {
+        return Some(c as u8);
+    }
+    CP1252_HIGH.iter().position(|&x| x == c).map(|i| 0x80 + i as u8)
+}
+
+pub(crate) fn is_cp1252_char(c: char) -> bool {
+    cp1252_byte(c).is_some()
+}
+
+pub(crate) fn cp1252_decode(bytes: &[u8]) -> String {
+    bytes.iter().map(|&b| byte_char(b)).collect()
+}
+
+pub(crate) fn cp1252_encode_lossy(text: &str) -> Vec<u8> {
+    text.chars().map(|c| cp1252_byte(c).unwrap_or(b'?')).collect()
+}
+
+pub(crate) fn cp1258_char(b: u8) -> char {
+    if (0x80..0xA0).contains(&b) {
+        return match b {
+            0x81 | 0x8A | 0x8D | 0x8E | 0x8F | 0x90 | 0x9A | 0x9D | 0x9E => '\u{FFFD}',
+            _ => CP1252_HIGH[(b - 0x80) as usize],
+        };
+    }
+    match b {
+        0xC3 => '\u{0102}', // Ă
+        0xCC => '\u{0300}', // combining grave
+        0xD0 => '\u{0110}', // Đ
+        0xD2 => '\u{0309}', // combining hook above
+        0xD5 => '\u{01A0}', // Ơ
+        0xDD => '\u{01AF}', // Ư
+        0xDE => '\u{0303}', // combining tilde
+        0xE3 => '\u{0103}', // ă
+        0xEC => '\u{0301}', // combining acute
+        0xF0 => '\u{0111}', // đ
+        0xF2 => '\u{0323}', // combining dot below
+        0xF5 => '\u{01A1}', // ơ
+        0xFD => '\u{01B0}', // ư
+        0xFE => '\u{20AB}', // ₫
+        _ => b as char,
+    }
+}
+
+pub(crate) fn cp1258_byte(c: char) -> Option<u8> {
+    let b = match c {
+        '\u{0102}' => 0xC3,
+        '\u{0300}' => 0xCC,
+        '\u{0110}' => 0xD0,
+        '\u{0309}' => 0xD2,
+        '\u{01A0}' => 0xD5,
+        '\u{01AF}' => 0xDD,
+        '\u{0303}' => 0xDE,
+        '\u{0103}' => 0xE3,
+        '\u{0301}' => 0xEC,
+        '\u{0111}' => 0xF0,
+        '\u{0323}' => 0xF2,
+        '\u{01A1}' => 0xF5,
+        '\u{01B0}' => 0xFD,
+        '\u{20AB}' => 0xFE,
+        _ => {
+            if c == '\u{FFFD}' {
+                return None;
+            }
+            let cand = cp1252_byte(c)?;
+            if cp1258_char(cand) == c {
+                cand
+            } else {
+                return None;
+            }
+        }
+    };
+    Some(b)
+}
+
+pub(crate) fn is_cp1258_char(c: char) -> bool {
+    cp1258_byte(c).is_some()
+}
+
+pub(crate) fn cp1258_decode(bytes: &[u8]) -> String {
+    bytes.iter().map(|&b| cp1258_char(b)).collect()
+}
+
+pub(crate) fn cp1258_encode_lossy(text: &str) -> Vec<u8> {
+    text.chars().map(|c| cp1258_byte(c).unwrap_or(b'?')).collect()
+}
+
 /// TCVN3 rows: base letter with mark, then bytes for the tones in `Tone` order (0 = ASCII base).
 const TCVN3: [(char, Mark, [u8; 6]); 12] = [
     ('a', Mark::None, [0, 0xB8, 0xB5, 0xB6, 0xB7, 0xB9]),

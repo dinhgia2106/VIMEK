@@ -14,7 +14,9 @@ use std::net::{SocketAddr, TcpStream};
 use std::sync::atomic::{AtomicIsize, AtomicU8, Ordering};
 use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use vimek_core::suggest::{chunk_json, selection_json, parse_candidates, SuggestRun};
+use vimek_core::suggest::{
+    commit_json, elastic_chunk_json, parse_candidates, selection_choice_json, SuggestRun,
+};
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
@@ -53,8 +55,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 const WM_SUGGEST_REPLY: u32 = WM_APP + 0x51;
 const WM_SUGGEST_MOVE: u32 = WM_APP + 0x52;
+const WM_SUGGEST_PAGE: u32 = WM_APP + 0x53;
 const SHOWN: usize = 5;
-const REQUEST_K: usize = 5;
+const REQUEST_K: usize = 32;
 
 #[derive(Clone, Default)]
 struct Job {
@@ -88,13 +91,29 @@ struct Shared {
     wanted_window: String,
     displayed_key: String,
     displayed: Vec<String>,
+    requested_page: usize,
+    displayed_page: usize,
     latest: Option<Reply>,
     ime_live_caret: Option<RECT>,
     worker: bool,
     selections: VecDeque<Selection>,
+    commits: VecDeque<CommitJob>,
 }
 
-struct Selection { context: String, raw: String, candidate: String }
+struct Selection {
+    context: String,
+    raw: String,
+    candidate: String,
+    rejected: Option<String>,
+}
+
+struct CommitJob {
+    text: String,
+    focus: isize,
+    game: bool,
+    from_ime: bool,
+    exe: String,
+}
 
 // Native builds defer starting Python until the worker chooses its backend.
 // 0: not initialized, 1: native owns history, 2: HTTP owns history.
@@ -204,7 +223,8 @@ fn load_native() -> Option<vimek_onnx::Backend> {
     if directory.join("fuzzy.enabled").is_file() {
         return None;
     }
-    let history = if directory.join("personalization.enabled").is_file() {
+    let personalize = state::settings().ai_personalize || directory.join("personalization.enabled").is_file();
+    let history = if personalize {
         std::env::var_os("LOCALAPPDATA").map(|p| std::path::PathBuf::from(p).join("VIMEK").join("suggest-history.json"))
     } else { None };
     let weights = directory.join("weights.json");
@@ -235,6 +255,9 @@ static POPUP: AtomicIsize = AtomicIsize::new(0);
 struct Popup {
     shown: Vec<String>,
     shown_key: String,
+    page: usize,
+    total_pages: usize,
+    caret: RECT,
     text_font: HFONT,
     number_font: HFONT,
     dpi: i32,
@@ -428,7 +451,32 @@ unsafe fn job_is_password(
         != crate::terminal::TerminalCheck::Echoed
 }
 
-/// The window with the keyboard focus in the foreground application, and its class name.
+/// Never learn committed clauses from password prompts, any terminal window, or when UIA cannot verify.
+unsafe fn commit_is_sensitive(uia: Option<&IUIAutomation>, c: &CommitJob) -> bool {
+    if !(c.from_ime && c.focus == 0) && focused_control().0 != c.focus {
+        return true;
+    }
+    let Some(u) = uia else {
+        return true;
+    };
+    let foreground = GetForegroundWindow();
+    let exe = if c.exe.is_empty() {
+        crate::system::exe_of(foreground).unwrap_or_default()
+    } else {
+        c.exe.clone()
+    };
+    let (_, focus_class) = focused_control();
+    let foreground_class = crate::terminal::window_class(foreground);
+    let Ok(element) = u.GetFocusedElement() else {
+        return true;
+    };
+    if element.CurrentIsPassword().map_or(true, |b| b.as_bool()) {
+        return true;
+    }
+    crate::terminal::is_terminal_element(&exe, &focus_class, &foreground_class, &element)
+}
+
+///The window with the keyboard focus in the foreground application, and its class name.
 /// Neither call sends a message, so this never waits on a busy application.
 pub fn focused_control() -> (isize, String) {
     unsafe {
@@ -494,28 +542,60 @@ fn worker_loop() {
         let uia: Option<IUIAutomation> = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).ok();
         let (mu, cv) = client();
         loop {
-            let (job, selection) = {
+            let (job, selection, commit) = {
                 let mut s = lock(mu);
-                while !s.stopping && s.queued.is_none() && s.selections.is_empty() {
+                while !s.stopping && s.queued.is_none() && s.selections.is_empty() && s.commits.is_empty() {
                     s = cv.wait(s).unwrap_or_else(|e| e.into_inner());
                 }
                 if s.stopping {
                     break;
                 }
-                match s.selections.pop_front() {
-                    Some(selection) => (None, Some(selection)),
-                    None => (s.queued.take(), None),
+                if let Some(selection) = s.selections.pop_front() {
+                    (None, Some(selection), None)
+                } else if let Some(commit) = s.commits.pop_front() {
+                    (None, None, Some(commit))
+                } else {
+                    (s.queued.take(), None, None)
                 }
             };
-            let port = state::settings().ai_suggest_port;
+            let (port, personalize) = {
+                let st = state::settings();
+                (st.ai_suggest_port, st.ai_personalize)
+            };
             if let Some(selection) = selection {
-                #[cfg(feature = "native-onnx")]
-                if let Some(backend) = native.as_mut() {
-                    let _ = backend.select(&selection.context, &selection.raw, &selection.candidate);
+                if !personalize {
                     continue;
                 }
-                let body = selection_json(&selection.context, &selection.raw, &selection.candidate);
+                #[cfg(feature = "native-onnx")]
+                if let Some(backend) = native.as_mut() {
+                    let _ = backend.select_choice(
+                        &selection.context,
+                        &selection.raw,
+                        &selection.candidate,
+                        selection.rejected.as_deref(),
+                    );
+                    continue;
+                }
+                let body = selection_choice_json(
+                    &selection.context,
+                    &selection.raw,
+                    &selection.candidate,
+                    selection.rejected.as_deref(),
+                );
                 let _ = http(port, "POST", "/select", &body, Duration::from_millis(1000));
+                continue;
+            }
+            if let Some(commit) = commit {
+                if !personalize || (!commit.game && commit_is_sensitive(uia.as_ref(), &commit)) {
+                    continue;
+                }
+                #[cfg(feature = "native-onnx")]
+                if let Some(backend) = native.as_mut() {
+                    let _ = backend.commit(&commit.text);
+                    continue;
+                }
+                let body = commit_json(&commit.text);
+                let _ = http(port, "POST", "/commit", &body, Duration::from_millis(1000));
                 continue;
             }
             let Some(job) = job else { continue };
@@ -537,9 +617,9 @@ fn worker_loop() {
                 }
                 continue;
             }
-            let body = chunk_json(&job.context, &job.screen, &job.raw, REQUEST_K);
+            let body = elastic_chunk_json(&job.context, &job.screen, &job.raw, REQUEST_K);
             #[cfg(feature = "native-onnx")]
-            let native_result = native.as_mut().map(|b| b.suggest(&job.context, &job.screen, &job.raw, REQUEST_K));
+            let native_result = native.as_mut().map(|b| b.suggest_elastic(&job.context, &job.screen, &job.raw, REQUEST_K));
             #[cfg(feature = "native-onnx")]
             let native_candidates = match native_result {
                 Some(Ok(candidates)) => Some(candidates),
@@ -570,7 +650,7 @@ fn worker_loop() {
                     seen.push(shown);
                     new
                 })
-                .take(SHOWN)
+                .take(REQUEST_K)
                 .collect();
             let dpi = GetDpiForSystem() as i32;
             let caret = if windows.is_empty() {
@@ -625,7 +705,7 @@ unsafe fn layout(dc: HDC, p: &Popup, draw: bool) -> (i32, i32) {
     for (i, item) in p.shown.iter().enumerate() {
         for (text, font, color, gap) in [
             (wide(&format!("{}{n}", if vni { "F" } else { "" }, n = i + 1)), p.number_font, c.number, gap_number),
-            (wide(&vimek_core::suggest::proper_case(item)), p.text_font, c.text, if i + 1 < p.shown.len() { gap_item } else { 0 }),
+            (wide(&vimek_core::suggest::proper_case(item)), p.text_font, c.text, if i + 1 < p.shown.len() || p.total_pages > 1 { gap_item } else { 0 }),
         ] {
             SelectObject(dc, font.into());
             let mut size = Default::default();
@@ -638,6 +718,18 @@ unsafe fn layout(dc: HDC, p: &Popup, draw: bool) -> (i32, i32) {
             height = height.max(size.cy);
         }
     }
+    if p.total_pages > 1 {
+        let badge = wide(&format!("{}/{} PgDn", p.page + 1, p.total_pages));
+        SelectObject(dc, p.number_font.into());
+        let mut size = Default::default();
+        let _ = GetTextExtentPoint32W(dc, &badge, &mut size);
+        if draw {
+            SetTextColor(dc, windows::Win32::Foundation::COLORREF(c.number));
+            let _ = TextOutW(dc, x, pad, &badge);
+        }
+        x += size.cx;
+        height = height.max(size.cy);
+    }
     (x + pad, height + 2 * pad)
 }
 
@@ -645,6 +737,10 @@ unsafe extern "system" fn popup_proc(window: HWND, message: u32, wparam: WPARAM,
     match message {
         WM_SUGGEST_REPLY => {
             refresh();
+            LRESULT(0)
+        }
+        WM_SUGGEST_PAGE => {
+            refresh_page();
             LRESULT(0)
         }
         WM_SUGGEST_MOVE => {
@@ -716,8 +812,19 @@ unsafe fn show_near_caret(mut caret: RECT) {
     let _ = InvalidateRect(Some(window), None, true);
 }
 
+fn page_slice(all: &[String], page: usize) -> (Vec<String>, usize, usize) {
+    if all.is_empty() {
+        return (Vec::new(), 0, 0);
+    }
+    let total = all.len().div_ceil(SHOWN);
+    let p = page.min(total - 1);
+    let start = p * SHOWN;
+    let end = (start + SHOWN).min(all.len());
+    (all[start..end].to_vec(), p, total)
+}
+
 fn refresh() {
-    let reply = {
+    let (reply, slice, page, total) = {
         let mut s = lock(&client().0);
         let Some(reply) = s.latest.clone() else { return };
         if reply.key != s.wanted || s.wanted.is_empty() {
@@ -730,18 +837,59 @@ fn refresh() {
         }
         if s.displayed_key != reply.key {
             crate::insights::suggestion_shown();
+            s.requested_page = 0;
+            s.displayed_page = 0;
         }
         s.displayed_key = reply.key.clone();
         s.displayed = reply.windows.clone();
-        reply
+        let (slice, p, total) = page_slice(&s.displayed, s.requested_page);
+        s.requested_page = p;
+        s.displayed_page = p;
+        (reply, slice, p, total)
     };
     POPUP_STATE.with(|cell| {
         if let Some(p) = cell.borrow_mut().as_mut() {
-            p.shown = reply.windows;
+            p.shown = slice;
             p.shown_key = reply.key;
+            p.page = page;
+            p.total_pages = total;
+            p.caret = reply.caret;
         }
     });
     unsafe { show_near_caret(reply.caret) };
+}
+
+fn refresh_page() {
+    let update = {
+        let s = lock(&client().0);
+        if s.wanted.is_empty() || s.displayed_key != s.wanted || s.displayed.is_empty() {
+            None
+        } else {
+            let (slice, p, total) = page_slice(&s.displayed, s.requested_page);
+            Some((s.displayed_key.clone(), slice, p, total))
+        }
+    };
+    let Some((key, slice, page, total)) = update else { return };
+    let caret = POPUP_STATE.with(|cell| {
+        if let Some(p) = cell.borrow_mut().as_mut() {
+            p.shown = slice;
+            p.shown_key = key.clone();
+            p.page = page;
+            p.total_pages = total;
+            return Some(p.caret);
+        }
+        None
+    });
+    {
+        let mut s = lock(&client().0);
+        if s.displayed_key == key && s.wanted == key {
+            s.requested_page = page;
+            s.displayed_page = page;
+        }
+    }
+    if let Some(caret) = caret {
+        unsafe { show_near_caret(caret) };
+    }
 }
 
 /// Creates the popup on the calling thread (the hook thread, which pumps messages).
@@ -800,6 +948,9 @@ pub fn init_popup() {
             *cell.borrow_mut() = Some(Popup {
                 shown: Vec::new(),
                 shown_key: String::new(),
+                page: 0,
+                total_pages: 0,
+                caret: RECT::default(),
                 text_font: font(11, FW_NORMAL.0),
                 number_font: font(10, FW_SEMIBOLD.0),
                 dpi,
@@ -821,19 +972,113 @@ fn candidates_for(wanted: &str, key: &str, displayed_key: &str, displayed: &[Str
     if key == wanted && key == displayed_key { displayed.to_vec() } else { Vec::new() }
 }
 
-/// Only allow a digit to choose a reply for the exact run currently on screen.
+/// Only allow a digit to choose a reply on the current page for the exact run on screen.
 pub fn shown_for(run: &SuggestRun) -> Vec<String> {
     let key = run.request_key();
     #[cfg(test)]
     if let Some(shown) = TEST_SHOWN.with(|s| {
         let wanted = lock(&client().0).wanted.clone();
-        s.borrow().as_ref()
-            .map(|(displayed_key, displayed)| candidates_for(&wanted, &key, displayed_key, displayed))
+        s.borrow().as_ref().map(|(displayed_key, displayed, page)| {
+            let all = candidates_for(&wanted, &key, displayed_key, displayed);
+            page_slice(&all, *page).0
+        })
     }) {
         return shown;
     }
     let s = lock(&client().0);
+    let all = candidates_for(&s.wanted, &key, &s.displayed_key, &s.displayed);
+    page_slice(&all, s.displayed_page).0
+}
+
+/// Overall top-1 candidate for the active run, used for fast margin adaptation when another item is chosen.
+pub fn top_for(run: &SuggestRun) -> Option<String> {
+    let key = run.request_key();
+    #[cfg(test)]
+    if let Some(top) = TEST_SHOWN.with(|s| {
+        let wanted = lock(&client().0).wanted.clone();
+        s.borrow().as_ref().map(|(displayed_key, displayed, _)| {
+            candidates_for(&wanted, &key, displayed_key, displayed).into_iter().next()
+        })
+    }) {
+        return top;
+    }
+    let s = lock(&client().0);
     candidates_for(&s.wanted, &key, &s.displayed_key, &s.displayed)
+        .into_iter()
+        .next()
+}
+
+/// True when the active run currently has more than one page of candidates (`> SHOWN`).
+pub fn has_pages(run: &SuggestRun) -> bool {
+    let key = run.request_key();
+    #[cfg(test)]
+    if let Some(multi) = TEST_SHOWN.with(|s| {
+        let wanted = lock(&client().0).wanted.clone();
+        s.borrow().as_ref().map(|(displayed_key, displayed, _)| {
+            candidates_for(&wanted, &key, displayed_key, displayed).len() > SHOWN
+        })
+    }) {
+        return multi;
+    }
+    let s = lock(&client().0);
+    candidates_for(&s.wanted, &key, &s.displayed_key, &s.displayed).len() > SHOWN
+}
+
+/// Flip to the next (`forward = true`) or previous (`forward = false`) candidate page.
+/// Returns `true` only when the active run has multiple pages (`> SHOWN`).
+pub fn turn_page(run: &SuggestRun, forward: bool) -> bool {
+    let key = run.request_key();
+    #[cfg(test)]
+    if let Some(turned) = TEST_SHOWN.with(|s| {
+        let wanted = lock(&client().0).wanted.clone();
+        let mut guard = s.borrow_mut();
+        let Some((displayed_key, displayed, page)) = guard.as_mut() else {
+            return None;
+        };
+        if key != wanted || key != *displayed_key || displayed.len() <= SHOWN {
+            return Some(false);
+        }
+        let total = displayed.len().div_ceil(SHOWN);
+        *page = if forward {
+            (*page + 1) % total
+        } else {
+            (*page + total - 1) % total
+        };
+        Some(true)
+    }) {
+        return turned;
+    }
+    let window = popup();
+    let inline = window.is_invalid()
+        || unsafe { GetWindowThreadProcessId(window, None) == GetCurrentThreadId() };
+    let turned = {
+        let mut s = lock(&client().0);
+        if key != s.wanted || key != s.displayed_key || s.displayed.len() <= SHOWN {
+            false
+        } else {
+            let total = s.displayed.len().div_ceil(SHOWN);
+            let next = if forward {
+                (s.requested_page + 1) % total
+            } else {
+                (s.requested_page + total - 1) % total
+            };
+            s.requested_page = next;
+            if window.is_invalid() {
+                s.displayed_page = next;
+            }
+            true
+        }
+    };
+    if turned && !window.is_invalid() {
+        if inline {
+            refresh_page();
+        } else {
+            unsafe {
+                let _ = PostMessageW(Some(window), WM_SUGGEST_PAGE, WPARAM(0), LPARAM(0));
+            }
+        }
+    }
+    turned
 }
 
 pub fn hide() {
@@ -844,6 +1089,8 @@ pub fn hide() {
         s.wanted.clear();
         s.displayed_key.clear();
         s.displayed.clear();
+        s.requested_page = 0;
+        s.displayed_page = 0;
         s.queued = None;
     }
     let window = popup();
@@ -862,6 +1109,8 @@ pub fn hide() {
             if let Some(p) = state.as_mut() {
                 p.shown.clear();
                 p.shown_key.clear();
+                p.page = 0;
+                p.total_pages = 0;
             }
         }
     });
@@ -869,7 +1118,7 @@ pub fn hide() {
 
 #[cfg(test)]
 thread_local! {
-    static TEST_SHOWN: RefCell<Option<(String, Vec<String>)>> = const { RefCell::new(None) };
+    static TEST_SHOWN: RefCell<Option<(String, Vec<String>, usize)>> = const { RefCell::new(None) };
 }
 
 /// A displayed model reply without a native window or model, for hook contract tests.
@@ -877,7 +1126,7 @@ thread_local! {
 pub(crate) fn test_show(run: &SuggestRun, candidates: &[&str]) {
     let key = run.request_key();
     lock(&client().0).wanted = key.clone();
-    TEST_SHOWN.with(|s| *s.borrow_mut() = Some((key, candidates.iter().map(|s| (*s).to_string()).collect())));
+    TEST_SHOWN.with(|s| *s.borrow_mut() = Some((key, candidates.iter().map(|s| (*s).to_string()).collect(), 0)));
 }
 
 /// The run changed: ask for suggestions for its chunk, or hide.
@@ -943,11 +1192,53 @@ fn changed_inner(
 
 /// Snapshot an explicit digit choice before the run is replaced. No network on the hook thread.
 pub fn selected(run: &SuggestRun, candidate: &str) {
-    if candidate.is_empty() || run.model_raw().is_empty() { return; }
+    selected_choice(run, candidate, None);
+}
+
+/// Snapshot an explicit digit choice together with the skipped top-1 candidate if different.
+pub fn selected_choice(run: &SuggestRun, candidate: &str, rejected: Option<String>) {
+    if candidate.is_empty() || run.model_raw().is_empty() {
+        return;
+    }
     let (mu, cv) = client();
     let mut s = lock(mu);
-    if s.selections.len() >= 64 { s.selections.pop_front(); }
-    s.selections.push_back(Selection { context: run.context(), raw: run.model_raw(), candidate: candidate.into() });
+    if s.selections.len() >= 64 {
+        s.selections.pop_front();
+    }
+    s.selections.push_back(Selection {
+        context: run.context(),
+        raw: run.model_raw(),
+        candidate: candidate.into(),
+        rejected: rejected.filter(|r| !r.is_empty() && r != candidate),
+    });
+    cv.notify_all();
+}
+
+/// Enqueue a finished accented Vietnamese clause for lightweight local n-gram learning.
+pub fn committed(text: &str, game: bool, exe: &str, from_ime: bool) {
+    if text.trim().is_empty() || text.is_ascii() || !state::settings().ai_personalize {
+        return;
+    }
+    let focus = focused_control().0;
+    let (mu, cv) = client();
+    let mut s = lock(mu);
+    if s.commits.len() >= 32 {
+        s.commits.pop_front();
+    }
+    s.commits.push_back(CommitJob {
+        text: text.to_string(),
+        focus,
+        game,
+        from_ime,
+        exe: exe.to_string(),
+    });
+    if !s.worker {
+        s.worker = true;
+        std::thread::Builder::new()
+            .name("vimek-suggest".into())
+            .spawn(worker_loop)
+            .ok();
+    }
     cv.notify_all();
 }
 
@@ -1264,6 +1555,7 @@ mod tests {
 
     #[test]
     fn cross_thread_shown_for_reads_shared_candidates_and_clears_on_hide() {
+        let _serial = serial_client();
         struct RestoreShared;
         impl Drop for RestoreShared {
             fn drop(&mut self) {
@@ -1293,5 +1585,126 @@ mod tests {
 
         std::thread::spawn(hide).join().unwrap();
         assert!(shown_for(&run).is_empty());
+    }
+
+    // -----------------------------------------------------------------------
+    // Independent multi-page candidate contract tests.
+    // -----------------------------------------------------------------------
+
+    /// The suggestion client (`wanted`) is process-wide: serialize tests that set it.
+    fn serial_client() -> std::sync::MutexGuard<'static, ()> {
+        crate::state::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn paging_run(keys: &str) -> SuggestRun {
+        let mut run = SuggestRun::new();
+        run.append_str(keys);
+        run
+    }
+
+    fn numbered(n: usize) -> Vec<String> {
+        (0..n).map(|i| format!("ứng viên {i}")).collect()
+    }
+
+    fn show_numbered(run: &SuggestRun, n: usize) -> Vec<String> {
+        let all = numbered(n);
+        let refs: Vec<&str> = all.iter().map(String::as_str).collect();
+        test_show(run, &refs);
+        all
+    }
+
+    #[test]
+    fn page_slice_splits_into_pages_of_five() {
+        let all = numbered(12);
+        assert_eq!(page_slice(&[], 0), (Vec::new(), 0, 0));
+        assert_eq!(page_slice(&all[..5], 0), (all[..5].to_vec(), 0, 1));
+        assert_eq!(page_slice(&all, 0), (all[0..5].to_vec(), 0, 3));
+        assert_eq!(page_slice(&all, 1), (all[5..10].to_vec(), 1, 3));
+        assert_eq!(page_slice(&all, 2), (all[10..12].to_vec(), 2, 3));
+        // A stale page index past the end clamps to the last page.
+        assert_eq!(page_slice(&all, 9), (all[10..12].to_vec(), 2, 3));
+        assert_eq!(page_slice(&all[..6], 1), (vec![all[5].clone()], 1, 2));
+    }
+
+    #[test]
+    fn single_page_has_no_paging() {
+        let _serial = serial_client();
+        for n in [1usize, 3, 5] {
+            let run = paging_run("pagingsingle");
+            let all = show_numbered(&run, n);
+            assert!(!has_pages(&run), "{n} candidates must fit one page");
+            assert!(!turn_page(&run, true));
+            assert!(!turn_page(&run, false));
+            assert_eq!(shown_for(&run), all);
+            assert_eq!(top_for(&run), Some(all[0].clone()));
+            hide();
+        }
+    }
+
+    #[test]
+    fn multi_page_cycles_forward_and_backward_and_keeps_overall_top() {
+        let _serial = serial_client();
+        let run = paging_run("pagingmulti");
+        let all = show_numbered(&run, 12);
+        assert!(has_pages(&run));
+        assert_eq!(shown_for(&run), all[0..5].to_vec());
+        assert_eq!(top_for(&run), Some(all[0].clone()));
+
+        assert!(turn_page(&run, true));
+        assert_eq!(shown_for(&run), all[5..10].to_vec());
+        assert_eq!(top_for(&run), Some(all[0].clone()), "top_for must stay the overall #1 on page 2");
+
+        assert!(turn_page(&run, true));
+        assert_eq!(shown_for(&run), all[10..12].to_vec());
+
+        assert!(turn_page(&run, true), "forward on the last page wraps");
+        assert_eq!(shown_for(&run), all[0..5].to_vec());
+
+        assert!(turn_page(&run, false), "backward on the first page wraps");
+        assert_eq!(shown_for(&run), all[10..12].to_vec());
+        assert!(turn_page(&run, false));
+        assert_eq!(shown_for(&run), all[5..10].to_vec());
+        assert_eq!(top_for(&run), Some(all[0].clone()));
+        assert!(has_pages(&run));
+        hide();
+    }
+
+    #[test]
+    fn six_candidates_make_exactly_two_pages() {
+        let _serial = serial_client();
+        let run = paging_run("pagingsix");
+        let all = show_numbered(&run, 6);
+        assert!(has_pages(&run));
+        assert!(turn_page(&run, true));
+        assert_eq!(shown_for(&run), vec![all[5].clone()]);
+        assert!(turn_page(&run, true));
+        assert_eq!(shown_for(&run), all[0..5].to_vec());
+        hide();
+    }
+
+    #[test]
+    fn paging_is_tied_to_the_displayed_run() {
+        let _serial = serial_client();
+        let shown_run = paging_run("pagingshown");
+        let other_run = paging_run("pagingother");
+        show_numbered(&shown_run, 12);
+        assert!(!has_pages(&other_run));
+        assert!(!turn_page(&other_run, true));
+        assert!(!turn_page(&other_run, false));
+        assert!(shown_for(&other_run).is_empty());
+        assert_eq!(top_for(&other_run), None);
+        hide();
+    }
+
+    #[test]
+    fn hide_clears_pages() {
+        let _serial = serial_client();
+        let run = paging_run("paginghide");
+        show_numbered(&run, 12);
+        hide();
+        assert!(!has_pages(&run));
+        assert!(!turn_page(&run, true));
+        assert!(shown_for(&run).is_empty());
+        assert_eq!(top_for(&run), None);
     }
 }

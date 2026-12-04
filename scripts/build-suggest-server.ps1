@@ -1,4 +1,4 @@
-# Builds dist/suggest: vimek-suggest.exe (PyInstaller, one folder) and its ONNX models.
+﻿# Builds dist/suggest: vimek-suggest.exe (PyInstaller, one folder) and its ONNX models.
 # VIMEK starts it for "Gợi ý dấu bằng AI"; package-windows.ps1 puts the folder next to VIMEK64.exe.
 #
 #   ./scripts/build-suggest-server.ps1 -Virestore E:\vi-restore-llm -Models E:\vi-restore-llm\runs
@@ -18,6 +18,8 @@ param(
     [switch]$Omni,
     [switch]$LmCache,
     [switch]$Fuzzy,
+    [string]$BoundaryModel = 'ds-boundary-v2',
+    [string]$TaggerModel = 'ds-tagger-large',
     [string]$LmModel = 'ds-syllable-lm',
     [string]$Weights,
     [switch]$Personalize
@@ -38,18 +40,42 @@ try {
     }
     if ($Omni) {
         $files = @{
-            'tagger/config.json' = 'ds-tagger-large/config.json'
-            'tagger/tagger.int8.onnx' = 'ds-tagger-large/tagger.int8.onnx'
-            'boundary/config.json' = 'ds-boundary-v2/config.json'
-            'boundary/lexicon.json' = 'ds-boundary-v2/lexicon.json'
-            'boundary/boundary.int8.onnx' = 'ds-boundary-v2/boundary.int8.onnx'
+            'tagger/config.json' = "$TaggerModel/config.json"
+            'tagger/tagger.int8.onnx' = "$TaggerModel/tagger.int8.onnx"
+            'boundary/config.json' = "$BoundaryModel/config.json"
+            'boundary/lexicon.json' = "$BoundaryModel/lexicon.json"
+            'boundary/boundary.int8.onnx' = "$BoundaryModel/boundary.int8.onnx"
             'lm/config.json' = "$LmModel/config.json"
             'lm/syllables.json' = "$LmModel/syllables.json"
             'lm/lm.int8.onnx' = "$LmModel/lm.int8.onnx"
         }
         if ($LmCache) { $files['lm/lm.cached.int8.onnx'] = "$LmModel/lm.cached.int8.onnx" }
     }
-    foreach ($f in $files.Values) { if (-not (Test-Path (Join-Path $Models $f))) { throw "Missing model file $f under $Models." } }
+    foreach ($f in $files.Values) { if (-not (Test-Path -LiteralPath (Join-Path $Models $f))) { throw "Missing model file $f under $Models." } }
+    $modelsFull = [IO.Path]::GetFullPath($Models)
+    $virestoreFull = [IO.Path]::GetFullPath($Virestore)
+    $outPath = [IO.Path]::GetFullPath((Join-Path $vimekRoot $OutDir))
+    $rootPrefix = [IO.Path]::GetFullPath($vimekRoot).TrimEnd('\') + '\'
+    if (-not $outPath.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "OutDir must be a child of the VIMEK workspace: $outPath"
+    }
+    $outPrefix = $outPath.TrimEnd('\') + '\'
+    foreach ($inputDir in @($modelsFull, $virestoreFull)) {
+        $inPrefix = $inputDir.TrimEnd('\') + '\'
+        if ($inputDir.Equals($outPath, [StringComparison]::OrdinalIgnoreCase) -or
+            $inputDir.StartsWith($outPrefix, [StringComparison]::OrdinalIgnoreCase) -or
+            $outPath.StartsWith($inPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+            throw "Input path ($inputDir) and OutDir ($outPath) must not overlap."
+        }
+    }
+    $weightsFull = ''
+    if ($Weights) {
+        $weightsFull = [IO.Path]::GetFullPath($Weights)
+        if (-not (Test-Path -LiteralPath $weightsFull)) { throw "Missing weights file: $weightsFull" }
+        if ($weightsFull.StartsWith($outPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+            throw "Weights ($weightsFull) must not be inside OutDir ($outPath)."
+        }
+    }
 
     $venv = 'build/suggest-venv'
     if (-not (Test-Path "$venv/Scripts/python.exe")) { & $Python -m venv $venv; if ($LASTEXITCODE) { throw 'venv failed.' } }
@@ -63,24 +89,19 @@ try {
         --paths $src --hidden-import virestore.serve --hidden-import virestore.boundary `
         --hidden-import virestore.models.tagger --hidden-import virestore.ime `
         --hidden-import virestore.syllable_lm --hidden-import virestore.personalization `
-        --hidden-import virestore.fuzzy --hidden-import virestore.tune_chunk `
+        --hidden-import virestore.orthography --hidden-import virestore.fuzzy --hidden-import virestore.tune_chunk `
         --exclude-module torch --exclude-module tkinter --exclude-module fastapi --exclude-module uvicorn `
         crates/vimek-windows/suggest/vimek_suggest.py
     if ($LASTEXITCODE) { throw 'PyInstaller failed.' }
 
-    $outPath = [IO.Path]::GetFullPath((Join-Path $vimekRoot $OutDir))
-    $rootPrefix = [IO.Path]::GetFullPath($vimekRoot).TrimEnd('\') + '\'
-    if (-not $outPath.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase)) {
-        throw "OutDir must be a child of the VIMEK workspace: $outPath"
-    }
     if (Test-Path -LiteralPath $outPath) { Remove-Item -LiteralPath $outPath -Recurse -Force }
     Copy-Item -Recurse "$work/dist/vimek-suggest" $OutDir
     foreach ($k in $files.Keys) {
         $dest = Join-Path $OutDir "models/$k"
         New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
-        Copy-Item (Join-Path $Models $files[$k]) $dest
+        Copy-Item -LiteralPath (Join-Path $modelsFull $files[$k]) -Destination $dest
     }
-    if ($Weights) { Copy-Item -LiteralPath $Weights -Destination (Join-Path $OutDir 'models/weights.json') }
+    if ($weightsFull) { Copy-Item -LiteralPath $weightsFull -Destination (Join-Path $OutDir 'models/weights.json') }
     if ($Personalize) { New-Item -ItemType File -Path (Join-Path $OutDir 'models/personalization.enabled') | Out-Null }
     if ($Fuzzy) { New-Item -ItemType File -Path (Join-Path $OutDir 'models/fuzzy.enabled') | Out-Null }
     # Licenses of what the folder contains: vi-restore-llm, Python, numpy, onnxruntime, PyInstaller.

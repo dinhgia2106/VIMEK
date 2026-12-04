@@ -412,7 +412,8 @@ impl HookState {
                 };
                 if let Some(index) = index {
                     if let Some(choice) = suggest::shown_for(&self.run).get(index).cloned() {
-                        suggest::selected(&self.run, &choice);
+                        let rejected = suggest::top_for(&self.run);
+                        suggest::selected_choice(&self.run, &choice, rejected);
                         // The chosen text replaces the run's window: count it only when that window
                         // is exactly the token being counted.
                         if self.collecting() && insights::current_is(&self.run.window()) {
@@ -437,6 +438,8 @@ impl HookState {
                         // reload, etc. while the user is trying to choose a suggestion.
                         return true;
                     }
+                } else if mods == 0 && matches!(vk, 0x21 | 0x22) && suggest::turn_page(&self.run, vk == 0x22) {
+                    return true;
                 } else if kind == KeyKind::Escape {
                     if self.collecting() {
                         insights::suggestion_dismissed();
@@ -571,6 +574,12 @@ impl HookState {
                 self.run.append_str(&out.text);
             }
             _ => {
+                if matches!(key, Key::Char('\n' | '\r') | Key::Break) {
+                    let clause = self.run.screen();
+                    if !clause.is_ascii() {
+                        suggest::committed(&clause, self.game_app, &self.exe, false);
+                    }
+                }
                 self.reset_suggest();
                 return;
             }

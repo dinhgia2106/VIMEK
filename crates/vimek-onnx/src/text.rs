@@ -208,3 +208,172 @@ pub(crate) fn tokenize(s: &str, designators: bool, previous: Option<&str>) -> Ve
     }
     out
 }
+
+const INITIALS: &[&str] = &[
+    "", "b", "c", "ch", "d", "đ", "g", "gh", "gi", "h", "k", "kh", "kr", "l", "m", "n", "ng",
+    "ngh", "nh", "p", "ph", "qu", "r", "s", "t", "th", "tr", "v", "x",
+];
+
+fn rhyme_allows(nuc: &str, fin: &str) -> bool {
+    let allowed: &[&str] = match nuc {
+        "a" | "oa" => &["", "c", "ch", "m", "n", "ng", "nh", "p", "t"],
+        "ă" => &["c", "k", "m", "n", "ng", "p", "t"],
+        "â" => &["c", "m", "n", "ng", "p", "t"],
+        "e" | "o" | "ô" | "u" => &["", "c", "m", "n", "ng", "p", "t"],
+        "ê" | "i" => &["", "ch", "m", "n", "nh", "p", "t"],
+        "ơ" => &["", "m", "n", "p", "t"],
+        "ư" => &["", "c", "m", "n", "ng", "t"],
+        "y" | "ai" | "ao" | "au" | "ay" | "âu" | "ây" | "eo" | "êu" | "ia" | "iu" | "oi"
+        | "ôi" | "ơi" | "ua" | "ui" | "uơ" | "ưa" | "ưi" | "ưu" | "iêu" | "yêu" | "oai"
+        | "oao" | "oay" | "oeo" | "uây" | "uôi" | "uya" | "uyu" | "ươi" | "ươu" => &[""],
+        "iê" | "ươ" => &["c", "m", "n", "ng", "p", "t"],
+        "uô" | "oă" => &["c", "m", "n", "ng", "t"],
+        "yê" => &["m", "n", "ng", "t"],
+        "oe" => &["", "n", "t"],
+        "oo" => &["c", "ng"],
+        "uâ" => &["n", "ng", "t"],
+        "uê" => &["", "ch", "n", "nh"],
+        "uy" => &["", "ch", "n", "nh", "p", "t"],
+        "uyê" => &["n", "t"],
+        _ => return false,
+    };
+    allowed.contains(&fin)
+}
+
+fn initial_fits(initial: &str, nuc: &str) -> bool {
+    let Some(first_ch) = nuc.chars().next() else {
+        return false;
+    };
+    let plain_first = strip(&first_ch.to_string());
+    let front = matches!(plain_first.as_str(), "e" | "i" | "y");
+    if matches!(initial, "gh" | "ngh") {
+        return matches!(plain_first.as_str(), "e" | "i");
+    }
+    if initial == "k" {
+        return front;
+    }
+    if matches!(initial, "c" | "g" | "ng") {
+        return !front;
+    }
+    if nuc.starts_with("iê") && initial.is_empty() {
+        return false;
+    }
+    if nuc.starts_with("yê") && !matches!(initial, "" | "qu") {
+        return false;
+    }
+    true
+}
+
+pub(crate) fn valid_syllable(word: &str) -> bool {
+    if word.is_empty() {
+        return false;
+    }
+    let w = lower(&word.nfc().collect::<String>());
+    if w == "đ" {
+        return true;
+    }
+    let plain = strip(&w);
+    let w_chars: Vec<char> = w.chars().collect();
+    let p_chars: Vec<char> = plain.chars().collect();
+    if w_chars.len() != p_chars.len() || !p_chars.iter().all(|c| c.is_ascii_lowercase()) {
+        return false;
+    }
+    for (&wc, &pc) in w_chars.iter().zip(&p_chars) {
+        if apply(pc, label(wc)) != wc.to_string() {
+            return false;
+        }
+    }
+    if w == plain {
+        return p_chars.len() == 1 || p_chars.iter().any(|c| "aeiouy".contains(*c));
+    }
+    if w_chars[1..].contains(&'đ') {
+        return false;
+    }
+    let is_v = |c: char| "aeiouy".contains(c);
+    let n = w_chars.len();
+    let mut i = 0;
+    while i < n && !is_v(p_chars[i]) {
+        i += 1;
+    }
+    if i == n {
+        return false;
+    }
+    let mut initial_end = i;
+    if i == 1 {
+        if w_chars[0] == 'q' && w_chars[1] == 'u' {
+            initial_end = 2;
+        } else if w_chars[0] == 'g' && w_chars[1] == 'i' && i + 1 < n && is_v(p_chars[i + 1]) {
+            initial_end = 2;
+        }
+    }
+    let mut j = initial_end;
+    while j < n && is_v(p_chars[j]) {
+        j += 1;
+    }
+    if j == initial_end || p_chars[j..].iter().any(|&c| is_v(c)) {
+        return false;
+    }
+    let mut initial: String = w_chars[..initial_end].iter().collect();
+    if !INITIALS.contains(&initial.as_str()) {
+        return false;
+    }
+    let vowels = &w_chars[initial_end..j];
+    let v_plain = &p_chars[initial_end..j];
+    let fin_chars = &w_chars[j..];
+    let fin_plain: String = p_chars[j..].iter().collect();
+    let fin: String = fin_chars.iter().collect();
+    if fin != fin_plain {
+        return false;
+    }
+    let tones: Vec<(usize, usize)> = vowels
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, &c)| {
+            let t = label(c) % 6;
+            (t > 0).then_some((idx, t))
+        })
+        .collect();
+    if tones.len() > 1 {
+        return false;
+    }
+    let (tone_idx, tone) = tones.first().copied().unwrap_or((0, 0));
+    if matches!(fin.as_str(), "c" | "ch" | "k" | "p" | "t") && !matches!(tone, 2 | 5) {
+        return false;
+    }
+    let nucleus: String = vowels
+        .iter()
+        .zip(v_plain)
+        .map(|(&vc, &pc)| apply(pc, (label(vc) / 6) * 6))
+        .collect();
+    if tone > 0 && vowels.len() >= 2 {
+        let mod_pos: Vec<usize> = vowels
+            .iter()
+            .enumerate()
+            .filter_map(|(idx, &c)| (1..=3).contains(&(label(c) / 6)).then_some(idx))
+            .collect();
+        if let Some(&last_mod) = mod_pos.last() {
+            if tone_idx != last_mod {
+                return false;
+            }
+        } else if vowels.len() == 3 || !fin.is_empty() {
+            if tone_idx != 1 {
+                return false;
+            }
+        } else if matches!(nucleus.as_str(), "oa" | "oe" | "uy") {
+            if tone_idx > 1 {
+                return false;
+            }
+        } else if tone_idx != 0 {
+            return false;
+        }
+    }
+    let mut readings = vec![nucleus.clone()];
+    if initial == "gi" {
+        readings.push(format!("i{nucleus}"));
+    } else if initial == "g" && plain.starts_with("gi") && vowels.len() == 1 {
+        initial = "gi".to_string();
+    }
+    readings
+        .iter()
+        .any(|nuc| rhyme_allows(nuc, &fin) && initial_fits(&initial, nuc))
+}
