@@ -54,18 +54,20 @@ try {
     foreach ($f in $files.Values) { if (-not (Test-Path -LiteralPath (Join-Path $Models $f))) { throw "Missing model file $f under $Models." } }
     $modelsFull = [IO.Path]::GetFullPath($Models)
     $virestoreFull = [IO.Path]::GetFullPath($Virestore)
+    $venvFull = [IO.Path]::GetFullPath((Join-Path $vimekRoot 'build/suggest-venv'))
+    $workFull = [IO.Path]::GetFullPath((Join-Path $vimekRoot 'build/suggest-pyinstaller'))
     $outPath = [IO.Path]::GetFullPath((Join-Path $vimekRoot $OutDir))
     $rootPrefix = [IO.Path]::GetFullPath($vimekRoot).TrimEnd('\') + '\'
     if (-not $outPath.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase)) {
         throw "OutDir must be a child of the VIMEK workspace: $outPath"
     }
     $outPrefix = $outPath.TrimEnd('\') + '\'
-    foreach ($inputDir in @($modelsFull, $virestoreFull)) {
-        $inPrefix = $inputDir.TrimEnd('\') + '\'
-        if ($inputDir.Equals($outPath, [StringComparison]::OrdinalIgnoreCase) -or
-            $inputDir.StartsWith($outPrefix, [StringComparison]::OrdinalIgnoreCase) -or
+    foreach ($protectedDir in @($modelsFull, $virestoreFull, $venvFull, $workFull)) {
+        $inPrefix = $protectedDir.TrimEnd('\') + '\'
+        if ($protectedDir.Equals($outPath, [StringComparison]::OrdinalIgnoreCase) -or
+            $protectedDir.StartsWith($outPrefix, [StringComparison]::OrdinalIgnoreCase) -or
             $outPath.StartsWith($inPrefix, [StringComparison]::OrdinalIgnoreCase)) {
-            throw "Input path ($inputDir) and OutDir ($outPath) must not overlap."
+            throw "Protected path ($protectedDir) and OutDir ($outPath) must not overlap."
         }
     }
     $weightsFull = ''

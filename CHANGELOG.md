@@ -1,5 +1,10 @@
 # Changelog
 
+## Chưa phát hành
+
+- Sửa: nút **Chuyển sang VIMEK IME** báo lỗi `0x80070057` (`E_INVALIDARG`) khi kích hoạt hồ sơ TSF mà thiếu cờ phạm vi phiên (`TF_IPPMF_FORSESSION`).
+- Sửa: tránh hiện lại bảng gợi ý AI cũ khi lật trang sau lúc bảng đã ẩn hoặc ngữ cảnh gõ đã thay đổi.
+
 ## 1.9.0 (2026-12-04)
 
 - Thêm tuỳ chọn **Kiểu Telex** (`Telex`, `Telex đơn giản 1`, `Telex đơn giản 2`) ngay dưới mục Kiểu gõ trong **Cài đặt > Chung** và menu khay hệ thống khi đang chọn `Telex` hoặc `Telex + AI` (giữ nguyên biến thể đã chọn khi bật/tắt AI).

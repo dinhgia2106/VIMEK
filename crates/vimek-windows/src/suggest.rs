@@ -880,12 +880,25 @@ fn refresh_page() {
         }
         None
     });
-    {
+    let still_active = {
         let mut s = lock(&client().0);
         if s.displayed_key == key && s.wanted == key {
-            s.requested_page = page;
             s.displayed_page = page;
+            true
+        } else {
+            false
         }
+    };
+    if !still_active {
+        POPUP_STATE.with(|cell| {
+            if let Some(p) = cell.borrow_mut().as_mut() {
+                p.shown.clear();
+                p.shown_key.clear();
+                p.page = 0;
+                p.total_pages = 0;
+            }
+        });
+        return;
     }
     if let Some(caret) = caret {
         unsafe { show_near_caret(caret) };

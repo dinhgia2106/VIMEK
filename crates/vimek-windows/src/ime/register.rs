@@ -49,11 +49,12 @@ use windows::Win32::UI::TextServices::{
     GUID_TFCAT_TIPCAP_COMLESS, GUID_TFCAT_TIPCAP_IMMERSIVESUPPORT,
     GUID_TFCAT_TIPCAP_INPUTMODECOMPARTMENT, GUID_TFCAT_TIPCAP_SECUREMODE,
     GUID_TFCAT_TIPCAP_SYSTRAYSUPPORT, GUID_TFCAT_TIPCAP_UIELEMENTENABLED,
-    GUID_TFCAT_TIP_KEYBOARD, TF_INPUTPROCESSORPROFILE, TF_PROFILETYPE_INPUTPROCESSOR,
+    GUID_TFCAT_TIP_KEYBOARD, TF_INPUTPROCESSORPROFILE, TF_IPPMF_DONTCARECURRENTINPUTLANGUAGE,
+    TF_IPPMF_ENABLEPROFILE, TF_IPPMF_FORSESSION, TF_PROFILETYPE_INPUTPROCESSOR,
     TF_URP_ALLPROFILES,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetForegroundWindow, GetWindowThreadProcessId, SW_HIDE,
+    GetForegroundWindow, GetWindowThreadProcessId, PeekMessageW, MSG, PM_NOREMOVE, SW_HIDE,
 };
 
 const CLSID_VIMEK: GUID = GUID::from_u128(CLSID_VIMEK_TIP_U128);
@@ -849,23 +850,48 @@ pub fn disable_for_current_user() {
     VIMEK_PROFILE_ACTIVE.store(false, Ordering::Release);
 }
 
+fn activation_flag_candidates() -> [u32; 4] {
+    [
+        TF_IPPMF_FORSESSION,
+        TF_IPPMF_FORSESSION | TF_IPPMF_ENABLEPROFILE,
+        TF_IPPMF_FORSESSION | TF_IPPMF_DONTCARECURRENTINPUTLANGUAGE,
+        TF_IPPMF_FORSESSION | TF_IPPMF_ENABLEPROFILE | TF_IPPMF_DONTCARECURRENTINPUTLANGUAGE,
+    ]
+}
+
 pub fn activate_vimek_profile() -> Result<(), String> {
     let _ = enable_for_current_user();
     unsafe {
+        let mut msg = MSG::default();
+        let _ = PeekMessageW(&mut msg, None, 0, 0, PM_NOREMOVE);
         let com_hr = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let result = (|| -> Result<(), String> {
             let mgr: ITfInputProcessorProfileMgr =
                 CoCreateInstance(&CLSID_TF_InputProcessorProfiles, None, CLSCTX_INPROC_SERVER)
                     .map_err(|e| format!("ITfInputProcessorProfileMgr: {e}"))?;
-            mgr.ActivateProfile(
-                TF_PROFILETYPE_INPUTPROCESSOR,
-                LANGID_VIETNAMESE,
-                &CLSID_VIMEK,
-                &GUID_PROFILE,
-                HKL::default(),
-                0,
-            )
-            .map_err(|e| format!("Không chuyển được sang VIMEK IME: {e}"))
+            let mut last_err = None;
+            for flags in activation_flag_candidates() {
+                match mgr.ActivateProfile(
+                    TF_PROFILETYPE_INPUTPROCESSOR,
+                    LANGID_VIETNAMESE,
+                    &CLSID_VIMEK,
+                    &GUID_PROFILE,
+                    HKL::default(),
+                    flags,
+                ) {
+                    Ok(()) => {
+                        last_err = None;
+                        break;
+                    }
+                    Err(e) => last_err = Some(e),
+                }
+            }
+            match last_err {
+                None => Ok(()),
+                Some(e) => Err(format!(
+                    "Không chuyển được sang VIMEK IME ({e}). Bạn có thể bấm Win + Space để chọn VIMEK."
+                )),
+            }
         })();
         if com_hr.is_ok() {
             CoUninitialize();
@@ -940,4 +966,83 @@ pub fn install_interactive() -> Result<(), String> {
 pub fn uninstall_interactive() -> Result<(), String> {
     disable_for_current_user();
     run_elevated_helper("--unregister-ime-system")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::UI::TextServices::TF_PROFILETYPE_KEYBOARDLAYOUT;
+
+    #[test]
+    fn activation_flags_always_include_session_scope() {
+        let candidates = activation_flag_candidates();
+        assert!(!candidates.is_empty());
+        for flags in candidates {
+            assert_ne!(flags, 0);
+            assert_ne!(
+                flags & TF_IPPMF_FORSESSION,
+                0,
+                "ActivateProfile must target the desktop session rather than process-local state"
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "mutates live Windows TSF active input profile; restores on drop"]
+    fn live_activate_and_restore_profile() {
+        struct RestoreProfile(Option<TF_INPUTPROCESSORPROFILE>);
+        impl Drop for RestoreProfile {
+            fn drop(&mut self) {
+                let Some(prev) = self.0 else { return };
+                unsafe {
+                    let com_hr = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+                    if let Ok(mgr) = CoCreateInstance::<_, ITfInputProcessorProfileMgr>(
+                        &CLSID_TF_InputProcessorProfiles,
+                        None,
+                        CLSCTX_INPROC_SERVER,
+                    ) {
+                        let (clsid, guid, hkl) = if prev.dwProfileType == TF_PROFILETYPE_KEYBOARDLAYOUT {
+                            (GUID::zeroed(), GUID::zeroed(), prev.hkl)
+                        } else {
+                            (prev.clsid, prev.guidProfile, HKL::default())
+                        };
+                        let _ = mgr.ActivateProfile(
+                            prev.dwProfileType,
+                            prev.langid,
+                            &clsid,
+                            &guid,
+                            hkl,
+                            TF_IPPMF_FORSESSION | TF_IPPMF_DONTCARECURRENTINPUTLANGUAGE,
+                        );
+                    }
+                    if com_hr.is_ok() {
+                        CoUninitialize();
+                    }
+                }
+                let _ = refresh_profile_active_now();
+            }
+        }
+
+        let prev = unsafe {
+            let com_hr = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            let prof = CoCreateInstance::<_, ITfInputProcessorProfileMgr>(
+                &CLSID_TF_InputProcessorProfiles,
+                None,
+                CLSCTX_INPROC_SERVER,
+            )
+            .ok()
+            .and_then(|mgr| {
+                let mut p = TF_INPUTPROCESSORPROFILE::default();
+                mgr.GetActiveProfile(&GUID_TFCAT_TIP_KEYBOARD, &mut p).ok().map(|()| p)
+            });
+            if com_hr.is_ok() {
+                CoUninitialize();
+            }
+            prof
+        };
+        let _restore = RestoreProfile(prev);
+
+        activate_vimek_profile().expect("activate_vimek_profile should succeed on live desktop");
+        assert!(current_profile_is_vimek(), "VIMEK profile should be active right after activation");
+    }
 }
