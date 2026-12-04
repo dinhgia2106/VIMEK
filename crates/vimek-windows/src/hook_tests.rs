@@ -1603,3 +1603,54 @@ fn browser_web_shortcuts_keep_not_address_bar_while_ctrl_nav_and_f6_update_state
         field.assert_state(AddressBarAtEnd);
     }
 }
+
+
+#[test]
+fn browser_autocomplete_tone_and_undo_keep_the_typed_prefix_exactly_once() {
+    use crate::browser::AddressBarState::AddressBarAtEnd;
+
+    for reversed in [true, false] {
+        let mut field = BrowserContractField::new(AddressBarAtEnd, true, false);
+        field.tap(0x4D);
+        field.tap(0x55);
+        field.assert_content("mu", 2);
+
+        field.autocomplete("sic.youtube.com", reversed);
+        field.tap(0x53);
+        field.assert_content("m\u{00fa}", 2);
+        assert_eq!(field.delete_downs, 1, "reversed={reversed}");
+
+        field.tap(0x53);
+        field.assert_content("mus", 3);
+        field.autocomplete(".youtube.com", reversed);
+        field.tap(0x49);
+        field.tap(0x43);
+        field.assert_content("music", 5);
+    }
+}
+
+#[test]
+fn browser_probe_runs_once_on_first_character_and_rearms_after_mouse_up() {
+    use crate::browser::AddressBarState::NotAddressBar;
+
+    TEST_BROWSER_PROBE_CALLS.with(|calls| calls.set(0));
+    let mut field = BrowserContractField::new(NotAddressBar, true, false);
+    field.field.hook.mouse_up_left();
+    let baseline = TEST_BROWSER_PROBE_CALLS.with(|calls| calls.get());
+
+    field.tap(0x4D);
+    assert_eq!(TEST_BROWSER_PROBE_CALLS.with(|calls| calls.get()), baseline + 1);
+    field.tap(0x55);
+    assert_eq!(TEST_BROWSER_PROBE_CALLS.with(|calls| calls.get()), baseline + 1);
+    field.tap(0x53);
+    assert_eq!(TEST_BROWSER_PROBE_CALLS.with(|calls| calls.get()), baseline + 1);
+
+    field.chord(CTRL_VK, 0x4C);
+    let rearmed_baseline = TEST_BROWSER_PROBE_CALLS.with(|calls| calls.get());
+    field.tap(0x4D);
+    assert_eq!(TEST_BROWSER_PROBE_CALLS.with(|calls| calls.get()), rearmed_baseline + 1);
+    field.tap(0x55);
+    assert_eq!(TEST_BROWSER_PROBE_CALLS.with(|calls| calls.get()), rearmed_baseline + 1);
+    field.tap(0x53);
+    assert_eq!(TEST_BROWSER_PROBE_CALLS.with(|calls| calls.get()), rearmed_baseline + 1);
+}

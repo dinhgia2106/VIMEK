@@ -189,7 +189,7 @@ With `spell_check` and `restore_invalid` (both default on), a word that has been
   it `ưin`, so the screen becomes `win` and the rest is typed literally); the rest of the word is
   then literal;
 - when the word ends (a break, 6) and it is not a complete valid syllable (`aa ` → `aa `, since
-  `â` needs a final). A word without any vowel is never restored at its end (`dd ` → `đ `).
+  `â` needs a final). A word without any vowel is never restored, either while typing or at its end (`dd ` → `đ `, `ddc ` → `đc `).
 
 ### 5.4 Completing `ươ`
 

@@ -130,7 +130,27 @@ pub fn set_foreground_browser(probe_active: bool) {
     PROBE_ACTIVE.store(probe_active, Ordering::Release);
     let snapshot = set_state(AddressBarState::NotAddressBar);
     if probe_active {
-        dispatch_probe(snapshot, 0);
+        dispatch_probe(snapshot, 20);
+    }
+}
+
+/// Resolves the state when UIA confirmed the focused element is a browser address bar,
+/// but `TextPattern` could not determine the caret endpoint (for example, an empty address bar
+/// or a missing `TextPattern` under a legacy accessibility proxy). When entering from outside the
+/// address bar this deliberately assumes `AddressBarAtEnd` so inline autocomplete is cleared, while
+/// `AddressBarMidText` is preserved to protect mid-URL edits.
+pub(crate) fn resolve_ambiguous_address_bar(
+    prev_state: AddressBarState,
+    value_is_empty: Option<bool>,
+) -> Option<AddressBarState> {
+    if value_is_empty == Some(true) {
+        return Some(AddressBarState::AddressBarAtEnd);
+    }
+    match prev_state {
+        AddressBarState::NotAddressBar | AddressBarState::AddressBarAtEnd => {
+            Some(AddressBarState::AddressBarAtEnd)
+        }
+        AddressBarState::AddressBarMidText => None,
     }
 }
 
@@ -194,15 +214,17 @@ fn dispatch_probe(_snapshot: u64, _delay_ms: u64) {}
 #[cfg(not(test))]
 mod worker {
     use super::{
-        apply_probe_result, is_address_bar_element, unpack, AddressBarState, PROBE_ACTIVE, STATE_AND_GEN,
+        apply_probe_result, is_address_bar_element, resolve_ambiguous_address_bar, unpack,
+        AddressBarState, PROBE_ACTIVE, STATE_AND_GEN,
     };
     use std::sync::atomic::Ordering;
     use std::sync::{Condvar, Mutex, Once, OnceLock};
     use std::time::{Duration, Instant};
     use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
     use windows::Win32::UI::Accessibility::{
-        CUIAutomation, IUIAutomation, IUIAutomationTextPattern, TextPatternRangeEndpoint_End,
-        TextPatternRangeEndpoint_Start, UIA_TextPatternId,
+        CUIAutomation, IUIAutomation, IUIAutomationTextPattern, IUIAutomationValuePattern,
+        TextPatternRangeEndpoint_End, TextPatternRangeEndpoint_Start, UIA_TextPatternId,
+        UIA_ValuePatternId,
     };
 
     struct ProbeSlot {
@@ -258,8 +280,9 @@ mod worker {
                 {
                     continue;
                 }
+                let (_, prev_state) = unpack(snapshot);
                 let next_state = match uia.as_ref() {
-                    Some(u) => probe_address_bar(u),
+                    Some(u) => probe_address_bar(u, prev_state),
                     None => Some(AddressBarState::NotAddressBar),
                 };
                 let _ = apply_probe_result(snapshot, next_state);
@@ -267,7 +290,7 @@ mod worker {
         }
     }
 
-    unsafe fn probe_address_bar(uia: &IUIAutomation) -> Option<AddressBarState> {
+    unsafe fn probe_address_bar(uia: &IUIAutomation, prev_state: AddressBarState) -> Option<AddressBarState> {
         let Ok(element) = uia.GetFocusedElement() else {
             return Some(AddressBarState::NotAddressBar);
         };
@@ -324,7 +347,12 @@ mod worker {
                 }
             }
         }
-        None
+        let value_is_empty = element
+            .GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)
+            .ok()
+            .and_then(|v| v.CurrentValue().ok())
+            .map(|b| String::from_utf16_lossy(&b).is_empty());
+        resolve_ambiguous_address_bar(prev_state, value_is_empty)
     }
 }
 
@@ -434,5 +462,30 @@ mod tests {
         assert_eq!(state(), AddressBarState::NotAddressBar);
         assert!(!apply_probe_result(snap_before_off, Some(AddressBarState::AddressBarAtEnd)));
         assert_eq!(state(), AddressBarState::NotAddressBar);
+    }
+
+    #[test]
+    fn ambiguous_address_bar_resolution_covers_every_state_and_value() {
+        use AddressBarState::{AddressBarAtEnd, AddressBarMidText, NotAddressBar};
+
+        let cases = [
+            (NotAddressBar, Some(true), Some(AddressBarAtEnd)),
+            (NotAddressBar, Some(false), Some(AddressBarAtEnd)),
+            (NotAddressBar, None, Some(AddressBarAtEnd)),
+            (AddressBarAtEnd, Some(true), Some(AddressBarAtEnd)),
+            (AddressBarAtEnd, Some(false), Some(AddressBarAtEnd)),
+            (AddressBarAtEnd, None, Some(AddressBarAtEnd)),
+            (AddressBarMidText, Some(true), Some(AddressBarAtEnd)),
+            (AddressBarMidText, Some(false), None),
+            (AddressBarMidText, None, None),
+        ];
+
+        for (previous, value_is_empty, expected) in cases {
+            assert_eq!(
+                super::resolve_ambiguous_address_bar(previous, value_is_empty),
+                expected,
+                "previous={previous:?}, value_is_empty={value_is_empty:?}",
+            );
+        }
     }
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## Chưa phát hành
+
+- Sửa: giữ nguyên các từ viết tắt chỉ có phụ âm bắt đầu bằng `đ` hoặc có dấu phụ âm (như `ddc` → `đc`, `ddk` → `đk`, `ddt` → `đt`, `dds` → `đs`) khi đang bật kiểm tra chính tả thay vì tự khôi phục về dạng gốc; từ sai chính tả có nguyên âm vẫn khôi phục bình thường.
+- Sửa: khắc phục trường hợp thanh địa chỉ trình duyệt vẫn lặp chữ (`mú` → `muú`, `mussic` → `muusic`) khi UIA thiếu `TextPattern`/đang rỗng hoặc tiêu điểm mới chuyển vào thanh địa chỉ sau khi bấm chuột, Alt+Tab, mở tab mới hay nhấn `Ctrl+L`.
+
 ## 1.11.0 (2026-12-04)
 
 - Thêm bản **VIMEK đầy đủ tính năng cho macOS** (`crates/vimek-macos`, `crates/vimek-macos-ime`) chia sẻ chung lõi gõ `vimek-core`, gợi ý AI `vimek-onnx`, thống kê ẩn danh `vimek-insights` và Bảng điều khiển 6 trang (`crates/vimek-desktop`) với Windows:

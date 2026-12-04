@@ -84,7 +84,7 @@ fn push(word: &mut Word, key: char, rules: &Rules, typed: &[char]) {
     if !handled {
         push_plain(word, key);
     }
-    if rules.spell && rules.restore && word.transformed && !word.literal && !acceptable(word, rules) {
+    if rules.spell && rules.restore && word.transformed && word.has_vowel() && !word.literal && !acceptable(word, rules) {
         *word = Word::literal(typed);
     }
 }

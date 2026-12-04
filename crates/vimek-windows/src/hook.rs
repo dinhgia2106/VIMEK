@@ -51,6 +51,8 @@ struct HookState {
     focus: isize,
     /// `--test-input`: handle only keys carrying the test tag, let physical keys through.
     test_input: bool,
+    /// Schedule a one-shot UIA probe on the next typed character after browser focus changes.
+    browser_probe_on_next_char: bool,
     /// Data sharing: the foreground application's category, whether it is left out, and the
     /// control the last counted key went to.
     insight_category: vimek_insights::Category,
@@ -90,6 +92,7 @@ impl HookState {
             auto_space: false,
             focus: 0,
             test_input,
+            browser_probe_on_next_char: false,
             insight_category: vimek_insights::Category::Other,
             insight_excluded: true,
             insight_focus: 0,
@@ -150,7 +153,9 @@ impl HookState {
         }
         let now_browser = self.browser_fix_active();
         if now_browser != was_browser {
-            browser_set_foreground_impl(now_browser && !self.ime_claims_foreground());
+            let active = now_browser && !self.ime_claims_foreground();
+            self.browser_probe_on_next_char = active;
+            browser_set_foreground_impl(active);
         }
     }
 
@@ -214,7 +219,9 @@ impl HookState {
                 self.engine.set_vietnamese(self.composing());
             }
         }
-        browser_set_foreground_impl(self.browser_fix_active() && !ime_claimed);
+        let active = self.browser_fix_active() && !ime_claimed;
+        self.browser_probe_on_next_char = active;
+        browser_set_foreground_impl(active);
     }
 
     /// Whether game mode applies to `exe`: added by hand, or a known game.
@@ -253,12 +260,14 @@ impl HookState {
             self.game_chat = false;
         }
         if self.ime_claims_foreground() {
+            self.browser_probe_on_next_char = false;
             self.engine.reset();
             self.run.reset();
             self.auto_space = false;
             return;
         }
         if left && self.browser_fix_active() {
+            self.browser_probe_on_next_char = true;
             browser_schedule_probe_impl(20);
         }
         self.engine.reset();
@@ -269,6 +278,7 @@ impl HookState {
 
     fn mouse_up_left(&mut self) {
         if self.browser_fix_active() && !self.ime_claims_foreground() {
+            self.browser_probe_on_next_char = true;
             browser_schedule_probe_impl(20);
         }
     }
@@ -365,6 +375,7 @@ impl HookState {
             return true;
         }
         if self.ime_claims_foreground() {
+            self.browser_probe_on_next_char = false;
             self.engine.reset();
             self.run.reset();
             self.auto_space = false;
@@ -373,10 +384,12 @@ impl HookState {
         if mods & (CONTROL | ALT | WIN) != 0 {
             if self.browser_fix_active() {
                 if (mods == ALT && vk == 0x44) || (mods == CONTROL && vk == 0x54) {
+                    self.browser_probe_on_next_char = true;
                     browser_assume_address_bar_at_end_impl();
                 } else if mods == CONTROL && matches!(vk, 0x4C | 0x4B | 0x45 | 0x41) {
                     // Only promote MidText -> AtEnd synchronously so web-editor shortcuts like
                     // Ctrl+L/Ctrl+E/Ctrl+K in Google Docs never flip NotAddressBar to AtEnd.
+                    self.browser_probe_on_next_char = true;
                     browser_mark_at_end_impl();
                     browser_schedule_probe_impl(20);
                 } else if mods == CONTROL && matches!(vk, 0x25 | 0x24) {
@@ -384,6 +397,7 @@ impl HookState {
                 } else if mods == CONTROL && vk == 0x23 {
                     browser_mark_at_end_impl();
                 } else {
+                    self.browser_probe_on_next_char = true;
                     browser_schedule_probe_impl(25);
                 }
             }
@@ -404,6 +418,7 @@ impl HookState {
         let kind = classify(vk, mods & SHIFT != 0, caps);
         if self.browser_fix_active() {
             if mods == 0 && vk == 0x75 {
+                self.browser_probe_on_next_char = true;
                 browser_assume_address_bar_at_end_impl();
             } else {
                 match kind {
@@ -412,7 +427,15 @@ impl HookState {
                         0x23 => browser_mark_at_end_impl(),
                         _ => browser_schedule_probe_impl(15),
                     },
-                    KeyKind::Char('\n' | '\t') => browser_schedule_probe_impl(25),
+                    KeyKind::Char('\n' | '\t') => {
+                        self.browser_probe_on_next_char = true;
+                        browser_schedule_probe_impl(25);
+                    }
+                    KeyKind::Char(_) if self.browser_probe_on_next_char => {
+                        // Fires asynchronously for subsequent transformation keys (first key normally passes through).
+                        self.browser_probe_on_next_char = false;
+                        browser_schedule_probe_impl(0);
+                    }
                     _ => {}
                 }
             }
@@ -768,7 +791,14 @@ fn browser_set_foreground_impl(is_browser: bool) {
 }
 
 #[cfg(test)]
-fn browser_schedule_probe_impl(_delay_ms: u64) {}
+thread_local! {
+    pub(crate) static TEST_BROWSER_PROBE_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+fn browser_schedule_probe_impl(_delay_ms: u64) {
+    TEST_BROWSER_PROBE_CALLS.with(|c| c.set(c.get() + 1));
+}
 
 #[cfg(test)]
 fn browser_assume_address_bar_at_end_impl() {

@@ -44,8 +44,9 @@ pub fn delete_selection_inputs(held_shift_left: bool, held_shift_right: bool, ou
     if held_shift_right {
         out.push(key(VK_RSHIFT.0, 0, KEYEVENTF_KEYUP));
     }
-    out.push(key(VK_DELETE.0, 0, KEYEVENTF_EXTENDEDKEY));
-    out.push(key(VK_DELETE.0, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP));
+    const DELETE_SCAN_CODE: u16 = 0x53;
+    out.push(key(VK_DELETE.0, DELETE_SCAN_CODE, KEYEVENTF_EXTENDEDKEY));
+    out.push(key(VK_DELETE.0, DELETE_SCAN_CODE, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP));
     if held_shift_left {
         out.push(key(VK_LSHIFT.0, 0, KEYBD_EVENT_FLAGS(0)));
     }

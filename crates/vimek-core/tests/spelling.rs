@@ -57,3 +57,64 @@ fn foreign_initials_require_the_option() {
         ("fas ", "fá "), ("jas ", "já "), ("zas ", "zá "),
     ]);
 }
+
+
+#[test]
+fn consonant_only_words_keep_marks_during_typing_and_at_word_end() {
+    cases(options, &[
+        ("dd", "\u{0111}"),
+        ("ddc", "\u{0111}c"),
+        ("ddc ", "\u{0111}c "),
+        ("ddk ", "\u{0111}k "),
+        ("ddt ", "\u{0111}t "),
+        ("DDC ", "\u{0110}C "),
+    ]);
+
+    let mut doc = Document::new(options());
+    for (key, expected) in [("d", "d"), ("d", "\u{0111}"), ("c", "\u{0111}c"), (" ", "\u{0111}c ")] {
+        doc.type_keys(key);
+        doc.expect(expected);
+    }
+
+    let mut vni = options();
+    vni.method = vimek_core::InputMethod::Vni;
+    let mut doc = Document::new(vni);
+    for (key, expected) in [("d", "d"), ("9", "\u{0111}"), ("c", "\u{0111}c"), (" ", "\u{0111}c ")] {
+        doc.type_keys(key);
+        doc.expect(expected);
+    }
+}
+
+#[test]
+fn repeated_mark_explicitly_undoes_a_consonant_only_word() {
+    let mut doc = Document::new(options());
+    for (key, expected) in [("dd", "\u{0111}"), ("d", "dd"), ("c", "ddc"), (" ", "ddc ")] {
+        doc.type_keys(key);
+        doc.expect(expected);
+    }
+}
+
+#[test]
+fn invalid_words_with_vowels_restore_without_a_word_boundary() {
+    cases(options, &[
+        ("ddca", "ddca"),
+        ("windows", "windows"),
+        ("what", "what"),
+        ("were", "were"),
+        ("dodge", "dodge"),
+    ]);
+
+    let mut doc = Document::new(options());
+    doc.type_keys("ddc");
+    doc.expect("\u{0111}c");
+    doc.type_keys("a");
+    doc.expect("ddca");
+
+    let mut vni = options();
+    vni.method = vimek_core::InputMethod::Vni;
+    let mut doc = Document::new(vni);
+    doc.type_keys("d9c");
+    doc.expect("\u{0111}c");
+    doc.type_keys("a");
+    doc.expect("d9ca");
+}
