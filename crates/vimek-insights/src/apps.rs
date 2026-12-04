@@ -65,7 +65,7 @@ pub const BUILTIN_EXCLUDED: &[&str] = &[
     "enpass.exe", "roboform.exe", "nordpass.exe", "proton pass.exe", "keeper.exe", "mstsc.exe",
     "anydesk.exe", "teamviewer.exe", "ultraviewer.exe", "ultraviewer_desktop.exe", "rustdesk.exe",
     "parsecd.exe", "putty.exe", "kitty.exe", "winscp.exe", "mobaxterm.exe", "termius.exe", "securecrt.exe",
-    "credentialuibroker.exe", "consent.exe", "logonui.exe", "lockapp.exe", "vimek.exe",
+    "credentialuibroker.exe", "consent.exe", "logonui.exe", "lockapp.exe", "vimek.exe", "vimek64.exe", "vimek32.exe",
 ];
 
 /// The category of an executable name (`zalo.exe`, `Chrome.exe`; a full path is accepted too).

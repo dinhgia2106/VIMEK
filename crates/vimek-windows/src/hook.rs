@@ -14,7 +14,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, DispatchMessageW, GetMessageW, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx,
     EVENT_OBJECT_FOCUS, EVENT_SYSTEM_FOREGROUND, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_EXTENDED, LLKHF_INJECTED, MSG, WH_KEYBOARD_LL,
     WH_MOUSE_LL, WINEVENT_OUTOFCONTEXT, WM_KEYDOWN, WM_LBUTTONDOWN, WM_MBUTTONDOWN, WM_RBUTTONDOWN, WM_SYSKEYDOWN,
-    WM_XBUTTONDOWN,
+    WM_LBUTTONUP, WM_XBUTTONDOWN,
 };
 
 /// Applications that keep the current mode when they get the focus (the taskbar, VIMEK itself).
@@ -106,12 +106,21 @@ impl HookState {
         self.vietnamese() && !self.settings.ai_only
     }
 
+    /// Whether browser address-bar autocomplete handling is active for the current app and mode.
+    fn browser_fix_active(&self) -> bool {
+        self.settings.fix_browser
+            && self.composing()
+            && !self.game_app
+            && browser::is_browser_exe(&self.exe)
+    }
+
     /// Picks up settings changed by another thread.
     fn sync(&mut self) {
         let v = state::version();
         if v == self.version {
             return;
         }
+        let was_browser = self.browser_fix_active();
         let (settings, version) = state::snapshot();
         if settings.options() != *self.engine.options()
             || settings.vietnamese != self.settings.vietnamese
@@ -132,11 +141,16 @@ impl HookState {
         self.run.set_method(self.settings.method);
         self.version = version;
         self.insight_excluded = insights::excluded(&self.settings, &self.exe);
+        self.english_app = listed(&self.settings.english_apps, &self.exe);
         self.game_app = self.is_game(&self.exe);
         let vn = self.composing();
         if vn != self.engine.is_vietnamese() {
             self.engine.set_vietnamese(vn);
             self.reset_suggest();
+        }
+        let now_browser = self.browser_fix_active();
+        if now_browser != was_browser {
+            browser_set_foreground_impl(now_browser && !self.ime_claims_foreground());
         }
     }
 
@@ -163,13 +177,13 @@ impl HookState {
     fn foreground_changed(&mut self, window: HWND) {
         self.foreground_hwnd = window.0 as isize;
         let exe = system::exe_of(window).unwrap_or_default();
-        browser_set_foreground_impl(browser::is_browser_exe(&exe));
         self.engine.reset();
         #[cfg(not(test))]
         if self.settings.ime_enabled {
             crate::ime::register::schedule_profile_refresh();
         }
-        if self.ime_claims_foreground() {
+        let ime_claimed = self.ime_claims_foreground();
+        if ime_claimed {
             self.run.reset();
             self.auto_space = false;
         } else {
@@ -183,24 +197,24 @@ impl HookState {
         // A key released in another application, or on the secure desktop, was not seen here.
         self.down_keys = [0; 4];
         self.reached_keys = [0; 4];
-        if exe == self.exe {
-            return;
-        }
-        self.exe = exe.clone();
-        self.english_app = listed(&self.settings.english_apps, &exe);
-        self.game_app = self.is_game(&exe);
-        if self.settings.per_app && !NEUTRAL_APPS.contains(&exe.as_str()) {
-            if let Some(&on) = self.settings.app_modes.get(&exe) {
-                if on != self.settings.vietnamese {
-                    state::update(|s| s.vietnamese = on);
-                    self.sync();
-                    state::post_main(state::WM_VIMEK_STATE, 0);
+        if exe != self.exe {
+            self.exe = exe.clone();
+            self.english_app = listed(&self.settings.english_apps, &exe);
+            self.game_app = self.is_game(&exe);
+            if self.settings.per_app && !NEUTRAL_APPS.contains(&exe.as_str()) {
+                if let Some(&on) = self.settings.app_modes.get(&exe) {
+                    if on != self.settings.vietnamese {
+                        state::update(|s| s.vietnamese = on);
+                        self.sync();
+                        state::post_main(state::WM_VIMEK_STATE, 0);
+                    }
                 }
             }
+            if self.engine.is_vietnamese() != self.composing() {
+                self.engine.set_vietnamese(self.composing());
+            }
         }
-        if self.engine.is_vietnamese() != self.composing() {
-            self.engine.set_vietnamese(self.composing());
-        }
+        browser_set_foreground_impl(self.browser_fix_active() && !ime_claimed);
     }
 
     /// Whether game mode applies to `exe`: added by hand, or a known game.
@@ -237,9 +251,6 @@ impl HookState {
     fn mouse_down(&mut self, left: bool) {
         if left {
             self.game_chat = false;
-            if browser::is_browser_exe(&self.exe) {
-                browser_schedule_probe_impl(20);
-            }
         }
         if self.ime_claims_foreground() {
             self.engine.reset();
@@ -247,10 +258,19 @@ impl HookState {
             self.auto_space = false;
             return;
         }
+        if left && self.browser_fix_active() {
+            browser_schedule_probe_impl(20);
+        }
         self.engine.reset();
         self.reset_suggest();
         insights::boundary();
         insights::focus_moved();
+    }
+
+    fn mouse_up_left(&mut self) {
+        if self.browser_fix_active() && !self.ime_claims_foreground() {
+            browser_schedule_probe_impl(20);
+        }
     }
 
     fn ime_claims_foreground(&self) -> bool {
@@ -351,10 +371,17 @@ impl HookState {
             return false;
         }
         if mods & (CONTROL | ALT | WIN) != 0 {
-            if browser::is_browser_exe(&self.exe) {
-                if (mods == CONTROL && matches!(vk, 0x4C | 0x54 | 0x4B | 0x45)) || (mods == ALT && vk == 0x44) {
+            if self.browser_fix_active() {
+                if (mods == ALT && vk == 0x44) || (mods == CONTROL && vk == 0x54) {
                     browser_assume_address_bar_at_end_impl();
-                } else if mods == CONTROL && vk == 0x41 {
+                } else if mods == CONTROL && matches!(vk, 0x4C | 0x4B | 0x45 | 0x41) {
+                    // Only promote MidText -> AtEnd synchronously so web-editor shortcuts like
+                    // Ctrl+L/Ctrl+E/Ctrl+K in Google Docs never flip NotAddressBar to AtEnd.
+                    browser_mark_at_end_impl();
+                    browser_schedule_probe_impl(20);
+                } else if mods == CONTROL && matches!(vk, 0x25 | 0x24) {
+                    browser_mark_mid_text_impl();
+                } else if mods == CONTROL && vk == 0x23 {
                     browser_mark_at_end_impl();
                 } else {
                     browser_schedule_probe_impl(25);
@@ -375,9 +402,9 @@ impl HookState {
         }
         let caps = caps_lock();
         let kind = classify(vk, mods & SHIFT != 0, caps);
-        if browser::is_browser_exe(&self.exe) {
+        if self.browser_fix_active() {
             if mods == 0 && vk == 0x75 {
-                browser_schedule_probe_impl(25);
+                browser_assume_address_bar_at_end_impl();
             } else {
                 match kind {
                     KeyKind::Break => match vk {
@@ -535,9 +562,7 @@ impl HookState {
     fn change_inputs(&self, backspaces: usize, text: &str) -> Vec<windows::Win32::UI::Input::KeyboardAndMouse::INPUT> {
         let mut inputs = Vec::new();
         if backspaces > 0
-            && !self.game_app
-            && self.settings.fix_browser
-            && browser::is_browser_exe(&self.exe)
+            && self.browser_fix_active()
             && browser_address_bar_state_impl() == browser::AddressBarState::AddressBarAtEnd
         {
             // Clear any inline autocomplete selection first without emitting Shift+Delete or
@@ -909,6 +934,14 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
                     }
                 }
             });
+        } else if m == WM_LBUTTONUP {
+            STATE.with(|cell| {
+                if let Ok(mut guard) = cell.try_borrow_mut() {
+                    if let Some(state) = guard.as_mut() {
+                        state.mouse_up_left();
+                    }
+                }
+            });
         }
     }
     CallNextHookEx(None, code, wparam, lparam)
@@ -926,7 +959,9 @@ unsafe extern "system" fn foreground_proc(
     STATE.with(|cell| {
         if let Ok(mut guard) = cell.try_borrow_mut() {
             if let Some(state) = guard.as_mut() {
-                state.foreground_changed(window);
+                if window.0 as isize != state.foreground_hwnd {
+                    state.foreground_changed(window);
+                }
             }
         }
     });
@@ -944,7 +979,7 @@ unsafe extern "system" fn focus_proc(
     // Whatever was typed before the event may have gone to the new field: never count it.
     insights::discard();
     insights::focus_moved();
-    if browser::foreground_is_browser() {
+    if browser::should_probe() {
         browser::schedule_probe(0);
     }
 }

@@ -357,6 +357,49 @@ mod tests {
     use super::*;
 
     #[test]
+    fn selection_delete_releases_and_restores_each_held_shift() {
+        for (left, right) in [(false, false), (true, false), (false, true), (true, true)] {
+            let mut inputs = Vec::new();
+            // Verify preceding inputs in the shared buffer stay untouched.
+            text_inputs(0, "x", &mut inputs);
+            let prefix_len = inputs.len();
+            delete_selection_inputs(left, right, &mut inputs);
+            assert_eq!(unsafe { inputs[0].Anonymous.ki }.wScan, 'x' as u16);
+            let keys: Vec<_> = inputs[prefix_len..].iter().map(|input| {
+                assert_eq!(input.r#type, INPUT_KEYBOARD);
+                let key = unsafe { input.Anonymous.ki };
+                (key.wVk, key.dwFlags)
+            }).collect();
+            let held_keys: Vec<_> = [(left, VK_LSHIFT.0), (right, VK_RSHIFT.0)]
+                .into_iter().filter_map(|(held, vk)| held.then_some(vk)).collect();
+            let count = held_keys.len();
+            assert_eq!(keys.len(), 2 + 2 * count);
+            assert_eq!(keys[count], (VK_DELETE, KEYEVENTF_EXTENDEDKEY));
+            assert_eq!(keys[count + 1], (VK_DELETE, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP));
+            for (phase, flags) in [(&keys[..count], KEYEVENTF_KEYUP), (&keys[count + 2..], KEYBD_EVENT_FLAGS(0))] {
+                let mut actual_keys = Vec::new();
+                for &(vk, actual_flags) in phase {
+                    assert_eq!(actual_flags, flags);
+                    actual_keys.push(vk.0);
+                }
+                actual_keys.sort_unstable();
+                assert_eq!(actual_keys, held_keys, "left={left}, right={right}");
+            }
+
+            let (mut held_left, mut held_right) = (left, right);
+            for (vk, flags) in keys {
+                let down = flags.0 & KEYEVENTF_KEYUP.0 == 0;
+                if vk == VK_LSHIFT { held_left = down; }
+                if vk == VK_RSHIFT { held_right = down; }
+                if vk == VK_DELETE {
+                    assert!(!held_left && !held_right, "Shift+Delete must never reach the browser");
+                }
+            }
+            assert_eq!((held_left, held_right), (left, right));
+        }
+    }
+
+    #[test]
     fn line_breaks_and_tabs_are_keys() {
         let mut inputs = Vec::new();
         text_inputs(1, "a\r\nb\tô", &mut inputs);

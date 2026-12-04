@@ -1273,3 +1273,333 @@ fn unclaimed_ime_keeps_hook_typing_when_layout_filter_is_disabled() {
     }
 }
 
+
+/// Applies hook output to a browser control with a real caret and selection.
+/// The selection anchor may be on either side of the active caret.
+struct BrowserContractField {
+    field: Field,
+    caret: usize,
+    anchor: Option<usize>,
+    shift_left: bool,
+    shift_right: bool,
+    control: bool,
+    alt: bool,
+    is_web_page: bool,
+    delete_downs: usize,
+    previous_address_bar: crate::browser::AddressBarState,
+}
+
+impl BrowserContractField {
+    fn new(address_bar: crate::browser::AddressBarState, fix_browser: bool, game: bool) -> Self {
+        let mut field = Field::new(Settings {
+            vietnamese: true,
+            method: vimek_core::InputMethod::Telex,
+            auto_capitalize: false,
+            fix_browser,
+            ..settings()
+        });
+        field.hook.exe = "chrome.exe".into();
+        field.hook.game_app = game;
+        let previous_address_bar = TEST_BROWSER_ADDRESS_BAR.with(|state| state.replace(address_bar));
+        Self {
+            field, caret: 0, anchor: None, shift_left: false, shift_right: false,
+            control: false, alt: false,
+            is_web_page: address_bar == crate::browser::AddressBarState::NotAddressBar,
+            delete_downs: 0, previous_address_bar,
+        }
+    }
+
+    fn seed(&mut self, text: &str, caret: usize) {
+        self.field.text = text.chars().collect();
+        self.caret = caret;
+        self.anchor = None;
+        assert!(caret <= self.field.text.len());
+    }
+
+    fn remove_selection(&mut self) -> bool {
+        let Some(anchor) = self.anchor.take() else { return false };
+        let start = anchor.min(self.caret);
+        let end = anchor.max(self.caret);
+        self.field.text.drain(start..end);
+        self.caret = start;
+        start != end
+    }
+
+    fn insert(&mut self, c: char) {
+        assert_ne!(c, '\u{200B}', "Browser input must never contain a zero-width space");
+        self.remove_selection();
+        self.field.text.insert(self.caret, c);
+        self.caret += 1;
+    }
+
+    fn apply_key(&mut self, vk: u16, down: bool) {
+        match vk {
+            0xA0 => { self.shift_left = down; return; }
+            0xA1 => { self.shift_right = down; return; }
+            CTRL_VK => { self.control = down; return; }
+            ALT_VK => { self.alt = down; return; }
+            _ => {}
+        }
+        if !down { return; }
+        if self.control || self.alt {
+            if (self.control && vk == 0x41)
+                || (!self.is_web_page && ((self.control && vk == 0x4C) || (self.alt && vk == 0x44)))
+            {
+                self.anchor = Some(0);
+                self.caret = self.field.text.len();
+            }
+            return;
+        }
+        match vk {
+            0x2E => {
+                assert!(!self.shift_left && !self.shift_right, "Shift+Delete reached the browser");
+                self.delete_downs += 1;
+                if !self.remove_selection() && self.caret < self.field.text.len() {
+                    self.field.text.remove(self.caret);
+                }
+            }
+            0x08 => {
+                if !self.remove_selection() && self.caret > 0 {
+                    self.caret -= 1;
+                    self.field.text.remove(self.caret);
+                }
+            }
+            0x25 => {
+                self.caret = self.anchor.take().map_or(self.caret.saturating_sub(1), |a| a.min(self.caret));
+            }
+            0x27 => {
+                self.caret = self.anchor.take().map_or((self.caret + 1).min(self.field.text.len()), |a| a.max(self.caret));
+            }
+            0x24 => { self.caret = 0; self.anchor = None; }
+            0x23 => { self.caret = self.field.text.len(); self.anchor = None; }
+            _ => {
+                if let KeyKind::Char(c) = classify(vk, self.shift_left || self.shift_right, false) {
+                    self.insert(c);
+                }
+            }
+        }
+    }
+
+    fn event(&mut self, vk: u16, down: bool) {
+        SENT.with(|sent| sent.borrow_mut().clear());
+        let swallowed = self.field.hook.key(vk, 0, false, down);
+        if !swallowed { self.apply_key(vk, down); }
+        let sent = SENT.with(|sent| std::mem::take(&mut *sent.borrow_mut()));
+        for input in sent {
+            let key = unsafe { input.Anonymous.ki };
+            let down = key.dwFlags.0 & KEYEVENTF_KEYUP.0 == 0;
+            if key.dwFlags.0 & KEYEVENTF_UNICODE.0 != 0 {
+                assert_ne!(key.wScan, 0x200B, "Zero-width space was emitted");
+                if down { self.insert(char::from_u32(key.wScan as u32).unwrap()); }
+            } else {
+                if key.wVk.0 == 0x2E {
+                    assert_ne!(key.dwFlags.0 & windows::Win32::UI::Input::KeyboardAndMouse::KEYEVENTF_EXTENDEDKEY.0, 0,
+                        "Delete must be an extended key on both down and up");
+                    assert!(!self.shift_left && !self.shift_right, "Shift held during Delete");
+                }
+                self.apply_key(key.wVk.0, down);
+            }
+        }
+    }
+
+    fn tap(&mut self, vk: u16) {
+        self.event(vk, true);
+        self.event(vk, false);
+    }
+
+    fn chord(&mut self, modifier: u16, vk: u16) {
+        self.event(modifier, true);
+        self.tap(vk);
+        self.event(modifier, false);
+    }
+
+    fn autocomplete(&mut self, suffix: &str, reversed: bool) {
+        assert!(self.anchor.is_none());
+        assert_eq!(self.caret, self.field.text.len());
+        let start = self.caret;
+        self.field.text.extend(suffix.chars());
+        let end = self.field.text.len();
+        (self.caret, self.anchor) = if reversed { (start, Some(end)) } else { (end, Some(start)) };
+    }
+
+    fn assert_content(&self, text: &str, caret: usize) {
+        assert_eq!(self.field.text(), text);
+        assert_eq!(self.caret, caret);
+        assert_eq!(self.anchor, None);
+    }
+
+    fn assert_state(&self, expected: crate::browser::AddressBarState) {
+        TEST_BROWSER_ADDRESS_BAR.with(|state| assert_eq!(state.get(), expected));
+    }
+}
+
+impl Drop for BrowserContractField {
+    fn drop(&mut self) {
+        TEST_BROWSER_ADDRESS_BAR.with(|state| state.set(self.previous_address_bar));
+    }
+}
+
+#[test]
+fn browser_inline_autocomplete_dd_handles_both_selection_directions() {
+    use crate::browser::AddressBarState::AddressBarAtEnd;
+    for reversed in [true, false] {
+        let mut field = BrowserContractField::new(AddressBarAtEnd, true, false);
+        field.tap(0x44);
+        field.autocomplete("ocs.google.com", reversed);
+        field.tap(0x44);
+        field.assert_content("\u{0111}", 1);
+        assert!(field.delete_downs > 0, "Autocomplete must be cleared with Delete");
+    }
+}
+
+#[test]
+fn browser_uppercase_dd_never_delivers_shift_delete_and_restores_modifiers() {
+    use crate::browser::AddressBarState::AddressBarAtEnd;
+    for reversed in [true, false] {
+        for (left, right) in [(true, false), (false, true), (true, true)] {
+            let mut field = BrowserContractField::new(AddressBarAtEnd, true, false);
+            if left { field.event(0xA0, true); }
+            if right { field.event(0xA1, true); }
+            field.tap(0x44);
+            field.autocomplete("ocs.google.com", reversed);
+            field.tap(0x44);
+            field.assert_content("\u{0110}", 1);
+            assert!(field.delete_downs > 0);
+            assert_eq!((field.shift_left, field.shift_right), (left, right));
+            // A subsequent physical letter also observes the restored Shift state (valid syllable ĐA).
+            field.tap(0x41);
+            field.assert_content("\u{0110}A", 2);
+            if left { field.event(0xA0, false); }
+            if right { field.event(0xA1, false); }
+        }
+    }
+}
+
+#[test]
+fn browser_multikey_vietnamese_words_survive_repeated_inline_autocomplete() {
+    use crate::browser::AddressBarState::AddressBarAtEnd;
+    for reversed in [true, false] {
+        for (typed, expected) in [("dduwowngf", "\u{0111}\u{01B0}\u{1EDD}ng"), ("tieengs", "ti\u{1EBF}ng")] {
+            let mut field = BrowserContractField::new(AddressBarAtEnd, true, false);
+            for (index, byte) in typed.bytes().enumerate() {
+                field.tap(byte.to_ascii_uppercase() as u16);
+                if index + 1 < typed.len() { field.autocomplete(".example.test", reversed); }
+            }
+            field.assert_content(expected, expected.chars().count());
+            assert!(field.delete_downs > 0);
+        }
+    }
+}
+
+#[test]
+fn browser_address_bar_at_end_without_selection_keeps_the_transformed_letter() {
+    use crate::browser::AddressBarState::AddressBarAtEnd;
+    let mut field = BrowserContractField::new(AddressBarAtEnd, true, false);
+    field.tap(0x44);
+    field.assert_content("d", 1);
+    field.tap(0x44);
+    field.assert_content("\u{0111}", 1);
+}
+
+#[test]
+fn browser_mid_url_transformation_preserves_the_following_character() {
+    use crate::browser::AddressBarState::{AddressBarAtEnd, AddressBarMidText};
+    for navigation in [None, Some(0x25), Some(0x24)] {
+        let mut field = BrowserContractField::new(
+            if navigation.is_some() { AddressBarAtEnd } else { AddressBarMidText }, true, false,
+        );
+        let url = "https://ocs.google.com";
+        field.seed(url, if navigation.is_some() { url.len() } else { 8 });
+        match navigation {
+            Some(0x25) => { for _ in 8..url.len() { field.tap(0x25); } }
+            Some(0x24) => { field.tap(0x24); for _ in 0..8 { field.tap(0x27); } }
+            _ => {}
+        }
+        field.assert_state(AddressBarMidText);
+        field.tap(0x44);
+        field.assert_content("https://docs.google.com", 9);
+        field.tap(0x44);
+        field.assert_content("https://\u{0111}ocs.google.com", 9);
+        assert_eq!(field.delete_downs, 0, "Mid-URL Delete would remove the next character");
+    }
+}
+
+#[test]
+fn browser_end_and_address_shortcuts_restore_autocomplete_safe_typing() {
+    use crate::browser::AddressBarState::{AddressBarAtEnd, AddressBarMidText};
+    for reversed in [true, false] {
+        for shortcut in [(None, 0x23), (Some(CTRL_VK), 0x4C), (Some(ALT_VK), 0x44), (Some(CTRL_VK), 0x41)] {
+            let mut field = BrowserContractField::new(AddressBarMidText, true, false);
+            field.seed("old", 1);
+            if let Some(modifier) = shortcut.0 { field.chord(modifier, shortcut.1); }
+            else { field.tap(shortcut.1); }
+            field.assert_state(AddressBarAtEnd);
+            let prefix = if shortcut.0.is_none() { "old" } else { "" };
+            field.tap(0x44);
+            field.autocomplete("ocs.google.com", reversed);
+            field.tap(0x44);
+            let expected = format!("{prefix}\u{0111}");
+            field.assert_content(&expected, expected.chars().count());
+            assert!(field.delete_downs > 0);
+        }
+    }
+}
+
+#[test]
+fn browser_web_content_mid_text_uses_no_delete_or_zero_width_space() {
+    use crate::browser::AddressBarState::NotAddressBar;
+    let mut field = BrowserContractField::new(NotAddressBar, true, false);
+    field.seed("hello  world", 6);
+    field.tap(0x44);
+    field.assert_content("hello d world", 7);
+    field.tap(0x44);
+    field.assert_content("hello \u{0111} world", 7);
+    assert_eq!(field.delete_downs, 0);
+}
+
+#[test]
+fn disabled_browser_fix_and_game_mode_never_emit_selection_delete() {
+    use crate::browser::AddressBarState::AddressBarAtEnd;
+    for (fix_browser, game) in [(false, false), (false, true), (true, true)] {
+        for reversed in [true, false] {
+            let mut field = BrowserContractField::new(AddressBarAtEnd, fix_browser, game);
+            field.tap(0x44);
+            field.autocomplete("ocs.google.com", reversed);
+            field.tap(0x44);
+            assert_eq!(field.delete_downs, 0, "fix_browser={fix_browser}, game={game}");
+        }
+    }
+}
+
+#[test]
+fn browser_web_shortcuts_keep_not_address_bar_while_ctrl_nav_and_f6_update_state() {
+    use crate::browser::AddressBarState::{AddressBarAtEnd, AddressBarMidText, NotAddressBar};
+    // Ctrl+L, Ctrl+E, Ctrl+K inside web content (e.g. Google Docs) must not assume AddressBarAtEnd.
+    for vk in [0x4C, 0x45, 0x4B] {
+        let mut field = BrowserContractField::new(NotAddressBar, true, false);
+        field.seed("hello  world", 6);
+        field.chord(CTRL_VK, vk);
+        field.assert_state(NotAddressBar);
+        field.tap(0x44);
+        field.tap(0x44);
+        field.assert_content("hello \u{0111} world", 7);
+        assert_eq!(field.delete_downs, 0);
+    }
+
+    // Ctrl+T, Alt+D, and F6 move directly to the end of the address bar.
+    for shortcut in [(Some(CTRL_VK), 0x54), (Some(ALT_VK), 0x44), (None, 0x75)] {
+        let mut field = BrowserContractField::new(NotAddressBar, true, false);
+        if let Some(m) = shortcut.0 { field.chord(m, shortcut.1); } else { field.tap(shortcut.1); }
+        field.assert_state(AddressBarAtEnd);
+    }
+
+    // Ctrl+Left and Ctrl+Home mark MidText; Ctrl+End restores AtEnd.
+    for nav_vk in [0x25, 0x24] {
+        let mut field = BrowserContractField::new(AddressBarAtEnd, true, false);
+        field.seed("https://ocs", 11);
+        field.chord(CTRL_VK, nav_vk);
+        field.assert_state(AddressBarMidText);
+        field.chord(CTRL_VK, 0x23);
+        field.assert_state(AddressBarAtEnd);
+    }
+}

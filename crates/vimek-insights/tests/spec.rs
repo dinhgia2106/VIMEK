@@ -782,6 +782,24 @@ fn categories_and_exclusions_use_only_executable_case_insensitively() {
         assert!(is_excluded(exe, &[]), "built-in {exe}");
         assert!(is_excluded(&exe.to_uppercase(), &[]));
     }
+    for exe in [
+        "VIMEK.exe",
+        "VIMEK64.exe",
+        "VIMEK32.exe",
+        "vimek.exe",
+        "vimek64.exe",
+        "VIMEK32.EXE",
+        r"C:\Program Files\VIMEK\VIMEK.exe",
+        r"C:\Program Files\VIMEK\VIMEK64.exe",
+        r"C:\Program Files\VIMEK\VIMEK32.exe",
+        "vimek64",
+        "VIMEK32",
+    ] {
+        assert!(is_excluded(exe, &[]), "VIMEK's own process must be excluded: {exe}");
+    }
+    for exe in ["vimek640.exe", "notvimek64.exe"] {
+        assert!(!is_excluded(exe, &[]), "lookalike must not be excluded: {exe}");
+    }
 }
 
 #[test]

@@ -437,8 +437,23 @@ fn verify_pipe_owner_and_session(handle: HANDLE, server_pid: u32) -> bool {
     trusted
 }
 
-/// Ensures the pipe server is the legitimate `VIMEK.exe` running for this session and trusted owner,
-/// outside AppContainer and at Medium+ integrity, returning its PID on success.
+/// Returns true when a full Win32 image path refers to a legitimate VIMEK host executable
+/// (`VIMEK.exe`, `VIMEK64.exe`, or `VIMEK32.exe`).
+pub(crate) fn is_vimek_server_image(path: &str) -> bool {
+    let Some((dir, file_name)) = path.rsplit_once('\\') else {
+        return false;
+    };
+    if dir.is_empty() {
+        return false;
+    }
+    file_name.eq_ignore_ascii_case("vimek.exe")
+        || file_name.eq_ignore_ascii_case("vimek64.exe")
+        || file_name.eq_ignore_ascii_case("vimek32.exe")
+}
+
+/// Ensures the pipe server is the legitimate `VIMEK.exe`, `VIMEK64.exe`, or `VIMEK32.exe`
+/// running for this session and trusted owner, outside AppContainer and at Medium+ integrity,
+/// returning its PID on success.
 fn verify_pipe_server(handle: HANDLE) -> Option<u32> {
     let mut server_pid = 0u32;
     unsafe { GetNamedPipeServerProcessId(handle, &mut server_pid) }.ok()?;
@@ -465,8 +480,8 @@ fn verify_pipe_server(handle: HANDLE) -> Option<u32> {
         )
     }
     .ok()?;
-    let image = String::from_utf16_lossy(&path_buf[..path_len as usize]).to_ascii_lowercase();
-    if !image.ends_with("\\vimek.exe") {
+    let image = String::from_utf16_lossy(&path_buf[..path_len as usize]);
+    if !is_vimek_server_image(&image) {
         return None;
     }
 
@@ -488,7 +503,8 @@ fn verify_pipe_server(handle: HANDLE) -> Option<u32> {
             Some(server_pid)
         }
         Err(e) if e.code() == ERROR_ACCESS_DENIED.to_hresult() => {
-            // Same-session, trusted-owner (Admin/System) elevated VIMEK.exe with verified image path.
+            // Same-session, trusted-owner (Admin/System) elevated VIMEK.exe / VIMEK64.exe /
+            // VIMEK32.exe with verified image path.
             Some(server_pid)
         }
         Err(_) => None,
@@ -561,4 +577,53 @@ fn connect_pipe() -> Option<PipeHandle> {
         return None;
     }
     PipeHandle::new(session_raw).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_vimek_server_image;
+
+    #[test]
+    fn accepts_full_paths_to_vimek_server_images() {
+        for path in [
+            r"C:\Program Files\VIMEK\VIMEK.exe",
+            r"C:\Program Files\VIMEK\VIMEK64.exe",
+            r"C:\Program Files\VIMEK\VIMEK32.exe",
+            r"C:\Program Files\VIMEK\vimek.exe",
+            r"C:\Program Files\VIMEK\ViMeK64.ExE",
+            r"C:\Program Files\VIMEK\VIMEK32.EXE",
+            r"\\?\C:\VIMEK\VIMEK64.exe",
+            r"\\server\share\VIMEK32.exe",
+            r"C:\Người dùng\VIMEK64.exe",
+        ] {
+            assert!(is_vimek_server_image(path), "expected accepted: {path:?}");
+        }
+    }
+
+    #[test]
+    fn rejects_bare_names_and_empty_directory_prefixes() {
+        for path in ["", "VIMEK.exe", "VIMEK64.exe", "VIMEK32.exe", r"\VIMEK.exe", r"\VIMEK64.exe", r"\VIMEK32.exe", r"\"] {
+            assert!(!is_vimek_server_image(path), "expected rejected: {path:?}");
+        }
+    }
+
+    #[test]
+    fn rejects_spoofed_and_lookalike_paths() {
+        for path in [
+            "C:/VIMEK/VIMEK64.exe",
+            r"C:\VIMEK64.exe\evil.exe",
+            r"C:\VIMEK\notvimek64.exe",
+            r"C:\VIMEK\vimek64_helper.exe",
+            r"C:\VIMEK\vimek64.exe.bak",
+            r"C:\VIMEK\vimek128.exe",
+            r"C:\VIMEK\vimek640.exe",
+            r"C:\VIMEK\vimek.exe.exe",
+            r"C:\VIMEK\VIMEK64.exe:evil",
+            "C:\\VIMEK\\VIMEK64.exe ",
+            "C:\\VIMEK\\VIMEK64.exe\0",
+            r"C:\VIMEK\VIMEK64.exe.",
+        ] {
+            assert!(!is_vimek_server_image(path), "expected rejected: {path:?}");
+        }
+    }
 }
