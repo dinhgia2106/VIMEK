@@ -1,9 +1,5 @@
 # Changelog
 
-## Chưa phát hành
-
-- Website: thêm liên kết “Mời mình một ổ bánh mì” / “Buy me a banh mi” gọn ở chân trang; bấm để xem và lưu mã QR có logo Techcombank ở giữa (11122233344401), ủng hộ số tiền tuỳ ý.
-
 ## 1.7.2 (2026-12-03)
 
 - Sửa: trong game, thỉnh thoảng phím W bị "kẹt": bấm W ra `w` thay vì `ư`, khung chat bị coi là đã đóng, phải Alt+Tab ra vào mới hết. VIMEK giờ hỏi Windows xem phím có thật đang được giữ không, nên một lần nhả phím bị lỡ không còn làm kẹt phím đó nữa.
