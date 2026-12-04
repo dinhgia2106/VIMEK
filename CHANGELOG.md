@@ -1,6 +1,6 @@
 # Changelog
 
-## Chưa phát hành
+## 1.8.0 (2026-12-04)
 
 - Tuỳ chọn tích hợp **IME (Windows Text Services Framework — TSF)** trong **Cài đặt > Gõ phím > Tích hợp IME (TSF)** (`VIMEK-IME64.dll` và `VIMEK-IME32.dll` cho WOW64), vẫn giữ bộ gõ móc phím chuẩn làm mặc định:
   - Hỗ trợ soạn thảo trực tiếp tại con trỏ (gạch chân từ đang gõ tuỳ chọn) và giao tiếp qua Named Pipe theo phiên với `VIMEK.exe`.
