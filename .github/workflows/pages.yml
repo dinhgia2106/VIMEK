@@ -6,6 +6,8 @@ on:
       [
         "site/**",
         "scripts/build-site.mjs",
+        "scripts/site-content.mjs",
+        "scripts/build-site.test.mjs",
         "docs/images/**",
         ".github/workflows/pages.yml",
       ]
@@ -14,6 +16,8 @@ on:
       [
         "site/**",
         "scripts/build-site.mjs",
+        "scripts/site-content.mjs",
+        "scripts/build-site.test.mjs",
         "docs/images/**",
         ".github/workflows/pages.yml",
       ]
@@ -44,6 +48,9 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           node --check site/app.js
+          node --check scripts/site-content.mjs
+          node --check scripts/build-site.mjs
+          node --test scripts/build-site.test.mjs
           node scripts/build-site.mjs
       - uses: actions/upload-pages-artifact@v4
         with:

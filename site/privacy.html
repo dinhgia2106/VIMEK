@@ -1,89 +1,89 @@
 <!doctype html>
-<html lang="vi">
+<html lang="{{LANG}}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Chính sách quyền riêng tư của VIMEK: chia sẻ dữ liệu ẩn danh để cải thiện gợi ý AI." />
-    <link rel="canonical" href="https://dinhgia2106.github.io/VIMEK/privacy.html" />
-    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-    <link rel="stylesheet" href="styles.css" />
+    <meta name="theme-color" content="#fbfbfa" />
+    <meta name="description" content="{{META_DESCRIPTION}}" />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:site_name" content="VIMEK" />
+    <meta property="og:title" content="{{OG_TITLE}}" />
+    <meta property="og:description" content="{{OG_DESCRIPTION}}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="{{OG_LOCALE}}" />
+    <meta property="og:locale:alternate" content="{{OG_ALTERNATE_LOCALE}}" />
+    <meta property="og:url" content="{{CANONICAL_URL}}" />
+    <meta property="og:image" content="{{OG_IMAGE_URL}}" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="{{OG_IMAGE_ALT}}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="{{OG_TITLE}}" />
+    <meta name="twitter:description" content="{{OG_DESCRIPTION}}" />
+    <meta name="twitter:image" content="{{OG_IMAGE_URL}}" />
+    <link rel="canonical" href="{{CANONICAL_URL}}" />
+    <link rel="alternate" hreflang="vi" href="{{VI_URL}}" />
+    <link rel="alternate" hreflang="en" href="{{EN_URL}}" />
+    <link rel="alternate" hreflang="x-default" href="{{X_DEFAULT_URL}}" />
+    <link rel="icon" type="image/svg+xml" href="{{ASSET_PREFIX}}favicon.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href="{{ASSET_PREFIX}}assets/favicon-48.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ASSET_PREFIX}}assets/apple-touch-icon.png" />
+    <link rel="manifest" href="{{ASSET_PREFIX}}site.webmanifest" />
+    <link rel="stylesheet" href="{{ASSET_PREFIX}}styles.css" />
+    <script src="{{ASSET_PREFIX}}app.js" defer></script>
     <style>
       .policy { max-width: 760px; margin: 0 auto; padding: 40px 20px 64px; line-height: 1.65; }
-      .policy h1 { font-size: 30px; margin: 0 0 6px; }
+      .policy h1 { font-size: 30px; margin: 12px 0 6px; }
       .policy h2 { font-size: 20px; margin: 32px 0 8px; }
       .policy .muted { color: var(--muted); }
+      .policy p + p, .policy ul + p { margin-top: 12px; }
       .policy li { margin: 4px 0; }
       .policy code { font-family: var(--mono); font-size: 0.92em; }
     </style>
-    <title>Quyền riêng tư — VIMEK</title>
+    <title>{{META_TITLE}}</title>
   </head>
   <body>
-    <main class="policy">
-      <p><a href="./">← VIMEK</a></p>
-      <h1>Chính sách quyền riêng tư</h1>
-      <p class="muted">Áp dụng cho tính năng “Chia sẻ dữ liệu ẩn danh” của VIMEK cho Windows, điều khoản phiên bản 1.</p>
+    <a class="skip-link" href="#main">{{SKIP_TEXT}}</a>
 
-      <h2>Tóm tắt</h2>
-      <ul>
-        <li>Chia sẻ dữ liệu <strong>tắt cho đến khi bạn đồng ý</strong>. Gợi ý AI hoạt động như nhau dù bạn đồng ý hay không.</li>
-        <li>VIMEK <strong>không bao giờ gửi đoạn văn bạn gõ</strong>. Chỉ gửi số liệu thống kê: từ và cụm tối đa ba từ cùng số lần dùng.</li>
-        <li>Gợi ý AI chạy ngay trên máy bạn; chia sẻ dữ liệu là việc riêng, chỉ để cải thiện model cho các bản sau.</li>
-        <li>Bạn tắt chia sẻ, xem gói dữ liệu sắp gửi và xoá dữ liệu đã gửi bất cứ lúc nào trong Cài đặt &gt; Chung.</li>
-      </ul>
+    <header class="header">
+      <div class="wrap header-row">
+        <a class="brand" href="./" aria-label="VIMEK"
+          ><span class="mark" aria-hidden="true"
+            ><svg viewBox="0 0 64 64">
+              <polygon
+                points="14,13 23,13 32,40 41,13 50,13 36,51 28,51"
+                transform="translate(32 32) scale(1.0442) translate(-32 -32)"
+              /></svg></span
+          >VIMEK</a
+        >
+        <div class="header-tools" style="margin-left: auto">
+          <div class="language" role="group" aria-label="{{LANG_ARIA}}">
+            <a href="{{LANG_VI_HREF}}" lang="vi" hreflang="vi"{{LANG_VI_CURRENT}}>VI</a>
+            <a href="{{LANG_EN_HREF}}" lang="en" hreflang="en"{{LANG_EN_CURRENT}}>EN</a>
+          </div>
+          <button
+            class="theme-button"
+            type="button"
+            aria-label="{{THEME_DARK_LABEL}}"
+            data-label-dark="{{THEME_DARK_LABEL}}"
+            data-label-light="{{THEME_LIGHT_LABEL}}"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
 
-      <h2>Thu thập những gì</h2>
-      <p>Chỉ khi đang gõ tiếng Việt, VIMEK đếm trên máy bạn:</p>
-      <ul>
-        <li><strong>Từ vựng:</strong> từ, cụm hai và ba từ liền nhau, kèm loại ứng dụng (chat, trình duyệt, văn phòng, lập trình, khác).</li>
-        <li><strong>Sửa lỗi:</strong> cặp “gõ sai → sửa thành” khi bạn xoá rồi gõ lại trong một từ.</li>
-        <li><strong>Gợi ý AI:</strong> chuỗi bạn gõ liền không dấu (tối đa 32 chữ cái), gợi ý bạn chọn, vị trí của nó, tối đa hai từ đứng trước; số lần bạn bỏ qua gợi ý.</li>
-        <li><strong>Thói quen gõ:</strong> số từ, số phím, số lần xoá, số lần đặt dấu giữa hay cuối từ, thời gian gõ, số gợi ý đã hiện.</li>
-        <li><strong>Cài đặt gõ:</strong> kiểu gõ, bảng mã, cách đặt dấu, kiểm tra chính tả, gõ tắt Telex, gợi ý AI bật hay tắt.</li>
-      </ul>
+    <main id="main" class="policy">
+      <p><a href="./">{{BACK_HOME}}</a></p>
+      <h1>{{PAGE_TITLE}}</h1>
+      <p class="muted">{{PAGE_SUBTITLE}}</p>
 
-      <h2>Không bao giờ thu thập</h2>
-      <ul>
-        <li>Những gì gõ trong ô mật khẩu, trong trình quản lý mật khẩu, phần mềm điều khiển từ xa, màn hình đăng nhập, và trong các ứng dụng bạn loại trừ.</li>
-        <li>Chuỗi có chữ số, <code>@</code>, địa chỉ web, hoặc dài hơn 16 ký tự (số điện thoại, email, mã OTP, mật khẩu lỡ gõ ra ngoài).</li>
-        <li>Tên ứng dụng, tiêu đề cửa sổ, địa chỉ trang web, tên máy hay tài khoản Windows.</li>
-        <li>Đoạn văn liền mạch: chuỗi cụm từ bị cắt ở dấu câu, Enter, Tab, cú nhấp chuột, khi đổi cửa sổ và khi ngừng gõ quá 30 giây.</li>
-      </ul>
+      {{SECTIONS_HTML}}
 
-      <h2>Trên máy bạn</h2>
-      <ul>
-        <li>Số liệu chờ gửi được mã hoá bằng Windows (DPAPI) cho riêng tài khoản của bạn, tại <code>%LOCALAPPDATA%\VIMEK\insights</code>.</li>
-        <li>Trước khi gửi, chỉ giữ những từ và cụm đếm được ít nhất 3 lần; tối đa 3.000 cụm mỗi gói.</li>
-        <li>Mỗi ngày gửi một gói qua HTTPS. Gói không gửi được trong 7 ngày thì bị bỏ.</li>
-        <li>Tắt chia sẻ là số liệu chưa gửi bị xoá ngay.</li>
-      </ul>
-
-      <h2>Mã cài đặt</h2>
-      <p>Mỗi máy có một mã ngẫu nhiên và một khoá bí mật, tạo lúc gửi gói đầu tiên. Chúng không chứa gì về bạn; khoá chỉ dùng để chứng minh yêu cầu xoá dữ liệu đến từ đúng máy đó. Máy chủ chỉ lưu bản băm của khoá.</p>
-
-      <h2>Trên máy chủ</h2>
-      <ul>
-        <li>Dữ liệu được lưu tại Supabase (khu vực châu Á – Thái Bình Dương), chỉ người phát triển VIMEK truy cập được.</li>
-        <li>Gói gắn với mã cài đặt trong <strong>180 ngày</strong>. Sau đó mối liên kết bị xoá; gói trở thành ẩn danh và được giữ lại để huấn luyện model.</li>
-        <li>Để huấn luyện, chỉ dùng những từ và cụm xuất hiện ở <strong>ít nhất 5 máy khác nhau</strong>, nên biệt danh, tên riêng hay câu chỉ một người dùng không lọt vào dữ liệu huấn luyện.</li>
-        <li>Dữ liệu không được bán hay chia sẻ cho bên thứ ba.</li>
-      </ul>
-
-      <h2>Quyền của bạn</h2>
-      <ul>
-        <li><strong>Xem:</strong> “Xem dữ liệu sẽ gửi” hiện đúng nội dung gói tiếp theo.</li>
-        <li><strong>Xoá:</strong> “Xoá dữ liệu đã gửi” xoá mã cài đặt và mọi gói còn gắn với nó trên máy chủ, cùng số liệu trên máy bạn. Gói đã quá 180 ngày là ẩn danh nên không còn xác định được để xoá.</li>
-        <li><strong>Rút lại đồng ý:</strong> tắt “Giúp cải thiện gợi ý AI” bất cứ lúc nào.</li>
-      </ul>
-
-      <h2>Kiểm tra bản mới</h2>
-      <p>Tách biệt với chia sẻ dữ liệu: mỗi ngày một lần VIMEK hỏi GitHub (api.github.com) có bản phát hành mới không. Yêu cầu này không chứa gì về bạn hay những gì bạn gõ; GitHub chỉ thấy địa chỉ IP như với mọi trang web. Tắt bằng công tắc “Tự kiểm tra bản mới mỗi ngày” trong Cài đặt &gt; Thông tin.</p>
-
-      <h2>Kiểm chứng</h2>
-      <p>Mã nguồn VIMEK công khai. Định dạng chính xác của mỗi gói được mô tả trong <a href="https://github.com/dinhgia2106/VIMEK/blob/main/docs/data-sharing.md">docs/data-sharing.md</a>.</p>
-
-      <h2>Thay đổi</h2>
-      <p>Nếu chính sách thay đổi về những gì thu thập, VIMEK sẽ hỏi lại bạn trước khi gửi tiếp.</p>
-      <p class="muted">Liên hệ: mở issue tại <a href="https://github.com/dinhgia2106/VIMEK/issues">github.com/dinhgia2106/VIMEK</a>.</p>
+      <p class="muted">{{CONTACT_HTML}}</p>
     </main>
   </body>
 </html>

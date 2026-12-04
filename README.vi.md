@@ -28,7 +28,7 @@ của hệ thống và chuyển Việt/Anh thuận tiện.
 
 ## Tải về
 
-Tải VIMEK tại [trang web](https://dinhgia2106.github.io/VIMEK/?lang=vi) hoặc
+Tải VIMEK tại [trang chủ VIMEK](https://dinhgia2106.github.io/VIMEK/) hoặc
 [GitHub Releases](https://github.com/dinhgia2106/VIMEK/releases): chọn bản x64 hoặc x86, giải nén
 cả thư mục và chạy VIMEK. Bản alpha hiện chưa có chữ ký số.
 

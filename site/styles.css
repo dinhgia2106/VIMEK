@@ -174,6 +174,7 @@ nav a:hover {
   overflow: hidden;
 }
 .language button,
+.language a,
 .theme-button {
   border: 0;
   background: none;
@@ -181,10 +182,18 @@ nav a:hover {
   font: 600 13px var(--sans);
   cursor: pointer;
 }
-.language button {
+.language button,
+.language a {
+  display: inline-flex;
+  align-items: center;
   padding: 5px 10px;
+  text-decoration: none;
 }
-.language button[aria-pressed="true"] {
+.language a:hover {
+  color: var(--ink);
+}
+.language button[aria-pressed="true"],
+.language a[aria-current="page"] {
   background: var(--sunken);
   color: var(--ink);
 }
@@ -472,6 +481,31 @@ h1 {
   margin-top: 8px;
 }
 
+.features {
+  padding-block: 88px;
+}
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+.feature-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.feature-card h3 {
+  font-size: 18px;
+}
+.feature-card p {
+  color: var(--muted);
+  font-size: 16px;
+}
+
 .download {
   padding-block: 88px;
   background: var(--surface);
@@ -538,6 +572,51 @@ h1 {
   flex-wrap: wrap;
   gap: 18px;
   margin-top: 6px;
+}
+
+.faq {
+  padding-block: 88px;
+  border-top: 1px solid var(--line);
+}
+.faq-list {
+  display: grid;
+  gap: 12px;
+  max-width: 880px;
+}
+.faq-item {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.faq-item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 22px;
+  font-weight: 600;
+  font-size: 17px;
+  cursor: pointer;
+  list-style: none;
+}
+.faq-item summary::-webkit-details-marker {
+  display: none;
+}
+.faq-item summary::after {
+  content: "+";
+  flex-shrink: 0;
+  color: var(--accent);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1;
+}
+.faq-item[open] summary::after {
+  content: "\2212";
+}
+.faq-answer {
+  padding: 0 22px 18px;
+  color: var(--muted);
+  font-size: 16px;
 }
 
 /* Support */
@@ -622,6 +701,9 @@ h1 {
   .facts {
     grid-template-columns: minmax(0, 1fr);
   }
+  .feature-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 @media (max-width: 680px) {
   nav {
@@ -630,7 +712,8 @@ h1 {
   .header-tools {
     margin-left: auto;
   }
-  .download-grid {
+  .download-grid,
+  .feature-grid {
     grid-template-columns: minmax(0, 1fr);
   }
   .header-row {

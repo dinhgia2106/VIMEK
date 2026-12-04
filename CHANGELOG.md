@@ -7,6 +7,7 @@
   - Lấy chính xác vị trí ô gõ / con trỏ trong ứng dụng và khung chat game hỗ trợ IME/IMM32 (`GetTextExt`, `ImmGetCandidateWindow`, `ImmGetCompositionWindow`) để đặt và di chuyển bảng gợi ý AI bám sát ô nhập liệu.
   - Tự động nhường phím khi TSF đang gắn vào ứng dụng hiện tại và tự lùi về bộ gõ thường nếu ứng dụng UWP/AppContainer hoặc game anti-cheat chặn DLL chưa ký số (hiển thị trạng thái ký số và hướng dẫn rõ ràng trong Bảng điều khiển).
 - Sửa: gợi ý AI vẫn hiện khi gõ mật khẩu trong terminal (như Windows Terminal, PowerShell, CMD hoặc terminal tích hợp trong IDE). VIMEK giờ nhận diện terminal qua UI Automation, chặn ngay khi thấy dấu nhắc mật khẩu (kể cả khi chữ gõ được hiển thị lại sau dấu nhắc như `Password: ...`), khi chữ bị ẩn/che thành `*`/`•` hoặc không đọc được từ terminal, đồng thời chỉ hiện gợi ý khi xác nhận được chữ vừa gõ thực sự hiển thị bình thường; chia sẻ dữ liệu ẩn danh cũng không thu thập trong terminal vì dấu nhắc mật khẩu có thể xuất hiện trễ sau khi bấm Enter.
+- Trang web giới thiệu: dựng sẵn hai phiên bản tĩnh song ngữ (tiếng Việt tại `/` và tiếng Anh tại `/en/`, cùng trang quyền riêng tư tương ứng), bổ sung phần tính năng đầy đủ (chế độ Game W/A/S/D, kiểm tra chính tả, đa bảng mã, gõ tắt), mục hỏi đáp (FAQ) và siêu dữ liệu SEO (`sitemap.xml`, `robots.txt`, `llms.txt`, JSON-LD, ảnh xem trước Open Graph).
 
 ## 1.7.2 (2026-12-03)
 

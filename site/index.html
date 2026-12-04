@@ -1,28 +1,42 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{LANG}}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#fbfbfa" />
-    <meta
-      name="description"
-      content="Type without accents or spaces. Get suggestions as you type, on a regular PC. Type xinchao, press 1, and get xin chào."
-    />
-    <meta property="og:title" content="VIMEK — A Vietnamese keyboard with AI assistance" />
-    <meta
-      property="og:description"
-      content="Type without accents or spaces. Get suggestions as you type, on a regular PC. Type xinchao, press 1, and get xin chào."
-    />
+    <meta name="description" content="{{META_DESCRIPTION}}" />
+    <meta name="keywords" content="{{META_KEYWORDS}}" />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:site_name" content="VIMEK" />
+    <meta property="og:title" content="{{OG_TITLE}}" />
+    <meta property="og:description" content="{{OG_DESCRIPTION}}" />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://dinhgia2106.github.io/VIMEK/" />
-    <link rel="canonical" href="https://dinhgia2106.github.io/VIMEK/" />
-    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
-    <link rel="stylesheet" href="styles.css" />
-    <script src="app.js" defer></script>
-    <title>VIMEK — A Vietnamese keyboard with AI assistance</title>
+    <meta property="og:locale" content="{{OG_LOCALE}}" />
+    <meta property="og:locale:alternate" content="{{OG_ALTERNATE_LOCALE}}" />
+    <meta property="og:url" content="{{CANONICAL_URL}}" />
+    <meta property="og:image" content="{{OG_IMAGE_URL}}" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="{{OG_IMAGE_ALT}}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="{{OG_TITLE}}" />
+    <meta name="twitter:description" content="{{OG_DESCRIPTION}}" />
+    <meta name="twitter:image" content="{{OG_IMAGE_URL}}" />
+    <link rel="canonical" href="{{CANONICAL_URL}}" />
+    <link rel="alternate" hreflang="vi" href="{{VI_URL}}" />
+    <link rel="alternate" hreflang="en" href="{{EN_URL}}" />
+    <link rel="alternate" hreflang="x-default" href="{{X_DEFAULT_URL}}" />
+    <link rel="icon" type="image/svg+xml" href="{{ASSET_PREFIX}}favicon.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href="{{ASSET_PREFIX}}assets/favicon-48.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ASSET_PREFIX}}assets/apple-touch-icon.png" />
+    <link rel="manifest" href="{{ASSET_PREFIX}}site.webmanifest" />
+    <link rel="stylesheet" href="{{ASSET_PREFIX}}styles.css" />
+    <script src="{{ASSET_PREFIX}}app.js" defer></script>
+    <title>{{META_TITLE}}</title>
+    <script type="application/ld+json">{{JSON_LD}}</script>
   </head>
-  <body data-release-channel="{{RELEASE_CHANNEL}}">
-    <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
+  <body data-release-channel="{{RELEASE_CHANNEL_LABEL}}">
+    <a class="skip-link" href="#main">{{SKIP_TEXT}}</a>
 
     <header class="header">
       <div class="wrap header-row">
@@ -35,17 +49,25 @@
               /></svg></span
           >VIMEK</a
         >
-        <nav aria-label="Main navigation" data-i18n-aria="navigation">
-          <a href="#ai" data-i18n="navAi">AI suggestions</a>
-          <a href="#download" data-i18n="navDownload">Download</a>
+        <nav aria-label="{{NAV_ARIA}}">
+          <a href="#ai">{{NAV_AI}}</a>
+          <a href="#features">{{NAV_FEATURES}}</a>
+          <a href="#download">{{NAV_DOWNLOAD}}</a>
+          <a href="#faq">{{NAV_FAQ}}</a>
           <a href="https://github.com/dinhgia2106/VIMEK">GitHub</a>
         </nav>
         <div class="header-tools">
-          <div class="language" role="group" aria-label="Language" data-i18n-aria="language">
-            <button type="button" data-language="vi" aria-pressed="false">VI</button>
-            <button type="button" data-language="en" aria-pressed="true">EN</button>
+          <div class="language" role="group" aria-label="{{LANG_ARIA}}">
+            <a href="{{LANG_VI_HREF}}" lang="vi" hreflang="vi"{{LANG_VI_CURRENT}}>VI</a>
+            <a href="{{LANG_EN_HREF}}" lang="en" hreflang="en"{{LANG_EN_CURRENT}}>EN</a>
           </div>
-          <button class="theme-button" type="button" aria-label="Switch to dark mode">
+          <button
+            class="theme-button"
+            type="button"
+            aria-label="{{THEME_DARK_LABEL}}"
+            data-label-dark="{{THEME_DARK_LABEL}}"
+            data-label-light="{{THEME_LIGHT_LABEL}}"
+          >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
             </svg>
@@ -60,130 +82,132 @@
           <p class="release-pill">
             <a href="{{RELEASE_URL}}">VIMEK {{VERSION}}</a>
           </p>
-          <h1 data-i18n="headline">A Vietnamese keyboard with lightweight AI.</h1>
-          <p class="lead" data-i18n="lead">Type without accents or spaces. Get suggestions as you type, on a regular PC. Type xinchao, press 1, and get xin chào.</p>
+          <h1>{{HERO_HEADLINE}}</h1>
+          <p class="lead">{{HERO_LEAD}}</p>
           <div class="actions">
             <a class="button primary" data-download="windows-x64" href="{{WINDOWS_X64_URL}}"
               ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5" /></svg
-              ><span data-i18n="downloadWindows">Download for Windows</span></a
+              ><span>{{DOWNLOAD_WINDOWS}}</span></a
             >
-            <a class="button" href="#ai" data-i18n="seeHow">See an example</a>
+            <a class="button" href="#ai">{{SEE_HOW}}</a>
           </div>
-          <p class="fine" data-i18n="heroFine">Windows 10 and 11 · Free for noncommercial use</p>
+          <p class="fine">{{HERO_FINE}}</p>
         </div>
 
-        <figure class="demo" aria-label="Typing demo" data-i18n-aria="demoLabel">
+        <figure class="demo" aria-label="{{DEMO_LABEL}}">
           <div class="demo-window">
             <div class="demo-bar" aria-hidden="true">
-              <span data-i18n="demoTitle">Untitled — Notepad</span>
+              <span>{{DEMO_TITLE}}</span>
             </div>
             <div class="demo-body">
               <p class="demo-line" aria-live="off"
                 ><span class="demo-before"></span
                 ><span class="demo-chunk-wrap"
-                  ><span class="demo-chunk"></span><span class="caret" aria-hidden="true"></span
-                  ><span class="demo-popup" hidden></span></span
-              ></p>
+                  ><span class="demo-chunk typed">homnaytroidepqua</span><span class="caret" aria-hidden="true"></span
+                  ><span class="demo-popup"
+                    ><span><b>1</b>hôm nay trời đẹp quá</span
+                    ><span><b>2</b>hôm nay trời đẹp qua</span
+                    ><span><b>3</b>hôm này trời đẹp quá</span
+                    ><span><b>4</b>hôm nay trôi đẹp quá</span
+                    ><span><b>5</b>hôm nay trời dẹp quá</span></span
+                  ></span
+                ></p
+              >
             </div>
           </div>
-          <figcaption class="demo-keys" data-i18n-html="demoKeys">
-            <kbd>1</kbd>–<kbd>5</kbd> pick a suggestion · <kbd>Esc</kbd> keep what you typed ·
-            <kbd>Space</kbd> is just a space
-          </figcaption>
+          <figcaption class="demo-keys">{{DEMO_KEYS_HTML}}</figcaption>
         </figure>
       </section>
 
       <section class="ai" id="ai">
         <div class="wrap">
           <div class="section-head">
-            <h2 data-i18n="aiTitle">Type without accents. Pick the right words.</h2>
-            <p data-i18n="aiLead">AI adds accents and spaces to your suggestions. Press a number to use one.</p>
+            <h2>{{AI_TITLE}}</h2>
+            <p>{{AI_LEAD}}</p>
           </div>
           <ol class="steps">
-            <li>
-              <h3 data-i18n="step1Title">Type without accents</h3>
-              <p data-i18n="step1Body">You can type several words together, without spaces.</p>
-              <code class="sample">homnaytroidepqua</code>
-            </li>
-            <li>
-              <h3 data-i18n="step2Title">See the suggestions</h3>
-              <p data-i18n="step2Body">VIMEK suggests accented text next to what you are typing.</p>
-              <code class="sample">hôm nay trời đẹp quá</code>
-            </li>
-            <li>
-              <h3 data-i18n="step3Title">Press a number to choose</h3>
-              <p data-i18n="step3Body">Press 1–5 to use a suggestion. Esc keeps your text; Space inserts a space.</p>
-              <code class="sample"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd></code>
-            </li>
+            {{AI_STEPS_HTML}}
           </ol>
 
           <div class="facts">
-            <div>
-              <strong data-i18n="factLight">Lightweight AI</strong>
-              <span data-i18n="factLightBody">Runs on a regular PC. No dedicated graphics card needed.</span>
-            </div>
-            <div>
-              <strong data-i18n="factRealtime">Suggestions as you type</strong>
-              <span data-i18n="factRealtimeBody">See suggestions while typing, without switching to another app.</span>
-            </div>
-            <div>
-              <strong data-i18n="factLocal">No internet needed</strong>
-              <span data-i18n="factLocalBody">The AI runs on your computer, without a server or account.</span>
-            </div>
+            {{AI_FACTS_HTML}}
           </div>
           <div class="ai-setup">
-            <p data-i18n="aiSetup">To use AI, enable “Gợi ý dấu và tách từ” in settings. Requires Windows x64, Telex and Unicode. You can turn it off at any time.</p>
-            <p data-i18n="familiar">Telex, VNI, text expansion and Ctrl+Alt switching are still there.</p>
+            <p>{{AI_SETUP}}</p>
+            <p>{{AI_FAMILIAR}}</p>
           </div>
         </div>
       </section>
 
+      <section class="features" id="features">
+        <div class="wrap">
+          <div class="section-head">
+            <h2>{{FEATURES_TITLE}}</h2>
+            <p>{{FEATURES_LEAD}}</p>
+          </div>
+          <div class="feature-grid">
+            {{FEATURES_HTML}}
+          </div>
+        </div>
+      </section>
 
       <section class="download" id="download">
         <div class="wrap">
           <div class="section-head">
-            <h2 data-i18n="downloadTitle">Download VIMEK</h2>
+            <h2>{{DOWNLOAD_TITLE}}</h2>
             <p>
-              <span data-i18n="downloadLead">Choose x64 for AI suggestions. Unzip the whole folder and run VIMEK.exe.</span>
-              <a href="{{RELEASE_URL}}" data-i18n="releaseNotes">Release notes</a>
+              <span>{{DOWNLOAD_LEAD}}</span>
+              <a href="{{RELEASE_URL}}">{{RELEASE_NOTES}}</a>
             </p>
           </div>
           <div class="download-grid">
             <article class="download-card main">
               <div class="card-head">
                 <h3>Windows x64</h3>
-                <span class="badge" data-i18n="withAi">With AI suggestions</span>
+                <span class="badge">{{WITH_AI}}</span>
               </div>
-              <p data-i18n="x64Body">For 64-bit Windows. Everything needed for AI suggestions is included.</p>
+              <p>{{X64_BODY}}</p>
               <a class="button primary" data-download="windows-x64" href="{{WINDOWS_X64_URL}}"
-                ><span data-i18n="downloadX64">Download x64</span></a
+                ><span>{{DOWNLOAD_X64}}</span></a
               >
               <span class="size">{{WINDOWS_X64_SIZE}} · ZIP</span>
             </article>
             <article class="download-card">
               <div class="card-head">
                 <h3>Windows x86</h3>
-                <span class="badge muted" data-i18n="withoutAi">Without AI suggestions</span>
+                <span class="badge muted">{{WITHOUT_AI}}</span>
               </div>
-              <p data-i18n="x86Body">For 32-bit Windows. Supports Telex and VNI, without AI suggestions.</p>
+              <p>{{X86_BODY}}</p>
               <a class="button" data-download="windows-x86" href="{{WINDOWS_X86_URL}}"
-                ><span data-i18n="downloadX86">Download x86</span></a
+                ><span>{{DOWNLOAD_X86}}</span></a
               >
               <span class="size">{{WINDOWS_X86_SIZE}} · ZIP</span>
             </article>
           </div>
           <div class="download-notes">
-            <p data-i18n="signingNote">VIMEK is not code-signed yet, so Windows may show a security warning. Check that the download comes from this site or GitHub before running it.</p>
-            <p data-i18n="setupNote">Select the ENG keyboard and turn off other Vietnamese input methods to avoid conflicts.</p>
+            <p>{{SIGNING_NOTE}}</p>
+            <p>{{SETUP_NOTE}}</p>
             <p>
-              <span data-i18n="privacyNote">Anonymous data sharing is optional and off by default.</span>
-              <a href="privacy.html" data-i18n="privacy">Privacy policy</a>
+              <span>{{PRIVACY_NOTE}}</span>
+              <a href="{{PRIVACY_HREF}}">{{PRIVACY_LINK}}</a>
             </p>
             <p class="links">
-              <span>{{VERSION}} · <span data-i18n="releaseChannel">{{RELEASE_CHANNEL}}</span></span>
-              <a href="{{SOURCE_URL}}" data-i18n="sourceCode">Source code</a>
-              <a href="{{CHECKSUM_URL}}" data-i18n="checksums">SHA-256 checksums</a>
+              <span>{{VERSION}} · <span>{{RELEASE_CHANNEL_LABEL}}</span></span>
+              <a href="{{SOURCE_URL}}">{{SOURCE_CODE}}</a>
+              <a href="{{CHECKSUM_URL}}">{{CHECKSUMS}}</a>
             </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="faq" id="faq">
+        <div class="wrap">
+          <div class="section-head">
+            <h2>{{FAQ_TITLE}}</h2>
+            <p>{{FAQ_LEAD}}</p>
+          </div>
+          <div class="faq-list">
+            {{FAQ_HTML}}
           </div>
         </div>
       </section>
@@ -192,22 +216,29 @@
     <footer class="footer">
       <div class="wrap footer-row">
         <span
-          ><span data-i18n="madeBy">Made by</span>
+          ><span>{{MADE_BY}}</span>
           <a href="https://github.com/dinhgia2106">GrazT</a></span
         >
         <span class="footer-links">
-          <button class="support-trigger" type="button" popovertarget="support" data-i18n="supportTitle">Buy me a banh mi</button>
-          <a href="https://github.com/dinhgia2106/VIMEK/blob/main/LICENSE.md">PolyForm Noncommercial</a>
-          <a href="https://github.com/dinhgia2106/VIMEK/blob/main/NOTICE.md" data-i18n="credits">Credits</a>
-          <a href="https://github.com/dinhgia2106/VIMEK/issues" data-i18n="feedback">Report an issue</a>
+          <button class="support-trigger" type="button" popovertarget="support">{{SUPPORT_TITLE}}</button>
+          <a href="{{PRIVACY_HREF}}">{{FOOTER_PRIVACY}}</a>
+          <a href="https://github.com/dinhgia2106/VIMEK/blob/main/LICENSE.md">{{FOOTER_LICENSE}}</a>
+          <a href="https://github.com/dinhgia2106/VIMEK/blob/main/NOTICE.md">{{FOOTER_CREDITS}}</a>
+          <a href="https://github.com/dinhgia2106/VIMEK/issues">{{FOOTER_FEEDBACK}}</a>
         </span>
       </div>
     </footer>
-    <div class="support-panel" id="support" popover role="group" aria-label="Buy me a banh mi" data-i18n-aria="supportTitle">
-      <img class="support-qr" src="assets/support-techcombank.png" width="490" height="490" alt="Transfer QR code for Techcombank account 11122233344401" data-i18n-alt="supportQrAlt" />
+    <div class="support-panel" id="support" popover role="group" aria-label="{{SUPPORT_TITLE}}">
+      <img
+        class="support-qr"
+        src="{{ASSET_PREFIX}}assets/support-techcombank.png"
+        width="490"
+        height="490"
+        alt="{{SUPPORT_QR_ALT}}"
+      />
       <span>Techcombank</span>
       <code>11122233344401</code>
-      <a href="assets/support-techcombank.png" download="VIMEK-Techcombank-QR.png" data-i18n="supportSave">Save QR code</a>
+      <a href="{{ASSET_PREFIX}}assets/support-techcombank.png" download="VIMEK-Techcombank-QR.png">{{SUPPORT_SAVE}}</a>
     </div>
   </body>
 </html>

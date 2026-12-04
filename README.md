@@ -29,7 +29,7 @@ your system's light or dark appearance, and makes switching between Vietnamese a
 
 ## Download
 
-Download VIMEK from the [website](https://dinhgia2106.github.io/VIMEK/)
+Download VIMEK from the [VIMEK website](https://dinhgia2106.github.io/VIMEK/en/)
 or [GitHub Releases](https://github.com/dinhgia2106/VIMEK/releases): choose x64 or x86,
 extract the whole ZIP, and run VIMEK. Alpha builds are not code-signed yet.
 

@@ -1,11 +1,19 @@
 VIMEK là bộ gõ tiếng Việt cho Windows, do GrazT phát triển, viết bằng Rust.
 
-**Bản này: năm kiểu gõ, có kiểu gõ không dấu để AI thêm dấu.**
+**Bản này: tuỳ chọn tích hợp IME (TSF) và chặn gợi ý mật khẩu trong terminal.**
+
+- Tuỳ chọn mới trong Cài đặt > Gõ phím > "Tích hợp IME (TSF)" (`VIMEK-IME64.dll`, `VIMEK-IME32.dll`), bộ gõ móc phím chuẩn vẫn là mặc định: soạn thảo trực tiếp tại con trỏ (gạch chân tuỳ chọn) và lấy vị trí ô nhập liệu trong ứng dụng cũng như khung chat game hỗ trợ IME/IMM32 để bảng gợi ý AI bám sát chỗ đang gõ; tự lùi về bộ gõ thường với ứng dụng UWP hoặc game chặn DLL chưa ký số.
+- Sửa lỗi gợi ý AI hiện khi gõ mật khẩu trong terminal (Windows Terminal, PowerShell, CMD, terminal trong IDE): chặn ngay khi thấy dấu nhắc mật khẩu hoặc chữ bị ẩn/không đọc được, và không thu thập chia sẻ dữ liệu ẩn danh trong terminal.
+- Trang web giới thiệu mới song ngữ Việt/Anh tại [dinhgia2106.github.io/VIMEK](https://dinhgia2106.github.io/VIMEK/).
+
+**Từ 1.7.0 – 1.7.2: năm kiểu gõ, có kiểu gõ không dấu để AI thêm dấu.**
 
 - Kiểu gõ giờ có năm lựa chọn, ở Cài đặt > Chung và menu khay: AI, Telex + AI, VNI + AI, Telex, VNI.
 - Kiểu "AI" mới: gõ không dấu như bàn phím tiếng Anh, AI gợi ý chữ có dấu (`xinchao` → `xin chào`), bấm 1–5 để chọn. Gõ tắt vẫn chạy.
 - Công tắc "Gợi ý dấu bằng AI" riêng được gộp vào kiểu gõ. Cài đặt cũ vẫn giữ nguyên: đang bật gợi ý thì hiện là Telex + AI hoặc VNI + AI. Simple Telex không còn trong danh sách, nhưng ai đang dùng vẫn gõ như cũ cho đến khi chọn kiểu khác.
 - Sửa lỗi League of Legends và các game MOBA: bấm chuột phải để di chuyển lúc đang chat không còn làm mất gợi ý AI hay đảo trạng thái khung chat.
+- Bản x64 kèm sẵn các tệp Visual C++ Runtime mà ONNX Runtime cần, không phải tự cài thêm.
+- Sửa lỗi thỉnh thoảng kẹt phím W và giúp gợi ý AI trong game hiện ngay không còn trễ.
 
 **Từ 1.6.0: chơi game không còn bị cấn chữ ư.**
 
@@ -54,7 +62,7 @@ VIMEK là bộ gõ tiếng Việt cho Windows, do GrazT phát triển, viết b�
 - Bật trong bảng điều khiển, mục "Gợi ý dấu và tách từ" (tắt mặc định). Chỉ có ở bản x64.
 - Vẫn đầy đủ những gì có từ 0.3.0: Telex, VNI, Simple Telex; kiểm tra chính tả giữ nguyên chữ tiếng Anh; 5 bảng mã và chuyển mã; gõ tắt; nhớ chế độ theo ứng dụng; bảng điều khiển sáng/tối.
 
-Tải bản x64 hoặc x86 phù hợp với máy, giải nén **cả thư mục** (giữ thư mục `suggest`, `onnxruntime.dll` và các file đi kèm cạnh VIMEK64.exe) rồi chạy VIMEK. Chọn bàn phím ENG và tắt các bộ gõ tiếng Việt khác trước khi dùng.
+Tải bản x64 hoặc x86 phù hợp với máy, giải nén **cả thư mục** (giữ thư mục `suggest`, `onnxruntime.dll`, `VIMEK-IME*.dll` và các file đi kèm cạnh VIMEK64.exe) rồi chạy VIMEK. Chọn bàn phím ENG và tắt các bộ gõ tiếng Việt khác trước khi dùng.
 
 VIMEK hiện chưa có chữ ký số nên Windows có thể hiện cảnh báo bảo mật.
 
