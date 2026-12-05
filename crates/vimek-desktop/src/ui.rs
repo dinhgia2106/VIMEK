@@ -234,6 +234,8 @@ pub trait UiPlatform: Send + Sync + 'static {
     fn can_pick_app(&self) -> bool {
         false
     }
+    /// Tells the person the Control Panel window could not start (no renderer worked).
+    fn report_startup_error(&self, _details: &str) {}
     fn pick_app_entry(&self) -> Option<String> {
         None
     }
@@ -2434,7 +2436,24 @@ fn mark_texture(
 }
 
 /// Launches the shared Control Panel window with the given platform backend.
+///
+/// Tries wgpu first (DirectX 12 / Metal; on Windows it falls back to the WARP software renderer
+/// when there is no usable GPU driver), then glow (OpenGL). OpenGL alone left the window black on
+/// machines without a proper driver. If neither starts, the platform shows the error.
 pub fn run(platform: Arc<dyn UiPlatform>, page_arg: String) -> i32 {
+    let mut errors = Vec::new();
+    for renderer in [eframe::Renderer::Wgpu, eframe::Renderer::Glow] {
+        match run_with(Arc::clone(&platform), &page_arg, renderer) {
+            Ok(()) => return 0,
+            Err(error) => errors.push(format!("{renderer:?}: {error}")),
+        }
+    }
+    platform.report_startup_error(&errors.join("
+"));
+    1
+}
+
+fn run_with(platform: Arc<dyn UiPlatform>, page_arg: &str, renderer: eframe::Renderer) -> eframe::Result {
     let mut viewport = egui::ViewportBuilder::default()
         .with_title(TITLE)
         .with_inner_size([900.0, 640.0])
@@ -2445,12 +2464,13 @@ pub fn run(platform: Arc<dyn UiPlatform>, page_arg: String) -> i32 {
     let options = eframe::NativeOptions {
         viewport,
         centered: true,
+        renderer,
         ..Default::default()
     };
     let ask_consent = page_arg == "consent";
     let check_update = page_arg == "update";
-    let page = Page::from_arg(&page_arg);
-    let result = eframe::run_native(
+    let page = Page::from_arg(page_arg);
+    eframe::run_native(
         TITLE,
         options,
         Box::new(move |cc| {
@@ -2459,8 +2479,7 @@ pub fn run(platform: Arc<dyn UiPlatform>, page_arg: String) -> i32 {
             apply_style(&cc.egui_ctx, &app.palette, app.dark);
             Ok(Box::new(app))
         }),
-    );
-    i32::from(result.is_err())
+    )
 }
 
 pub fn suggested_output_path(input: &Path, to: Charset) -> PathBuf {

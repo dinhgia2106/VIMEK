@@ -1,5 +1,9 @@
 # Changelog
 
+## Chưa phát hành
+
+- Sửa: cửa sổ Bảng điều khiển chỉ hiện một khung đen trên máy không có driver OpenGL dùng được (card màn hình chưa cài driver, máy ảo, Remote Desktop). Cửa sổ giờ vẽ bằng DirectX 12 (tự dùng bộ vẽ phần mềm của Windows khi không có GPU), lùi về OpenGL nếu DirectX 12 không chạy, và báo lỗi bằng hộp thoại thay vì thoát im lặng khi cả hai đều không được.
+
 ## 1.12.0 (2026-12-04)
 
 - Nâng cấp bộ gợi ý AI lên **OmniIME v6** (`suggest-models-5`: `ds-boundary-v3`, `ds-tagger-v3-crf` và mô hình ngôn ngữ âm tiết chưng cất tri thức `ds-syllable-lm-v6` 5 tầng / 32k từ vựng kèm bảng kết hợp từ `collocations.bin` trích xuất toàn kho dữ liệu, lượng tử hóa lai INT8/FP16 gọn nhẹ ~83 MB) và làm mới lõi suy luận `vimek-onnx` hoàn toàn không hardcode danh sách từ:

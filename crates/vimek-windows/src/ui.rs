@@ -14,7 +14,8 @@ use windows::Win32::Foundation::GetLastError;
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, SetForegroundWindow, ShowWindow, SW_RESTORE, SW_SHOWNORMAL,
+    FindWindowW, MessageBoxW, SetForegroundWindow, ShowWindow, MB_ICONERROR, MB_OK, SW_RESTORE,
+    SW_SHOWNORMAL,
 };
 
 #[cfg(test)]
@@ -23,6 +24,22 @@ pub(crate) use vimek_desktop::ui::{convert_file_on_disk, suggested_output_path};
 struct WindowsUiPlatform;
 
 impl UiPlatform for WindowsUiPlatform {
+    fn report_startup_error(&self, details: &str) {
+        let text = format!(
+            "Không mở được cửa sổ VIMEK: máy chưa có trình điều khiển đồ hoạ dùng được              (DirectX 12 hoặc OpenGL). Hãy cập nhật driver card màn hình rồi mở lại.
+
+             VIMEK vẫn chạy ở khay hệ thống.
+
+Chi tiết:
+{details}"
+        );
+        let text: Vec<u16> = text.encode_utf16().chain([0]).collect();
+        let title: Vec<u16> = TITLE.encode_utf16().chain([0]).collect();
+        unsafe {
+            MessageBoxW(None, PCWSTR(text.as_ptr()), PCWSTR(title.as_ptr()), MB_OK | MB_ICONERROR);
+        }
+    }
+
     fn modifier_labels(&self) -> ModifierLabels {
         ModifierLabels::WINDOWS
     }
