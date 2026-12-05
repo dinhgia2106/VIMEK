@@ -279,8 +279,35 @@ pub fn suggestion_dismissed() {
     with(Collector::suggestion_dismissed);
 }
 
+#[allow(dead_code)]
 pub fn suggestion_accepted(choice: &str, rank: u8) {
-    with(|c| c.suggestion_accepted(choice, rank));
+    with(|c| c.suggestion_accepted_at(now_ms(), choice, rank, None));
+}
+
+pub fn suggestion_accepted_with_top(choice: &str, rank: u8, top1: Option<&str>) {
+    with(|c| c.suggestion_accepted_at(now_ms(), choice, rank, top1));
+}
+
+#[allow(dead_code)]
+pub fn suggestion_retracted() {
+    with(|c| {
+        let _ = c.suggestion_retracted(now_ms());
+    });
+}
+
+#[allow(dead_code)]
+pub fn suggestion_overridden(input: &str, committed: &str, rejected: &str, reason: &str) {
+    with(|c| c.suggestion_overridden(input, committed, rejected, reason));
+}
+
+pub fn suggestion_overridden_with_ctx(
+    ctx: &str,
+    input: &str,
+    committed: &str,
+    rejected: &str,
+    reason: &str,
+) {
+    with(|c| c.suggestion_overridden_with_ctx(ctx, input, committed, rejected, reason));
 }
 
 // ---------------------------------------------------------------- password fields

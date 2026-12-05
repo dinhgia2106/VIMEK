@@ -238,8 +238,8 @@ fn explicit_history_reranks_generated_candidates_and_survives_reload() {
     }
     let persisted: Value =
         serde_json::from_slice(&std::fs::read(&file).unwrap()).expect("valid persistent JSON");
-    assert_eq!(persisted["version"], 1);
-    let entries = persisted["entries"].as_array().expect("version 1 entries");
+    assert!(matches!(persisted["version"].as_u64(), Some(1 | 2)));
+    let entries = persisted["entries"].as_array().expect("persisted entries");
     assert!(!entries.is_empty());
     assert!(entries
         .iter()

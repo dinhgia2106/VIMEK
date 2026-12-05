@@ -1654,3 +1654,149 @@ fn browser_probe_runs_once_on_first_character_and_rearms_after_mouse_up() {
     field.tap(0x53);
     assert_eq!(TEST_BROWSER_PROBE_CALLS.with(|calls| calls.get()), rearmed_baseline + 1);
 }
+
+#[test]
+fn hook_undo_repair_within_ten_seconds_and_expiry_after_ten_seconds() {
+    use crate::suggest::FeedbackKind;
+
+    TEST_NOW_MS.with(|t| t.set(10_000));
+    let mut f = Field::new(Settings {
+        ai_suggest: true,
+        ai_personalize: true,
+        ..settings()
+    });
+    let _ = crate::suggest::take_test_feedbacks();
+
+    f.type_text("ddi vaof conga");
+    assert_eq!(f.text(), "đi vào conga");
+    crate::suggest::test_show(&f.hook.run, &["con gà", "cổng a"]);
+    f.type_text("1");
+    assert_eq!(f.text(), "đi vào con gà ");
+
+    // Within 10s: Backspace into "con gà " immediately emits Retract, then Telex "coongr a " emits undo_repair.
+    TEST_NOW_MS.with(|t| t.set(12_000));
+    f.type_text("\u{8}");
+    assert_eq!(
+        crate::suggest::take_test_feedbacks(),
+        vec![FeedbackKind::Retract {
+            context: "đi vào ".into(),
+            raw: "conga".into(),
+            candidate: "con gà".into(),
+        }]
+    );
+    f.type_text("\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}");
+    assert_eq!(f.text(), "đi vào ");
+    f.type_text("coongr a ");
+    assert_eq!(f.text(), "đi vào cổng a ");
+    assert_eq!(
+        crate::suggest::take_test_feedbacks(),
+        vec![FeedbackKind::Override {
+            context: "đi vào ".into(),
+            raw: "conga".into(),
+            committed: "cổng a".into(),
+            rejected: Some("con gà".into()),
+            reason: "undo_repair".into(),
+        }]
+    );
+
+    // After > 10s: Backspace does NOT retract.
+    f.type_text("xinchao");
+    crate::suggest::test_show(&f.hook.run, &["xin chào"]);
+    TEST_NOW_MS.with(|t| t.set(20_000));
+    f.type_text("1");
+    TEST_NOW_MS.with(|t| t.set(31_000));
+    f.type_text("\u{8}");
+    assert!(crate::suggest::take_test_feedbacks().is_empty());
+    crate::suggest::hide();
+}
+
+#[test]
+fn hook_manual_telex_override_dismissed_typed_empty_miss_and_password_gating() {
+    use crate::suggest::FeedbackKind;
+
+    TEST_NOW_MS.with(|t| t.set(1_000));
+    let mut f = Field::new(Settings {
+        ai_suggest: true,
+        ai_personalize: true,
+        ..settings()
+    });
+    let _ = crate::suggest::take_test_feedbacks();
+
+    // 1. Telex override after popup shown
+    f.type_text("conga");
+    crate::suggest::test_show(&f.hook.run, &["con gà"]);
+    f.type_text("\u{8}\u{8}\u{8}\u{8}\u{8}coongr a ");
+    assert_eq!(f.text(), "cổng a ");
+    assert_eq!(
+        crate::suggest::take_test_feedbacks(),
+        vec![FeedbackKind::Override {
+            context: "".into(),
+            raw: "conga".into(),
+            committed: "cổng a".into(),
+            rejected: Some("con gà".into()),
+            reason: "telex_override".into(),
+        }]
+    );
+
+    // 2. Escape-dismissed popup followed by Space
+    f.type_text("vibe");
+    crate::suggest::test_show(&f.hook.run, &["vì bé"]);
+    f.tap(ESC_VK);
+    f.type_text(" ");
+    assert_eq!(
+        crate::suggest::take_test_feedbacks(),
+        vec![FeedbackKind::Override {
+            context: "cổng a ".into(),
+            raw: "vibe".into(),
+            committed: "vibe".into(),
+            rejected: Some("vì bé".into()),
+            reason: "dismissed_typed".into(),
+        }]
+    );
+
+    // 3. Empty miss on unaccented chunk
+    f.type_text("jztr");
+    crate::suggest::test_empty(&f.hook.run);
+    f.type_text(" ");
+    assert_eq!(
+        crate::suggest::take_test_feedbacks(),
+        vec![FeedbackKind::Override {
+            context: "cổng a vibe ".into(),
+            raw: "jztr".into(),
+            committed: "jztr".into(),
+            rejected: None,
+            reason: "empty_miss".into(),
+        }]
+    );
+
+    // 4. Password focus never emits overrides
+    PASSWORD_FOCUS.with(|p| p.set(true));
+    f.type_text("secret ");
+    PASSWORD_FOCUS.with(|p| p.set(false));
+    assert!(crate::suggest::take_test_feedbacks().is_empty());
+
+    // 5. Ignoring a visible popup with Space (no Telex edit) must NOT emit a false telex_override
+    f.type_text("toi");
+    crate::suggest::test_show(&f.hook.run, &["tôi"]);
+    f.type_text(" ");
+    assert!(
+        crate::suggest::take_test_feedbacks().is_empty(),
+        "pressing Space on an unedited chunk while popup is shown must not emit telex_override"
+    );
+
+    // 6. Deleting past span_start into earlier words or typing unrelated text abandons undo_repair
+    TEST_NOW_MS.with(|t| t.set(40_000));
+    f.type_text("conga");
+    crate::suggest::test_show(&f.hook.run, &["con gà"]);
+    f.type_text("1");
+    TEST_NOW_MS.with(|t| t.set(41_000));
+    // Delete "con gà " (7 chars) PLUS 2 chars of earlier context -> abandons repair lease!
+    f.type_text("\u{8}");
+    assert_eq!(crate::suggest::take_test_feedbacks().len(), 1); // Retract emitted once
+    f.type_text("\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}ra ");
+    assert!(
+        crate::suggest::take_test_feedbacks().is_empty(),
+        "deleting past context and typing unrelated text must not emit bogus undo_repair"
+    );
+    crate::suggest::hide();
+}

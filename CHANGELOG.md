@@ -1,5 +1,11 @@
 # Changelog
 
+## Chưa phát hành
+
+- Tích hợp **Continual Evolution v2** & định dạng **`VMCL v4`** (`collocations.bin` đồng bộ với `OmniIME v8`, bảo toàn bảng xác suất Kneser-Ney / `b_prior` / `plain_hash_stats` và bổ sung ID ảo OOV `ext_vocab` mở từ vựng ngoài kho):
+  - Học 1-shot và tự sửa sai cục bộ trong `vimek-core` & `vimek-onnx` (`record_override`, `retract_choice`, đồng bộ từ vựng OOV chuẩn hóa NFC qua hỗn hợp Dirichlet, tiêm ứng viên ghim trước beam mà không phá dấu câu cuối cụm).
+  - Nâng cấp thống kê ẩn danh **Schema 2** (`vimek-insights` + `vimek-windows`, cập nhật `TERMS_VERSION = 2`) tính đa dạng người dùng `N_eff` với lọc sybil/tai nạn, kết hợp bộ điều phối thích ứng `auto-cycle` trong `vi-restore-llm`.
+
 ## 1.14.0 (2026-12-05)
 
 - Nâng cấp bộ gợi ý AI lên **OmniIME v8** (`suggest-models-7`: `ds-boundary-v5` F1 `99.47%` gỡ ràng buộc âm đầu giả `gi-` và chặn tách nhầm nguyên âm đôi, `ds-tagger-v8-sfcrf` 12 tầng với `SF-CRF` `sf_rank=16` + curriculum 5 góc nhìn bổ sung cụm ngắn độc lập `short_span`, và `ds-syllable-lm-v8` 6 tầng / `max_len=128` / 32k từ vựng kèm bảng thống kê nhị phân `collocations.bin` định dạng `VMCL v3` tích hợp xác suất hậu nghiệm thực nghiệm Kneser-Ney + cân bằng đa tầng `b_prior` + neo tỷ lệ chữ cái chỉ định `[A-Z]` theo kho chuẩn, đóng gói INT8 ~92 MB) đồng bộ tuyệt đối `1:1` trong lõi Rust `vimek-onnx` hoàn toàn không gắn cứng danh sách từ:

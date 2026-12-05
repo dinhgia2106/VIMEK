@@ -158,3 +158,33 @@ fn commit_json_keeps_unicode_unescaped() {
     let encoded = commit_json("Việt Nam 🙂");
     assert!(encoded.contains("Việt Nam 🙂"), "{encoded}");
 }
+
+#[test]
+fn feedback_retract_and_override_json_contracts() {
+    use vimek_core::suggest::{feedback_override_json, feedback_retract_json};
+
+    let ret = parse_object(&feedback_retract_json("đi vào ", "conga", "con gà"));
+    assert_eq!(ret.len(), 4);
+    assert_eq!(ret.get("action").and_then(Value::as_str), Some("retract"));
+    assert_eq!(ret.get("context").and_then(Value::as_str), Some("đi vào "));
+    assert_eq!(ret.get("raw").and_then(Value::as_str), Some("conga"));
+    assert_eq!(ret.get("candidate").and_then(Value::as_str), Some("con gà"));
+
+    let ov = parse_object(&feedback_override_json(
+        "đi vào ",
+        "conga",
+        "cổng a",
+        Some("con gà"),
+        "undo_repair",
+    ));
+    assert_eq!(ov.len(), 6);
+    assert_eq!(ov.get("action").and_then(Value::as_str), Some("override"));
+    assert_eq!(ov.get("committed").and_then(Value::as_str), Some("cổng a"));
+    assert_eq!(ov.get("rejected").and_then(Value::as_str), Some("con gà"));
+    assert_eq!(ov.get("reason").and_then(Value::as_str), Some("undo_repair"));
+
+    let ov_empty = parse_object(&feedback_override_json("", "wfh", "wfh", None, "empty_miss"));
+    assert_eq!(ov_empty.len(), 5);
+    assert!(!ov_empty.contains_key("rejected"));
+    assert_eq!(ov_empty.get("reason").and_then(Value::as_str), Some("empty_miss"));
+}

@@ -529,6 +529,59 @@ fn v2_bytes(tokens: &[String], desig: &[(u16, u8, u8)], pairs: &[(u16, u16, u8, 
     out
 }
 
+fn v4_bytes(
+    tokens: &[String],
+    ext: &[(&str, u8)],
+    desig: &[(u16, u8, u8)],
+    pairs: &[(u16, u16, i16, u8, u8, u8, u8)],
+) -> Vec<u8> {
+    let n_vocab = 5usize + tokens.len();
+    let n_all = n_vocab + ext.len();
+    let mut sorted = pairs.to_vec();
+    sorted.sort_by_key(|p| (p.0, p.1));
+    let mut u_offsets = vec![0u32; n_all + 1];
+    let mut cur = 0usize;
+    for uid in 0..n_all {
+        u_offsets[uid] = cur as u32;
+        while cur < sorted.len() && sorted[cur].0 as usize == uid {
+            cur += 1;
+        }
+    }
+    u_offsets[n_all] = sorted.len() as u32;
+
+    let mut out = Vec::new();
+    out.extend_from_slice(b"VMCL");
+    out.extend_from_slice(&4u16.to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes());
+    out.extend_from_slice(&fnv1a_vocab_hash(tokens).to_le_bytes());
+    out.extend_from_slice(&(n_vocab as u32).to_le_bytes());
+    out.extend_from_slice(&(desig.len() as u32).to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes());
+    out.extend_from_slice(&(sorted.len() as u32).to_le_bytes());
+    out.extend_from_slice(&(ext.len() as u32).to_le_bytes());
+    for &(s, nll_q) in ext {
+        let bs = s.as_bytes();
+        out.push(bs.len() as u8);
+        out.push(nll_q);
+        out.extend_from_slice(bs);
+    }
+    out.resize(out.len() + 6 * n_vocab, 0);
+    for &(u, p, r) in desig {
+        out.extend_from_slice(&u.to_le_bytes());
+        out.push(p);
+        out.push(r);
+    }
+    for off in u_offsets {
+        out.extend_from_slice(&off.to_le_bytes());
+    }
+    for (_, v, pmi_q, cnll_q, kp_nll_q, kcnt_q, fl) in sorted {
+        out.extend_from_slice(&v.to_le_bytes());
+        out.extend_from_slice(&pmi_q.to_le_bytes());
+        out.extend_from_slice(&[cnll_q, kp_nll_q, kcnt_q, fl]);
+    }
+    out
+}
+
 #[test]
 fn collocations_variants_never_break_load() {
     let Some(fx) = live_fixture("colloc") else { return };
@@ -550,6 +603,14 @@ fn collocations_variants_never_break_load() {
     let out_of_range_ids = v2_bytes(&tokens, &[(u16::MAX, 255, 255)], &[(u16::MAX, u16::MAX, 255, 255, 255, 255)]);
     let mut v1_ragged = v1_bytes(&tokens, &[(u, v, 200, 10)]);
     v1_ragged.push(0);
+    let valid_v4 = v4_bytes(
+        &tokens,
+        &[("wfh", 60), ("slay", 75)],
+        &[(u, 200, 100)],
+        &[(u, n, 896, 25, 140, 80, 0), (n, n + 1, 960, 30, 120, 60, 0)],
+    );
+    let mut v4_ext_overcount = valid_v4.clone();
+    v4_ext_overcount[28..32].copy_from_slice(&u32::MAX.to_le_bytes());
 
     let cases: Vec<(&str, Option<Vec<u8>>)> = vec![
         ("missing", None),
@@ -560,6 +621,9 @@ fn collocations_variants_never_break_load() {
         ("v2_trailing_bytes", Some([valid_v2.clone(), vec![1, 2, 3]].concat())),
         ("v2_pair_overcount", Some(v2_overcount)),
         ("v2_desig_overcount", Some(v2_desig_overcount)),
+        ("v4_header_only_28", Some(valid_v4[..28].to_vec())),
+        ("v4_truncated_ext", Some(valid_v4[..34].to_vec())),
+        ("v4_ext_overcount", Some(v4_ext_overcount)),
         ("wrong_magic", Some(wrong_magic)),
         ("wrong_version", Some(wrong_version)),
         ("wrong_hash", Some(wrong_hash)),
@@ -570,6 +634,8 @@ fn collocations_variants_never_break_load() {
         ("v1_ragged", Some(v1_ragged)),
         ("v2_valid", Some(valid_v2.clone())),
         ("v2_empty", Some(v2_bytes(&tokens, &[], &[]))),
+        ("v4_valid", Some(valid_v4)),
+        ("v4_empty", Some(v4_bytes(&tokens, &[], &[], &[]))),
     ];
     for (name, bytes) in cases {
         match bytes {

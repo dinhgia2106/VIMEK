@@ -494,19 +494,25 @@ impl HookState {
                 if let Some(index) = index {
                     if let Some(choice) = suggest::shown_for(&self.run).get(index).cloned() {
                         let rejected = suggest::top_for(&self.run);
-                        suggest::selected_choice(&self.run, &choice, rejected);
+                        suggest::selected_choice(&self.run, &choice, rejected.clone());
                         // The chosen text replaces the run's window: count it only when that window
                         // is exactly the token being counted.
                         if self.collecting() && insights::current_is(&self.run.window()) {
-                            insights::suggestion_accepted(&choice, (index + 1) as u8);
+                            insights::suggestion_accepted_with_top(
+                                &choice,
+                                (index + 1) as u8,
+                                rejected.as_deref(),
+                            );
                         } else {
                             insights::discard();
                         }
                         // Typed with its proper nouns capitalised, then a space to go on typing.
                         let typed = vimek_core::suggest::proper_case(&choice);
-                        let r = self.run.replace_window(&typed);
-                        self.run.lock_all();
-                        self.run.append(' ');
+                        let (r, prior_ov) =
+                            self.run.accept_choice_at(&choice, &typed, hook_now_ms());
+                        if let Some(ov) = prior_ov {
+                            self.emit_override(ov);
+                        }
                         self.engine.reset();
                         suggest::hide();
                         self.send_change(r.backspaces, &format!("{} ", r.insert), None);
@@ -522,9 +528,11 @@ impl HookState {
                 } else if mods == 0 && matches!(vk, 0x21 | 0x22) && suggest::turn_page(&self.run, vk == 0x22) {
                     return true;
                 } else if kind == KeyKind::Escape {
+                    let top1 = suggest::top_for(&self.run);
                     if self.collecting() {
                         insights::suggestion_dismissed();
                     }
+                    self.run.note_dismissed(top1);
                     self.run.lock_all();
                     suggest::hide();
                     return true;
@@ -628,6 +636,28 @@ impl HookState {
         }
     }
 
+    fn emit_override(&mut self, ov: vimek_core::suggest::OverrideEvent) {
+        suggest::overridden(
+            &ov.context,
+            &ov.raw,
+            &ov.committed,
+            ov.rejected.as_deref(),
+            ov.reason,
+            self.game_app,
+            &self.exe,
+            false,
+        );
+        if self.collecting() {
+            insights::suggestion_overridden_with_ctx(
+                &ov.context,
+                &ov.raw,
+                &ov.committed,
+                ov.rejected.as_deref().unwrap_or(""),
+                ov.reason,
+            );
+        }
+    }
+
     /// Mirrors what reaches the screen into the suggestion run.
     fn track_suggest(&mut self, key: Key, out: &Output) {
         let password = self.suggest_active() && {
@@ -645,10 +675,20 @@ impl HookState {
             }
             return;
         }
+        let t_ms = hook_now_ms();
+        self.run.note_probe(suggest::probe_for(&self.run));
         match key {
             // Punctuation typed inside an unspaced chunk stays in it: the model reads
             // `xinchao,toilaGia` as `xin chào, tôi là Gia`.
             Key::Char(c) if c.is_alphanumeric() || c == ' ' || c.is_ascii_punctuation() => {
+                if matches!(c, ' ' | '.' | ',' | ';' | ':' | '!' | '?')
+                    && out.backspaces == 0
+                    && out.text.is_empty()
+                {
+                    if let Some(ov) = self.run.finish_delimiter_at(c, t_ms) {
+                        self.emit_override(ov);
+                    }
+                }
                 self.run.key(c);
                 self.run.erase(out.backspaces);
                 self.run.append_str(&out.text);
@@ -659,9 +699,27 @@ impl HookState {
             Key::Backspace => {
                 self.run.key('\u{8}');
                 self.run.erase(out.backspaces + usize::from(out.pass_key));
+                if let Some(ret) = self.run.check_retract_at(t_ms) {
+                    suggest::retracted(
+                        &ret.context,
+                        &ret.raw,
+                        &ret.candidate,
+                        self.game_app,
+                        &self.exe,
+                        false,
+                    );
+                }
                 self.run.append_str(&out.text);
             }
             _ => {
+                if matches!(key, Key::Char('\n' | '\r' | '\t') | Key::Break)
+                    && out.backspaces == 0
+                    && out.text.is_empty()
+                {
+                    if let Some(ov) = self.run.finish_delimiter_at('\n', t_ms) {
+                        self.emit_override(ov);
+                    }
+                }
                 if matches!(key, Key::Char('\n' | '\r') | Key::Break) {
                     let clause = self.run.screen();
                     if !clause.is_ascii() {
@@ -674,6 +732,23 @@ impl HookState {
         }
         suggest::changed(&self.run, self.game_app, &self.exe);
     }
+}
+
+#[cfg(not(test))]
+fn hook_now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
+}
+
+#[cfg(test)]
+thread_local! {
+    pub(crate) static TEST_NOW_MS: std::cell::Cell<u64> = const { std::cell::Cell::new(1_000) };
+}
+
+#[cfg(test)]
+fn hook_now_ms() -> u64 {
+    TEST_NOW_MS.with(|c| c.get())
 }
 
 #[cfg(not(test))]

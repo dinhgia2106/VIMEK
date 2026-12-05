@@ -2475,6 +2475,7 @@ version = "1.14.0"
 dependencies = [
  "serde",
  "serde_json",
+ "unicode-normalization",
 ]
 
 [[package]]

@@ -3,12 +3,18 @@
 use crate::keymap::{classify, KeyKind};
 use crate::settings::Settings;
 use crate::{games, insights};
-use vimek_core::suggest::SuggestRun;
+use vimek_core::suggest::{OverrideEvent, ProbeSignal, SuggestRun};
 use vimek_core::{Charset, Engine, InputMethod, Key, Output};
 use vimek_ime_proto::{
     KeyAction, ScreenRect, TestAction, FLAG_ALT, FLAG_CAPS, FLAG_CTRL, FLAG_SHIFT, FLAG_WIN,
 };
 use windows::Win32::Foundation::RECT;
+
+fn session_now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
+}
 
 /// Abstraction over the suggestion popup and worker so `ImeSession` can be unit-tested cleanly.
 pub trait SuggestHost: Send + Sync {
@@ -16,6 +22,13 @@ pub trait SuggestHost: Send + Sync {
     fn shown_for(&self, run: &SuggestRun) -> Vec<String>;
     fn top_for(&self, run: &SuggestRun) -> Option<String> {
         self.shown_for(run).into_iter().next()
+    }
+    fn probe_for(&self, run: &SuggestRun) -> Option<ProbeSignal> {
+        if self.is_visible() {
+            self.top_for(run).map(ProbeSignal::Shown)
+        } else {
+            None
+        }
     }
     fn has_pages(&self, _run: &SuggestRun) -> bool {
         false
@@ -26,6 +39,17 @@ pub trait SuggestHost: Send + Sync {
     fn selected(&self, run: &SuggestRun, candidate: &str);
     fn selected_choice(&self, run: &SuggestRun, candidate: &str, _rejected: Option<String>) {
         self.selected(run, candidate);
+    }
+    fn retracted(&self, _context: &str, _raw: &str, _candidate: &str, _game: bool) {}
+    fn overridden(
+        &self,
+        _context: &str,
+        _raw: &str,
+        _committed: &str,
+        _rejected: Option<&str>,
+        _reason: &str,
+        _game: bool,
+    ) {
     }
     fn committed(&self, _text: &str, _game: bool) {}
     fn changed(&self, run: &SuggestRun, game: bool, caret: Option<RECT>);
@@ -47,6 +71,10 @@ impl SuggestHost for LiveSuggestHost {
         crate::suggest::top_for(run)
     }
 
+    fn probe_for(&self, run: &SuggestRun) -> Option<ProbeSignal> {
+        crate::suggest::probe_for(run)
+    }
+
     fn has_pages(&self, run: &SuggestRun) -> bool {
         crate::suggest::has_pages(run)
     }
@@ -61,6 +89,22 @@ impl SuggestHost for LiveSuggestHost {
 
     fn selected_choice(&self, run: &SuggestRun, candidate: &str, rejected: Option<String>) {
         crate::suggest::selected_choice(run, candidate, rejected);
+    }
+
+    fn retracted(&self, context: &str, raw: &str, candidate: &str, game: bool) {
+        crate::suggest::retracted(context, raw, candidate, game, "", true);
+    }
+
+    fn overridden(
+        &self,
+        context: &str,
+        raw: &str,
+        committed: &str,
+        rejected: Option<&str>,
+        reason: &str,
+        game: bool,
+    ) {
+        crate::suggest::overridden(context, raw, committed, rejected, reason, game, "", true);
     }
 
     fn committed(&self, text: &str, game: bool) {
@@ -298,6 +342,10 @@ impl<S: SuggestHost> ImeSession<S> {
         if kind == KeyKind::Break {
             self.engine.key(Key::Break);
             if self.suggest_active() && !password {
+                self.run.note_probe(self.host.probe_for(&self.run));
+                if let Some(ov) = self.run.finish_delimiter_at('\n', session_now_ms()) {
+                    self.emit_override(ov, password);
+                }
                 let clause = self.run.screen();
                 if !clause.is_ascii() {
                     self.host.committed(&clause, self.game_app);
@@ -327,11 +375,19 @@ impl<S: SuggestHost> ImeSession<S> {
                 if self.engine.would_expand_macro(c) {
                     return TestAction::Eat;
                 }
+                if self.suggest_active() && !password {
+                    self.run.note_probe(self.host.probe_for(&self.run));
+                }
                 let had_comp = !self.comp.is_empty() || !self.preserved_prefix.is_empty();
                 let out = self.engine.key(Key::Char(c));
                 self.track_insights(kind, &out, password);
                 self.apply_output_to_comp(&out, 0, None);
                 if self.suggest_active() && !password {
+                    if out.backspaces == 0 && out.text.is_empty() {
+                        if let Some(ov) = self.run.finish_delimiter_at('\n', session_now_ms()) {
+                            self.emit_override(ov, password);
+                        }
+                    }
                     let clause = self.run.screen();
                     if !clause.is_ascii() {
                         self.host.committed(&clause, self.game_app);
@@ -361,15 +417,36 @@ impl<S: SuggestHost> ImeSession<S> {
                     }
                     self.auto_space = false;
                     self.recent_committed.pop();
+                    let mut retracted_now = false;
                     if self.suggest_active() && !password && !self.run.is_empty() {
                         self.run.key('\u{8}');
                         self.run.erase(1);
+                        if let Some(ret) = self.run.check_retract_at(session_now_ms()) {
+                            retracted_now = true;
+                            self.host.retracted(
+                                &ret.context,
+                                &ret.raw,
+                                &ret.candidate,
+                                self.game_app,
+                            );
+                        }
                         self.host.changed(&self.run, self.game_app, self.caret);
                     } else {
                         self.reset_suggest();
                     }
                     if insights::active() {
-                        insights::discard();
+                        if self.collecting(password)
+                            && (retracted_now || self.run.has_retracted_lease())
+                        {
+                            insights::key(
+                                self.insight_category,
+                                vimek_insights::Input::Backspace { passed: true },
+                                0,
+                                "",
+                            );
+                        } else {
+                            insights::discard();
+                        }
                     }
                     self.commit_active_and_pass()
                 }
@@ -445,19 +522,25 @@ impl<S: SuggestHost> ImeSession<S> {
             if let Some(index) = self.suggestion_index(vk, flags, kind) {
                 if let Some(choice) = self.host.shown_for(&self.run).get(index).cloned() {
                     let rejected = self.host.top_for(&self.run);
-                    self.host.selected_choice(&self.run, &choice, rejected);
+                    self.host.selected_choice(&self.run, &choice, rejected.clone());
                     if insights::active() {
                         if self.collecting(password) && insights::current_is(&self.run.window()) {
-                            insights::suggestion_accepted(&choice, (index + 1) as u8);
+                            insights::suggestion_accepted_with_top(
+                                &choice,
+                                (index + 1) as u8,
+                                rejected.as_deref(),
+                            );
                         } else {
                             insights::discard();
                         }
                     }
                     let typed = vimek_core::suggest::proper_case(&choice);
                     let screen_before = self.run.screen();
-                    let r = self.run.replace_window(&typed);
-                    self.run.lock_all();
-                    self.run.append(' ');
+                    let (r, prior_ov) =
+                        self.run.accept_choice_at(&choice, &typed, session_now_ms());
+                    if let Some(ov) = prior_ov {
+                        self.emit_override(ov, password);
+                    }
                     self.engine.reset();
                     self.host.hide();
                     self.auto_space = true;
@@ -469,9 +552,11 @@ impl<S: SuggestHost> ImeSession<S> {
             } else if !shift && matches!(vk, 0x21 | 0x22) && self.host.turn_page(&self.run, vk == 0x22) {
                 return KeyAction::Swallow;
             } else if kind == KeyKind::Escape {
+                let top1 = self.host.top_for(&self.run);
                 if insights::active() && self.collecting(password) {
                     insights::suggestion_dismissed();
                 }
+                self.run.note_dismissed(top1);
                 self.run.lock_all();
                 self.host.hide();
                 return KeyAction::Swallow;
@@ -729,6 +814,26 @@ impl<S: SuggestHost> ImeSession<S> {
         }
     }
 
+    fn emit_override(&mut self, ov: OverrideEvent, password: bool) {
+        self.host.overridden(
+            &ov.context,
+            &ov.raw,
+            &ov.committed,
+            ov.rejected.as_deref(),
+            ov.reason,
+            self.game_app,
+        );
+        if insights::active() && self.collecting(password) {
+            insights::suggestion_overridden_with_ctx(
+                &ov.context,
+                &ov.raw,
+                &ov.committed,
+                ov.rejected.as_deref().unwrap_or(""),
+                ov.reason,
+            );
+        }
+    }
+
     fn track_suggest(&mut self, key: Key, out: &Output, password: bool) {
         if !self.suggest_active() || password {
             if !self.run.is_empty() {
@@ -736,8 +841,18 @@ impl<S: SuggestHost> ImeSession<S> {
             }
             return;
         }
+        let t_ms = session_now_ms();
+        self.run.note_probe(self.host.probe_for(&self.run));
         match key {
             Key::Char(c) if c.is_alphanumeric() || c == ' ' || c.is_ascii_punctuation() => {
+                if matches!(c, ' ' | '.' | ',' | ';' | ':' | '!' | '?')
+                    && out.backspaces == 0
+                    && out.text.is_empty()
+                {
+                    if let Some(ov) = self.run.finish_delimiter_at(c, t_ms) {
+                        self.emit_override(ov, password);
+                    }
+                }
                 self.run.key(c);
                 self.run.erase(out.backspaces);
                 self.run.append_str(&out.text);
@@ -748,6 +863,14 @@ impl<S: SuggestHost> ImeSession<S> {
             Key::Backspace => {
                 self.run.key('\u{8}');
                 self.run.erase(out.backspaces + usize::from(out.pass_key));
+                if let Some(ret) = self.run.check_retract_at(t_ms) {
+                    self.host.retracted(
+                        &ret.context,
+                        &ret.raw,
+                        &ret.candidate,
+                        self.game_app,
+                    );
+                }
                 self.run.append_str(&out.text);
             }
             _ => {
@@ -834,6 +957,148 @@ mod tests {
                 text: "á ".into(),
             }
         );
+    }
+
+    #[derive(Default)]
+    struct FeedbackHostState {
+        visible: bool,
+        candidates: Vec<String>,
+        empty: bool,
+        retracts: Vec<(String, String, String)>,
+        overrides: Vec<(String, String, String, Option<String>, String)>,
+    }
+
+    #[derive(Clone, Default)]
+    struct FeedbackMockHost( std::sync::Arc<std::sync::Mutex<FeedbackHostState>> );
+
+    impl SuggestHost for FeedbackMockHost {
+        fn is_visible(&self) -> bool {
+            self.0.lock().unwrap().visible
+        }
+        fn shown_for(&self, _run: &SuggestRun) -> Vec<String> {
+            let g = self.0.lock().unwrap();
+            if g.visible { g.candidates.clone() } else { Vec::new() }
+        }
+        fn probe_for(&self, run: &SuggestRun) -> Option<ProbeSignal> {
+            let g = self.0.lock().unwrap();
+            if g.visible {
+                drop(g);
+                self.top_for(run).map(ProbeSignal::Shown)
+            } else if g.empty {
+                Some(ProbeSignal::Empty)
+            } else {
+                None
+            }
+        }
+        fn selected(&self, _run: &SuggestRun, _candidate: &str) {}
+        fn retracted(&self, context: &str, raw: &str, candidate: &str, _game: bool) {
+            self.0
+                .lock()
+                .unwrap()
+                .retracts
+                .push((context.into(), raw.into(), candidate.into()));
+        }
+        fn overridden(
+            &self,
+            context: &str,
+            raw: &str,
+            committed: &str,
+            rejected: Option<&str>,
+            reason: &str,
+            _game: bool,
+        ) {
+            self.0.lock().unwrap().overrides.push((
+                context.into(),
+                raw.into(),
+                committed.into(),
+                rejected.map(str::to_string),
+                reason.into(),
+            ));
+        }
+        fn changed(&self, _run: &SuggestRun, _game: bool, _caret: Option<RECT>) {}
+        fn hide(&self) {
+            let mut g = self.0.lock().unwrap();
+            g.visible = false;
+            g.empty = false;
+        }
+    }
+
+    fn drive_ime(s: &mut ImeSession<FeedbackMockHost>, keys: &str, password: bool) {
+        for ch in keys.chars() {
+            let (vk, flags) = match ch {
+                'a'..='z' => (ch.to_ascii_uppercase() as u16, 0),
+                '1'..='5' => (ch as u16, 0),
+                ' ' => (0x20, 0),
+                '\u{8}' => (0x08, 0),
+                '\u{1b}' => (0x1B, 0),
+                _ => panic!("unmapped key {ch:?}"),
+            };
+            if s.test_key(1, vk, flags, false, true, password, None) == TestAction::Eat {
+                let _ = s.key_down(1, vk, flags, false, true, password, None);
+            }
+        }
+    }
+
+    #[test]
+    fn ime_session_undo_repair_and_override_signals() {
+        let host = FeedbackMockHost::default();
+        let mut s = ImeSession::with_host(
+            Settings {
+                ime_enabled: true,
+                ai_suggest: true,
+                ai_personalize: true,
+                ..Settings::default()
+            },
+            "editor.exe".into(),
+            host.clone(),
+        );
+
+        // 1. Accept "con gà" then Backspace undo-repair to "cổng a"
+        drive_ime(&mut s, "ddi vaof conga", false);
+        {
+            let mut g = host.0.lock().unwrap();
+            g.candidates = vec!["con gà".into()];
+            g.visible = true;
+        }
+        drive_ime(&mut s, "1", false);
+        drive_ime(&mut s, "\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}\u{8}", false);
+        assert_eq!(
+            host.0.lock().unwrap().retracts,
+            vec![("đi vào ".into(), "conga".into(), "con gà".into())]
+        );
+        drive_ime(&mut s, "coongr a ", false);
+        assert_eq!(
+            host.0.lock().unwrap().overrides,
+            vec![(
+                "đi vào ".into(),
+                "conga".into(),
+                "cổng a".into(),
+                Some("con gà".into()),
+                "undo_repair".into()
+            )]
+        );
+        host.0.lock().unwrap().overrides.clear();
+
+        // 2. Escape dismiss + Space -> dismissed_typed
+        drive_ime(&mut s, "vibe", false);
+        {
+            let mut g = host.0.lock().unwrap();
+            g.candidates = vec!["vì bé".into()];
+            g.visible = true;
+        }
+        drive_ime(&mut s, "\u{1b} ", false);
+        assert_eq!(host.0.lock().unwrap().overrides.last().unwrap().4, "dismissed_typed");
+
+        // 3. Empty miss + Space -> empty_miss
+        drive_ime(&mut s, "jztr", false);
+        host.0.lock().unwrap().empty = true;
+        drive_ime(&mut s, " ", false);
+        assert_eq!(host.0.lock().unwrap().overrides.last().unwrap().4, "empty_miss");
+
+        // 4. Password field emits nothing
+        let count_before = host.0.lock().unwrap().overrides.len();
+        drive_ime(&mut s, "secret ", true);
+        assert_eq!(host.0.lock().unwrap().overrides.len(), count_before);
     }
 }
 

@@ -11,11 +11,113 @@
 pub const MAX_CHARS: usize = 192;
 /// Context sent with a request: the last characters before the chunk.
 pub const CONTEXT_CHARS: usize = 64;
+/// Window in milliseconds during which Backspace into an accepted suggestion retracts it.
+pub const UNDO_WINDOW_MS: u64 = 10_000;
+const REPAIR_WINDOW_MS: u64 = 20_000;
+
+fn repair_resembles_raw(raw_plain: &str, rep_plain: &str) -> bool {
+    if raw_plain.is_empty() {
+        return !rep_plain.is_empty();
+    }
+    if rep_plain.is_empty() {
+        return false;
+    }
+    if rep_plain.len() * 2 < raw_plain.len() || rep_plain.len() > raw_plain.len() * 2 + 4 {
+        return false;
+    }
+    let rb = raw_plain.as_bytes();
+    let pb = rep_plain.as_bytes();
+    if rb[0] == pb[0] {
+        return true;
+    }
+    rb.windows(2).any(|w| pb.windows(2).any(|pw| pw == w))
+}
 
 fn is_letter(c: char) -> bool {
     // Latin letters and the precomposed Vietnamese range (Latin-1 to Latin Extended Additional).
     let u = c as u32;
     c.is_ascii_alphabetic() || ((0xC0..=0x1EF9).contains(&u) && u != 0xD7 && u != 0xF7)
+}
+
+fn ascii_plain_concat(s: &str) -> String {
+    crate::convert::strip_marks(s)
+        .chars()
+        .filter(|c| c.is_ascii_alphabetic())
+        .map(|c| c.to_ascii_lowercase())
+        .collect()
+}
+
+fn trim_override_phrase(s: &str) -> String {
+    let trimmed = s.trim_matches(|c: char| {
+        c.is_whitespace() || matches!(c, '.' | ',' | ';' | ':' | '!' | '?' | ')' | ']' | '}' | '"' | '\'')
+    });
+    trimmed.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn is_clean_override_phrase(s: &str) -> bool {
+    if s.is_empty() || s.chars().count() > 96 {
+        return false;
+    }
+    let words: Vec<&str> = s.split(' ').collect();
+    (1..=8).contains(&words.len())
+        && words.iter().all(|w| {
+            let n = w.chars().count();
+            (1..=24).contains(&n) && w.chars().all(is_letter)
+        })
+}
+
+/// Live suggestion outcome observed on the active chunk before a key is handled.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ProbeSignal {
+    /// Popup was visible for this chunk with `top1` ranked first.
+    Shown(String),
+    /// Model was queried for this chunk and returned zero candidates.
+    Empty,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProbeState {
+    Shown,
+    Dismissed,
+    EmptyMiss,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AiProbe {
+    pub chunk_start: usize,
+    pub context: String,
+    pub raw: String,
+    pub top1: Option<String>,
+    pub state: ProbeState,
+    pub live_at_end: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AcceptedLease {
+    pub span_start: usize,
+    pub accepted_end: usize,
+    pub context: String,
+    pub raw: String,
+    pub choice: String,
+    pub accepted_ms: u64,
+    pub retracted: bool,
+    pub retracted_ms: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RetractEvent {
+    pub context: String,
+    pub raw: String,
+    pub candidate: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OverrideEvent {
+    pub context: String,
+    pub raw: String,
+    pub committed: String,
+    pub rejected: Option<String>,
+    pub reason: &'static str,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -24,6 +126,8 @@ pub struct SuggestRun {
     screen: Vec<char>,
     raw: Vec<char>,
     locked: usize,
+    probe: Option<AiProbe>,
+    lease: Option<AcceptedLease>,
 }
 
 /// A replacement: delete `backspaces` characters, then type `insert`.
@@ -50,6 +154,8 @@ impl SuggestRun {
         self.screen.clear();
         self.raw.clear();
         self.locked = 0;
+        self.probe = None;
+        self.lease = None;
     }
 
     /// A character the input method put on screen (typed, or sent by the engine).
@@ -76,6 +182,16 @@ impl SuggestRun {
         }
         self.screen.truncate(self.screen.len() - count);
         self.locked = self.locked.min(self.screen.len());
+        if self.probe.as_ref().is_some_and(|p| self.screen.len() < p.chunk_start) {
+            self.probe = None;
+        }
+        if self
+            .lease
+            .as_ref()
+            .is_some_and(|l| l.retracted && self.screen.len() < l.span_start)
+        {
+            self.lease = None;
+        }
     }
 
     /// A key the user pressed in the chunk: a character, `'\u{8}'` for Backspace; `' '` ends it.
@@ -208,6 +324,350 @@ impl SuggestRun {
         let n = self.screen.len() - MAX_CHARS;
         self.screen.drain(..n);
         self.locked = self.locked.saturating_sub(n);
+        if let Some(p) = self.probe.as_mut() {
+            if p.chunk_start >= n {
+                p.chunk_start -= n;
+            } else {
+                self.probe = None;
+            }
+        }
+        if let Some(l) = self.lease.as_mut() {
+            if l.span_start >= n {
+                l.span_start -= n;
+                l.accepted_end = l.accepted_end.saturating_sub(n);
+            } else {
+                self.lease = None;
+            }
+        }
+    }
+
+    /// Updates the [`AiProbe`] for the active chunk from the latest popup/query state.
+    pub fn note_probe(&mut self, signal: Option<ProbeSignal>) {
+        if self.probe.as_ref().is_some_and(|p| p.chunk_start > self.screen.len()) {
+            self.probe = None;
+        }
+        let start = self.window_start();
+        match signal {
+            Some(ProbeSignal::Shown(top1)) if !top1.is_empty() && self.ends_in_word() => {
+                let mraw = self.model_raw();
+                if !mraw.is_empty()
+                    && !self
+                        .probe
+                        .as_ref()
+                        .is_some_and(|p| p.chunk_start == start && p.state == ProbeState::Dismissed)
+                {
+                    self.probe = Some(AiProbe {
+                        chunk_start: start,
+                        context: self.context(),
+                        raw: mraw,
+                        top1: Some(top1),
+                        state: ProbeState::Shown,
+                        live_at_end: true,
+                    });
+                }
+            }
+            Some(ProbeSignal::Empty) if self.ends_in_word() => {
+                let win = self.window();
+                let mraw = self.model_raw();
+                if win.chars().count() >= 2
+                    && win.chars().all(|c| c.is_ascii_alphabetic())
+                    && !mraw.is_empty()
+                    && self.probe.as_ref().is_none_or(|p| p.chunk_start != start)
+                {
+                    self.probe = Some(AiProbe {
+                        chunk_start: start,
+                        context: self.context(),
+                        raw: mraw,
+                        top1: None,
+                        state: ProbeState::EmptyMiss,
+                        live_at_end: true,
+                    });
+                }
+            }
+            _ => {
+                if let Some(p) = self.probe.as_mut() {
+                    p.live_at_end = false;
+                }
+            }
+        }
+    }
+
+    /// Marks the active chunk's popup as dismissed via Escape before [`Self::lock_all`] runs.
+    pub fn note_dismissed(&mut self, top1: Option<String>) {
+        let start = self.window_start();
+        let mraw = self.model_raw();
+        if mraw.is_empty() {
+            return;
+        }
+        let best_top = top1.filter(|t| !t.is_empty()).or_else(|| {
+            self.probe
+                .as_ref()
+                .filter(|p| p.chunk_start == start)
+                .and_then(|p| p.top1.clone())
+        });
+        self.probe = Some(AiProbe {
+            chunk_start: start,
+            context: self.context(),
+            raw: mraw,
+            top1: best_top,
+            state: ProbeState::Dismissed,
+            live_at_end: true,
+        });
+    }
+
+    /// Replaces the current window with `typed`, locks it, appends the trailing space, and arms
+    /// a 10-second [`AcceptedLease`]. If an earlier retracted lease was being repaired, returns
+    /// its completed `"undo_repair"` event.
+    pub fn accept_choice_at(
+        &mut self,
+        choice: &str,
+        typed: &str,
+        now_ms: u64,
+    ) -> (Replacement, Option<OverrideEvent>) {
+        let span_start = self.window_start();
+        let prior_undo = self.lease.take().and_then(|old| {
+            let full_committed = if old.span_start < span_start && span_start <= self.screen.len() {
+                let prefix: String = self.screen[old.span_start..span_start].iter().collect();
+                trim_override_phrase(&format!("{prefix}{choice}"))
+            } else {
+                choice.to_string()
+            };
+            let rep_plain = ascii_plain_concat(&full_committed);
+            let raw_plain = ascii_plain_concat(&old.raw);
+            if old.retracted
+                && now_ms.saturating_sub(old.retracted_ms) <= REPAIR_WINDOW_MS
+                && !full_committed.is_empty()
+                && full_committed.to_lowercase() != old.choice.to_lowercase()
+                && is_clean_override_phrase(&full_committed)
+                && repair_resembles_raw(&raw_plain, &rep_plain)
+            {
+                Some(OverrideEvent {
+                    context: old.context,
+                    raw: old.raw,
+                    committed: full_committed,
+                    rejected: Some(old.choice),
+                    reason: "undo_repair",
+                })
+            } else {
+                None
+            }
+        });
+        let context = self.context();
+        let raw = self.model_raw();
+        self.probe = None;
+        let r = self.replace_window(typed);
+        self.lock_all();
+        self.append(' ');
+        self.lease = Some(AcceptedLease {
+            span_start,
+            accepted_end: self.screen.len(),
+            context,
+            raw,
+            choice: choice.to_string(),
+            accepted_ms: now_ms,
+            retracted: false,
+            retracted_ms: 0,
+        });
+        (r, prior_undo)
+    }
+
+    /// Checks whether the most recent Backspace reached into an active [`AcceptedLease`] within
+    /// [`UNDO_WINDOW_MS`]. Emits [`RetractEvent`] on the first Backspace that enters the span.
+    pub fn check_retract_at(&mut self, now_ms: u64) -> Option<RetractEvent> {
+        let Some(lease) = self.lease.as_mut() else {
+            return None;
+        };
+        if !lease.retracted {
+            if now_ms.saturating_sub(lease.accepted_ms) > UNDO_WINDOW_MS {
+                self.lease = None;
+                return None;
+            }
+            if self.screen.len() < lease.accepted_end {
+                let evt = RetractEvent {
+                    context: lease.context.clone(),
+                    raw: lease.raw.clone(),
+                    candidate: lease.choice.clone(),
+                };
+                if self.screen.len() < lease.span_start {
+                    self.locked = self.locked.min(self.screen.len());
+                    self.lease = None;
+                } else {
+                    lease.retracted = true;
+                    lease.retracted_ms = now_ms;
+                    self.locked = self.locked.min(lease.span_start);
+                }
+                return Some(evt);
+            }
+            None
+        } else {
+            if now_ms.saturating_sub(lease.retracted_ms) > REPAIR_WINDOW_MS
+                || self.screen.len() < lease.span_start
+            {
+                self.locked = self.locked.min(self.screen.len());
+                self.lease = None;
+            }
+            None
+        }
+    }
+
+    pub fn has_retracted_lease(&self) -> bool {
+        self.lease.as_ref().is_some_and(|l| l.retracted)
+    }
+
+    /// Evaluates delimiter completion (`Space`, sentence punctuation, `Enter`, `Tab`, `Break`)
+    /// before the delimiter is appended to `screen`.
+    pub fn finish_delimiter_at(&mut self, delim: char, now_ms: u64) -> Option<OverrideEvent> {
+        if let Some(lease) = &self.lease {
+            if !lease.retracted {
+                if now_ms.saturating_sub(lease.accepted_ms) > UNDO_WINDOW_MS {
+                    self.lease = None;
+                }
+            } else if now_ms.saturating_sub(lease.retracted_ms) > REPAIR_WINDOW_MS {
+                self.lease = None;
+            } else {
+                let slice: String = self
+                    .screen
+                    .get(lease.span_start..)
+                    .map(|s| s.iter().collect())
+                    .unwrap_or_default();
+                let committed = trim_override_phrase(&slice);
+                if committed.is_empty() {
+                    if delim != ' ' {
+                        self.lease = None;
+                    }
+                    return None;
+                }
+                let rep_plain = ascii_plain_concat(&committed);
+                let raw_plain = ascii_plain_concat(&lease.raw);
+                if delim == ' '
+                    && !rep_plain.is_empty()
+                    && rep_plain.len() < raw_plain.len()
+                    && raw_plain.starts_with(&rep_plain)
+                {
+                    self.probe = None;
+                    return None;
+                }
+                let lease = self.lease.take().unwrap();
+                self.probe = None;
+                if committed.to_lowercase() != lease.choice.to_lowercase()
+                    && is_clean_override_phrase(&committed)
+                    && repair_resembles_raw(&raw_plain, &rep_plain)
+                {
+                    let raw_out = if !raw_plain.is_empty() {
+                        lease.raw
+                    } else {
+                        rep_plain
+                    };
+                    return Some(OverrideEvent {
+                        context: lease.context,
+                        raw: raw_out,
+                        committed,
+                        rejected: Some(lease.choice),
+                        reason: "undo_repair",
+                    });
+                }
+                return None;
+            }
+        }
+
+        let probe_ref = self.probe.as_ref()?;
+        let slice: String = self
+            .screen
+            .get(probe_ref.chunk_start..)
+            .map(|s| s.iter().collect())
+            .unwrap_or_default();
+        let committed = trim_override_phrase(&slice);
+        if committed.is_empty() {
+            if delim != ' ' {
+                self.probe = None;
+            }
+            return None;
+        }
+        let comm_plain = ascii_plain_concat(&committed);
+        let probe_plain = ascii_plain_concat(&probe_ref.raw);
+        if delim == ' '
+            && !comm_plain.is_empty()
+            && comm_plain.len() < probe_plain.len()
+            && probe_plain.starts_with(&comm_plain)
+        {
+            return None;
+        }
+        let probe = self.probe.take()?;
+        if !is_clean_override_phrase(&committed) || comm_plain.is_empty() {
+            return None;
+        }
+        match probe.state {
+            ProbeState::Dismissed => {
+                if probe
+                    .top1
+                    .as_deref()
+                    .is_some_and(|t| t.to_lowercase() == committed.to_lowercase())
+                {
+                    return None;
+                }
+                let raw_out = if !probe_plain.is_empty() && probe_plain == comm_plain {
+                    probe.raw
+                } else {
+                    comm_plain
+                };
+                Some(OverrideEvent {
+                    context: probe.context,
+                    raw: raw_out,
+                    committed,
+                    rejected: probe.top1,
+                    reason: "dismissed_typed",
+                })
+            }
+            ProbeState::Shown => {
+                if !(probe.live_at_end || (!probe_plain.is_empty() && comm_plain == probe_plain)) {
+                    return None;
+                }
+                // Implicitly ignoring the popup (pressing Space without composing marks or editing)
+                // is never an explicit `telex_override`.
+                if committed.to_lowercase() == probe.raw.to_lowercase() {
+                    return None;
+                }
+                if probe
+                    .top1
+                    .as_deref()
+                    .is_some_and(|t| t.to_lowercase() == committed.to_lowercase())
+                {
+                    return None;
+                }
+                let raw_out = if !probe_plain.is_empty() && probe_plain == comm_plain {
+                    probe.raw
+                } else {
+                    comm_plain
+                };
+                let rej_out = probe
+                    .top1
+                    .filter(|t| ascii_plain_concat(t) == raw_out || probe.live_at_end);
+                Some(OverrideEvent {
+                    context: probe.context,
+                    raw: raw_out,
+                    committed,
+                    rejected: rej_out,
+                    reason: "telex_override",
+                })
+            }
+            ProbeState::EmptyMiss => {
+                if !(probe.live_at_end || (!probe_plain.is_empty() && comm_plain == probe_plain)) {
+                    return None;
+                }
+                let raw_out = if !probe_plain.is_empty() && probe_plain == comm_plain {
+                    probe.raw
+                } else {
+                    comm_plain
+                };
+                Some(OverrideEvent {
+                    context: probe.context,
+                    raw: raw_out,
+                    committed,
+                    rejected: None,
+                    reason: "empty_miss",
+                })
+            }
+        }
     }
 }
 
@@ -303,6 +763,42 @@ pub fn selection_choice_json(
 pub fn commit_json(text: &str) -> String {
     let mut out = String::from("{\"text\":");
     put_json_string(&mut out, text);
+    out.push('}');
+    out
+}
+
+/// Body of `POST /feedback` when retracting a false-positive accepted suggestion.
+pub fn feedback_retract_json(context: &str, raw: &str, candidate: &str) -> String {
+    let mut out = String::from("{\"action\":\"retract\",\"context\":");
+    put_json_string(&mut out, context);
+    out.push_str(",\"raw\":");
+    put_json_string(&mut out, raw);
+    out.push_str(",\"candidate\":");
+    put_json_string(&mut out, candidate);
+    out.push('}');
+    out
+}
+
+/// Body of `POST /feedback` when recording a manual override or undo-repair.
+pub fn feedback_override_json(
+    context: &str,
+    raw: &str,
+    committed: &str,
+    rejected: Option<&str>,
+    reason: &str,
+) -> String {
+    let mut out = String::from("{\"action\":\"override\",\"context\":");
+    put_json_string(&mut out, context);
+    out.push_str(",\"raw\":");
+    put_json_string(&mut out, raw);
+    out.push_str(",\"committed\":");
+    put_json_string(&mut out, committed);
+    if let Some(rej) = rejected.filter(|r| !r.is_empty() && *r != committed) {
+        out.push_str(",\"rejected\":");
+        put_json_string(&mut out, rej);
+    }
+    out.push_str(",\"reason\":");
+    put_json_string(&mut out, reason);
     out.push('}');
     out
 }
@@ -446,7 +942,6 @@ mod tests {
             type_text(&mut run, text);
             assert!(!run.ends_in_word(), "{text:?} should not end in a word chunk");
         }
-        // A locked chunk never counts as an active word.
         let mut run = SuggestRun::new();
         type_text(&mut run, "toichua?");
         run.lock_all();
@@ -533,5 +1028,118 @@ mod tests {
         assert_eq!(parsed, Some(vec!["hôm nay".to_string(), "hôm\"".to_string()]));
         assert_eq!(parse_candidates("{\"candidates\":[],\"telex\":true}"), Some(vec![]));
         assert_eq!(parse_candidates("{\"detail\":\"no\"}"), None);
+    }
+
+    #[test]
+    fn accepted_lease_retract_and_multiword_undo_repair() {
+        let mut run = SuggestRun::new();
+        type_text(&mut run, "đi vào ");
+        type_text(&mut run, "conga");
+        let (r, prior) = run.accept_choice_at("con gà", "con gà", 1_000);
+        assert!(prior.is_none());
+        assert_eq!(r.insert, " gà");
+        assert_eq!(run.screen(), "đi vào con gà ");
+
+        // First Backspace within 10s retracts immediately.
+        run.key('\u{8}');
+        run.erase(1);
+        assert_eq!(
+            run.check_retract_at(3_000),
+            Some(RetractEvent {
+                context: "đi vào ".into(),
+                raw: "conga".into(),
+                candidate: "con gà".into(),
+            })
+        );
+        // Subsequent Backspaces delete "con gà" without duplicate retract events.
+        for _ in 0..6 {
+            run.key('\u{8}');
+            run.erase(1);
+            assert!(run.check_retract_at(3_100).is_none());
+        }
+        assert_eq!(run.screen(), "đi vào ");
+
+        // Repairing to two words "cổng a ": first space after "cổng" waits; second space emits!
+        type_text(&mut run, "cổng");
+        assert!(run.finish_delimiter_at(' ', 3_500).is_none());
+        type_text(&mut run, " ");
+        type_text(&mut run, "a");
+        assert_eq!(
+            run.finish_delimiter_at(' ', 3_800),
+            Some(OverrideEvent {
+                context: "đi vào ".into(),
+                raw: "conga".into(),
+                committed: "cổng a".into(),
+                rejected: Some("con gà".into()),
+                reason: "undo_repair",
+            })
+        );
+    }
+
+    #[test]
+    fn ai_probe_detects_telex_override_dismissed_typed_and_empty_miss() {
+        // 1. Telex override after popup shown
+        let mut run = SuggestRun::new();
+        type_text(&mut run, "đi vào ");
+        type_text(&mut run, "conga");
+        run.note_probe(Some(ProbeSignal::Shown("con gà".into())));
+        for _ in 0..5 {
+            run.key('\u{8}');
+            run.erase(1);
+        }
+        type_text(&mut run, "cổng");
+        assert!(run.finish_delimiter_at(' ', 1_000).is_none());
+        type_text(&mut run, " a");
+        assert_eq!(
+            run.finish_delimiter_at(' ', 1_200),
+            Some(OverrideEvent {
+                context: "đi vào ".into(),
+                raw: "conga".into(),
+                committed: "cổng a".into(),
+                rejected: Some("con gà".into()),
+                reason: "telex_override",
+            })
+        );
+
+        // 2. Escape-dismissed popup followed by Space
+        run.reset();
+        type_text(&mut run, "vibe");
+        run.note_dismissed(Some("vì bé".into()));
+        run.lock_all();
+        assert_eq!(
+            run.finish_delimiter_at(' ', 2_000),
+            Some(OverrideEvent {
+                context: "".into(),
+                raw: "vibe".into(),
+                committed: "vibe".into(),
+                rejected: Some("vì bé".into()),
+                reason: "dismissed_typed",
+            })
+        );
+
+        // 3. Queried & returned empty on unaccented chunk ("wfh")
+        run.reset();
+        type_text(&mut run, "hôm nay ");
+        type_text(&mut run, "wfh");
+        run.note_probe(Some(ProbeSignal::Empty));
+        assert_eq!(
+            run.finish_delimiter_at(' ', 3_000),
+            Some(OverrideEvent {
+                context: "hôm nay ".into(),
+                raw: "wfh".into(),
+                committed: "wfh".into(),
+                rejected: None,
+                reason: "empty_miss",
+            })
+        );
+
+        // 4. Ordinary mid-word prefix popup ("ho" -> "họ") followed by accented "hôm" produces no false override
+        run.reset();
+        type_text(&mut run, "ho");
+        run.note_probe(Some(ProbeSignal::Shown("họ".into())));
+        run.note_probe(None);
+        run.erase(2);
+        run.append_str("hôm");
+        assert!(run.finish_delimiter_at(' ', 4_000).is_none());
     }
 }

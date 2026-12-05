@@ -566,3 +566,94 @@ pub(crate) fn valid_syllable(word: &str) -> bool {
         .iter()
         .any(|nuc| rhyme_allows(nuc, &fin) && initial_fits(&initial, nuc))
 }
+
+pub(crate) fn is_admissible_token(w: &str) -> bool {
+    if w.is_empty() || w.chars().any(|c| c.is_whitespace() || space(c)) {
+        return false;
+    }
+    let nfc_w: String = w.nfc().collect();
+    if w != nfc_w || lower(&nfc_w) != w {
+        return false;
+    }
+    let w_chars: Vec<char> = w.chars().collect();
+    let len = w_chars.len();
+    if !(1..=24).contains(&len) {
+        return false;
+    }
+    let plain = strip(w);
+    let p_chars: Vec<char> = plain.chars().collect();
+    if p_chars.len() != len || !p_chars.iter().all(|c| c.is_ascii_lowercase()) {
+        return false;
+    }
+    for (&wc, &pc) in w_chars.iter().zip(&p_chars) {
+        if apply(pc, label(wc)) != wc.to_string() {
+            return false;
+        }
+    }
+    let mut prev = '\0';
+    let mut run = 0usize;
+    let mut has_v = false;
+    for &pc in &p_chars {
+        if pc == prev {
+            run += 1;
+            if run > 3 {
+                return false;
+            }
+        } else {
+            prev = pc;
+            run = 1;
+        }
+        if matches!(pc, 'a' | 'e' | 'i' | 'o' | 'u' | 'y') {
+            has_v = true;
+        }
+    }
+    len <= 7 || has_v
+}
+
+#[cfg(test)]
+mod continual_text_tests {
+    use super::*;
+
+    #[test]
+    fn admissible_token_contract_matches_master_spec() {
+        for ok in [
+            "a",
+            "t",
+            "dc",
+            "ntn",
+            "wfh",
+            "jztr",
+            "check",
+            "var",
+            "vibe",
+            "deadline",
+            "overthinking",
+            "internationalization",
+            "việt",
+            "đường",
+            "cổng",
+            "aaab",
+        ] {
+            assert!(is_admissible_token(ok), "expected admissible: {ok:?}");
+        }
+        for bad in [
+            "",
+            "Vi",
+            "viê\u{0323}t",
+            "a b",
+            "abcdefghijklmnopqrstuvwxy",
+            "aaaa",
+            "zzzz",
+            "ghpxkpqrstvw",
+            "ñ",
+            "î",
+            "ü",
+            "a-b",
+            "0912345678",
+            "abc@x.com",
+            "ghp_x8kp9",
+        ] {
+            assert!(!is_admissible_token(bad), "expected inadmissible: {bad:?}");
+        }
+    }
+}

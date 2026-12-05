@@ -65,6 +65,8 @@ struct Collocations {
     desig_heads: HashMap<String, (f64, f64)>,
     desig_plains: HashMap<String, (String, f64)>,
     by_plain: HashMap<(String, String), Vec<(String, String, f64, f64)>>,
+    ext_vocab: HashMap<String, f64>,
+    ext_plains: HashSet<String>,
 }
 
 impl Collocations {
@@ -92,6 +94,8 @@ impl Collocations {
         let mut token_kn_cont: HashMap<String, f64> = HashMap::new();
         let mut token_kn_alpha: HashMap<String, f64> = HashMap::new();
         let mut plain_hash_stats: HashMap<u32, (f64, f64, f64)> = HashMap::new();
+        let mut ext_vocab: HashMap<String, f64> = HashMap::new();
+        let mut ext_plains: HashSet<String> = HashSet::new();
 
         if ver == 1 {
             let body = &raw[12..];
@@ -156,7 +160,7 @@ impl Collocations {
                     raw_key_stats.push((ut, vt, kp_prob, k_cnt));
                 }
             }
-        } else if ver == 3 {
+        } else if ver == 3 || ver == 4 {
             if raw.len() < 32 {
                 return None;
             }
@@ -164,50 +168,97 @@ impl Collocations {
             let n_desig = u32::from_le_bytes([raw[16], raw[17], raw[18], raw[19]]) as usize;
             let n_plain_pairs = u32::from_le_bytes([raw[20], raw[21], raw[22], raw[23]]) as usize;
             let n_pairs = u32::from_le_bytes([raw[24], raw[25], raw[26], raw[27]]) as usize;
-            if n_tok_hdr != n_vocab {
+            let n_ext = if ver == 4 {
+                u32::from_le_bytes([raw[28], raw[29], raw[30], raw[31]]) as usize
+            } else {
+                0
+            };
+            if n_tok_hdr != n_vocab || n_tok_hdr.checked_add(n_ext)? > 65535 {
                 return None;
             }
-            let expected = 32usize
+            let mut off = 32usize;
+            if ver == 4 {
+                ext_vocab.reserve(n_ext);
+                id_to_tok.reserve(n_ext);
+                for _ in 0..n_ext {
+                    if off + 2 > raw.len() {
+                        return None;
+                    }
+                    let b_len = raw[off] as usize;
+                    let nll_q = raw[off + 1] as f64;
+                    off += 2;
+                    if b_len == 0 || b_len > 96 || off.checked_add(b_len)? > raw.len() {
+                        return None;
+                    }
+                    let tok = std::str::from_utf8(&raw[off..off + b_len]).ok()?.to_string();
+                    off += b_len;
+                    let oov_nll = nll_q / 20.0;
+                    let tok_low = text::lower(&tok);
+                    let tok_plain = text::strip(&tok_low);
+                    if !tok_plain.is_empty() {
+                        ext_plains.insert(tok_plain);
+                    }
+                    ext_vocab
+                        .entry(tok_low)
+                        .and_modify(|old| *old = old.min(oov_nll))
+                        .or_insert(oov_nll);
+                    ext_vocab
+                        .entry(tok.clone())
+                        .and_modify(|old| *old = old.min(oov_nll))
+                        .or_insert(oov_nll);
+                    id_to_tok.push(tok);
+                }
+            }
+            let n_all = id_to_tok.len();
+            // Section 2 always occupies 6 * n_tok_hdr bytes (zero-padded when (meta_u16 & 1) == 0).
+            let expected = off
                 .checked_add(n_tok_hdr.checked_mul(6)?)?
                 .checked_add(n_desig.checked_mul(4)?)?
                 .checked_add(n_plain_pairs.checked_mul(8)?)?
-                .checked_add((n_tok_hdr.checked_add(1)?).checked_mul(4)?)?
+                .checked_add((n_all.checked_add(1)?).checked_mul(4)?)?
                 .checked_add(n_pairs.checked_mul(8)?)?;
             if raw.len() != expected {
                 return None;
             }
-            let mut off = 32usize;
-            token_kn_cont.reserve(n_tok_hdr);
-            token_kn_alpha.reserve(n_tok_hdr);
-            for tid in 0..n_tok_hdr {
-                let b_prior_q = i16::from_le_bytes([raw[off], raw[off + 1]]);
-                let kn_cont_q = raw[off + 3];
-                let kn_alpha_q = raw[off + 4];
-                off += 6;
-                let tok_s = &id_to_tok[tid];
-                let is_upper_az =
-                    tok_s.len() == 1 && tok_s.as_bytes()[0].is_ascii_uppercase();
-                let tl = if tok_s == "<bos>" || tok_s == "<eos>" {
-                    tok_s.clone()
-                } else {
-                    text::lower(tok_s)
-                };
-                if b_prior_q != 0 && !(is_upper_az && token_b_prior.contains_key(&tl)) {
-                    token_b_prior.insert(tl.clone(), (b_prior_q as f64) / 256.0);
+            let has_tok_tables = ver == 3 || (meta_u16 & 1) != 0;
+            if has_tok_tables {
+                token_kn_cont.reserve(n_tok_hdr);
+                token_kn_alpha.reserve(n_tok_hdr);
+                for tid in 0..n_tok_hdr {
+                    let b_prior_q = i16::from_le_bytes([raw[off], raw[off + 1]]);
+                    let kn_cont_q = raw[off + 3];
+                    let kn_alpha_q = raw[off + 4];
+                    off += 6;
+                    let tok_s = &id_to_tok[tid];
+                    let is_upper_az =
+                        tok_s.len() == 1 && tok_s.as_bytes()[0].is_ascii_uppercase();
+                    let tl = if tok_s == "<bos>" || tok_s == "<eos>" {
+                        tok_s.clone()
+                    } else {
+                        text::lower(tok_s)
+                    };
+                    if b_prior_q != 0 && !(is_upper_az && token_b_prior.contains_key(&tl)) {
+                        token_b_prior.insert(tl.clone(), (b_prior_q as f64) / 256.0);
+                    }
+                    if !(is_upper_az && token_kn_cont.contains_key(&tl)) {
+                        token_kn_cont.insert(tl.clone(), -((kn_cont_q as f64) / 20.0));
+                    }
+                    if !(is_upper_az && token_kn_alpha.contains_key(&tl)) {
+                        token_kn_alpha.insert(tl, -((kn_alpha_q as f64) / 20.0));
+                    }
                 }
-                if !(is_upper_az && token_kn_cont.contains_key(&tl)) {
-                    token_kn_cont.insert(tl.clone(), -((kn_cont_q as f64) / 20.0));
-                }
-                if !(is_upper_az && token_kn_alpha.contains_key(&tl)) {
-                    token_kn_alpha.insert(tl, -((kn_alpha_q as f64) / 20.0));
-                }
+            } else {
+                off += n_tok_hdr * 6;
             }
             for _ in 0..n_desig {
                 let u_id = u16::from_le_bytes([raw[off], raw[off + 1]]) as usize;
                 let d_pmi = (raw[off + 2] as f64) / 20.0;
                 let d_rate = (raw[off + 3] as f64) / 255.0;
                 off += 4;
-                if u_id < n_vocab {
+                if ver == 4 && u_id >= n_all {
+                    return None;
+                }
+                if u_id < n_all {
                     desig_heads.insert(text::lower(&id_to_tok[u_id]), (d_pmi, d_rate));
                 }
             }
@@ -224,8 +275,8 @@ impl Collocations {
                     (n_kp, (kmass_q as f64) / 255.0, (ksyn_q as f64) / 256.0),
                 );
             }
-            let mut u_offsets = Vec::with_capacity(n_tok_hdr + 1);
-            for _ in 0..=n_tok_hdr {
+            let mut u_offsets = Vec::with_capacity(n_all + 1);
+            for _ in 0..=n_all {
                 let v = u32::from_le_bytes([raw[off], raw[off + 1], raw[off + 2], raw[off + 3]])
                     as usize;
                 off += 4;
@@ -237,7 +288,7 @@ impl Collocations {
             cased_pairs.reserve(n_pairs);
             ordered_cased.reserve(n_pairs);
             raw_key_stats.reserve(n_pairs);
-            for u_id in 0..n_tok_hdr {
+            for u_id in 0..n_all {
                 let e_start = u_offsets[u_id];
                 let e_end = u_offsets[u_id + 1];
                 if e_end < e_start || e_end > n_pairs {
@@ -251,7 +302,10 @@ impl Collocations {
                     let cnll_q = raw[base + 4];
                     let kp_nll_q = raw[base + 5];
                     let kcnt_q = raw[base + 6];
-                    if v_id < n_vocab {
+                    if ver == 4 && v_id >= n_all {
+                        return None;
+                    }
+                    if v_id < n_all {
                         let vt = id_to_tok[v_id].clone();
                         let pmi = (pmi_q as f64) / 256.0;
                         let cnll = (cnll_q as f64) / 20.0;
@@ -365,7 +419,20 @@ impl Collocations {
             desig_heads,
             desig_plains,
             by_plain,
+            ext_vocab,
+            ext_plains,
         })
+    }
+
+    fn ext_oov_nll(&self, tok: &str) -> Option<f64> {
+        self.ext_vocab
+            .get(tok)
+            .copied()
+            .or_else(|| self.ext_vocab.get(&text::lower(tok)).copied())
+    }
+
+    fn has_ext_plain(&self, plain: &str) -> bool {
+        self.ext_plains.contains(plain)
     }
 
     fn lookup(&self, u: &str, v: &str) -> Option<(f64, f64)> {
@@ -656,7 +723,10 @@ pub struct Backend {
     base_prior_map: HashMap<String, f64>,
     prior_map: HashMap<String, f64>,
     user_lexicon: HashSet<String>,
+    user_forms: HashSet<String>,
+    user_unigrams: HashMap<String, f64>,
     user_bigrams: HashMap<(String, String), f64>,
+    user_plain_bigrams: HashMap<(String, String), f64>,
     synced_rev: u64,
     synced_at: f64,
     weights: [f64; 4],
@@ -923,6 +993,13 @@ impl Backend {
                 }
             }
         }
+        if let Some(colloc) = &collocations {
+            for w in colloc.ext_vocab.keys() {
+                if w.bytes().all(|b| b.is_ascii_lowercase()) && text::strip(w) == *w {
+                    extra_foreign.insert(w.clone());
+                }
+            }
+        }
 
         let mut syllables = HashMap::new();
         let mut prior_map = HashMap::new();
@@ -1050,7 +1127,10 @@ impl Backend {
             base_prior_map,
             prior_map,
             user_lexicon: HashSet::new(),
+            user_forms: HashSet::new(),
+            user_unigrams: HashMap::new(),
             user_bigrams: HashMap::new(),
+            user_plain_bigrams: HashMap::new(),
             synced_rev: 0,
             synced_at: f64::NEG_INFINITY,
             weights,
@@ -1072,15 +1152,16 @@ impl Backend {
         {
             return;
         }
-        let Ok(raw_user_map) = history.user_syllables(true) else {
+        let Ok(snap) = history.snapshot() else {
             return;
         };
         let mut user_map: HashMap<String, Vec<(String, f64)>> = HashMap::new();
-        for (k, items) in raw_user_map {
+        for (k, items) in snap.syllables {
             let kept: Vec<(String, f64)> = items
                 .into_iter()
                 .filter(|(w, _)| {
                     *w != k
+                        || !self.base_syllables.contains_key(&k)
                         || self
                             .base_syllables
                             .get(&k)
@@ -1091,54 +1172,72 @@ impl Backend {
                 user_map.insert(k, kept);
             }
         }
-        self.user_lexicon = user_map
-            .iter()
-            .filter(|(k, items)| items.iter().any(|(w, _)| w != *k))
-            .map(|(k, _)| k.clone())
-            .collect();
+        self.user_lexicon = user_map.keys().cloned().collect();
+        self.user_forms.clear();
+        self.user_unigrams = snap.unigrams;
+        self.user_plain_bigrams = snap.plain_bigrams;
         self.user_bigrams = history.user_bigrams().unwrap_or_default();
         self.syllables = self.base_syllables.clone();
         self.prior_map = self.base_prior_map.clone();
         for (plain, items) in user_map {
-            let entry = self.syllables.entry(plain.clone()).or_default();
-            let mut changed = false;
+            let had_base = self
+                .base_syllables
+                .get(&plain)
+                .is_some_and(|rows| !rows.is_empty());
+            let alpha_0 = if had_base { 8.0 } else { 0.0 };
+            let mut nu_map: HashMap<String, f64> = HashMap::new();
             for (form, cnt) in items {
                 let norm = text::lower(&UnicodeNormStr::nfc_str(&form));
                 if norm.chars().count() != plain.chars().count()
                     || text::strip(&norm) != plain
-                    || !text::valid_syllable(&norm)
+                    || !text::is_admissible_token(&norm)
                 {
                     continue;
                 }
-                let u_share = (0.04 * cnt.max(0.0).ln_1p()).clamp(1e-3, 0.25);
-                let u_prior = u_share.ln();
-                if let Some(existing) = entry.iter_mut().find(|s| s.form == norm) {
-                    if u_prior > existing.prior {
-                        existing.prior = u_prior;
-                        existing.share = existing.share.max(u_share);
-                        changed = true;
-                    }
-                } else {
-                    entry.push(Syllable {
-                        labels: norm.chars().map(text::label).collect(),
-                        form: norm.clone(),
-                        prior: u_prior,
-                        share: u_share,
+                let nu = 3.5 * cnt.max(0.0).ln_1p();
+                if nu > 0.0 {
+                    self.user_forms.insert(norm.clone());
+                    *nu_map.entry(norm).or_insert(0.0) += nu;
+                }
+            }
+            if nu_map.is_empty() {
+                continue;
+            }
+            let sum_nu: f64 = nu_map.values().sum();
+            let denom = (alpha_0 + sum_nu).max(1e-12);
+            let mut new_entry: Vec<Syllable> = Vec::new();
+            if let Some(base_rows) = self.base_syllables.get(&plain) {
+                for s in base_rows {
+                    let nu = nu_map.remove(&s.form).unwrap_or(0.0);
+                    let share = (alpha_0 * s.share + nu) / denom;
+                    let prior = share.max(1e-6).ln();
+                    new_entry.push(Syllable {
+                        form: s.form.clone(),
+                        labels: s.labels.clone(),
+                        prior,
+                        share,
                     });
-                    changed = true;
-                }
-                self.prior_map
-                    .entry(norm)
-                    .and_modify(|p| *p = p.max(u_prior))
-                    .or_insert(u_prior);
-            }
-            if changed && !entry.is_empty() {
-                let z: f64 = entry.iter().map(|s| s.share).sum::<f64>().max(1e-12);
-                for s in entry.iter_mut() {
-                    s.share /= z;
-                    s.prior = s.share.max(1e-6).ln();
                 }
             }
+            for (norm, nu) in nu_map {
+                let share = nu / denom;
+                let prior = share.max(1e-6).ln();
+                new_entry.push(Syllable {
+                    labels: norm.chars().map(text::label).collect(),
+                    form: norm,
+                    prior,
+                    share,
+                });
+            }
+            new_entry.sort_by(|a, b| {
+                b.share
+                    .total_cmp(&a.share)
+                    .then_with(|| a.form.cmp(&b.form))
+            });
+            for s in &new_entry {
+                self.prior_map.insert(s.form.clone(), s.prior);
+            }
+            self.syllables.insert(plain, new_entry);
         }
         self.synced_rev = rev;
         self.synced_at = if now_t.is_finite() {
@@ -1146,6 +1245,37 @@ impl Backend {
         } else {
             f64::NEG_INFINITY
         };
+    }
+
+    fn is_attested_oov(&self, tok: &str) -> bool {
+        let w_low = text::lower(tok);
+        self.user_forms.contains(&w_low)
+            || self
+                .collocations
+                .as_ref()
+                .is_some_and(|c| c.ext_oov_nll(&w_low).is_some())
+    }
+
+    fn is_attested_plain(&self, plain_low: &str) -> bool {
+        self.user_lexicon.contains(plain_low)
+            || self
+                .collocations
+                .as_ref()
+                .is_some_and(|c| c.has_ext_plain(plain_low))
+    }
+
+    fn user_unigram_count(&self, w_low: &str) -> f64 {
+        self.user_unigrams.get(w_low).copied().unwrap_or(0.0)
+    }
+
+    fn user_plain_bigram(&self, u_plain: &str, v_plain: &str) -> f64 {
+        if self.user_plain_bigrams.is_empty() || u_plain.is_empty() || v_plain.is_empty() {
+            return 0.0;
+        }
+        self.user_plain_bigrams
+            .get(&(u_plain.to_ascii_lowercase(), v_plain.to_ascii_lowercase()))
+            .copied()
+            .unwrap_or(0.0)
     }
 
     fn count(&self, s: &str) -> u64 {
@@ -1163,7 +1293,10 @@ impl Backend {
         let unknown_logp = -4.0_f64;
         if run_len == 1 {
             return (
-                if text::vowel(seg) || self.lexicon.contains_key(seg) {
+                if text::vowel(seg)
+                    || self.lexicon.contains_key(seg)
+                    || self.is_attested_plain(seg)
+                {
                     0.0
                 } else {
                     unknown_logp
@@ -1171,8 +1304,8 @@ impl Backend {
                 1.0,
             );
         }
-        if !self.foreign_lexicon.is_empty()
-            && self.foreign_lexicon.contains(seg)
+        if ((!self.foreign_lexicon.is_empty() && self.foreign_lexicon.contains(seg))
+            || (seg.chars().count() >= 2 && self.is_attested_plain(seg)))
             && !(text::strict_vn_ascii(seg) && self.count(seg) >= 500)
         {
             return (-0.30, 0.20);
@@ -1225,6 +1358,12 @@ impl Backend {
         }
 
         let prev_len = prev_seg.chars().count();
+        if !prev_seg.is_empty()
+            && seg.bytes().all(|b| b.is_ascii_lowercase())
+            && self.user_plain_bigram(&text::strip(prev_seg), seg) >= 0.25
+        {
+            return (if text::vowel(seg) { -0.45 } else { -0.65 }, 1.0);
+        }
         if prev_len >= 2
             && self.count(prev_seg) >= 200
             && (is_run_end || next_keep <= -0.25)
@@ -1272,6 +1411,12 @@ impl Backend {
             let len = w.chars().count();
             if len == 1 {
                 let prev_w = if i > 0 { words[i - 1] } else { "" };
+                let user_bi_ok = !prev_w.is_empty()
+                    && w.bytes().all(|b| b.is_ascii_lowercase())
+                    && self.user_plain_bigram(&text::strip(prev_w), w) >= 0.25;
+                if user_bi_ok {
+                    continue;
+                }
                 let coda_break_2w = last
                     && words.len() == 2
                     && !text::vowel(w)
@@ -1292,7 +1437,7 @@ impl Backend {
                 }
                 return false;
             }
-            if self.foreign_lexicon.contains(w) {
+            if self.foreign_lexicon.contains(w) || self.is_attested_plain(w) {
                 continue;
             }
             if last && len <= 3 && !text::has_vowel(w) {
@@ -1331,12 +1476,16 @@ impl Backend {
             if w.chars().count() == 1 {
                 let is_last = idx + 1 == words.len();
                 let prev_w = if idx > 0 { words[idx - 1] } else { "" };
-                let valid_desig = prev_w.chars().count() >= 2
-                    && self.count(prev_w) >= 200
-                    && !{
-                        let joined = format!("{prev_w}{w}");
-                        text::strict_vn_ascii(&joined) && self.count(&joined) >= 500
-                    };
+                let user_bi_ok = !prev_w.is_empty()
+                    && w.bytes().all(|b| b.is_ascii_lowercase())
+                    && self.user_plain_bigram(&text::strip(prev_w), w) >= 0.25;
+                let valid_desig = user_bi_ok
+                    || (prev_w.chars().count() >= 2
+                        && self.count(prev_w) >= 200
+                        && !{
+                            let joined = format!("{prev_w}{w}");
+                            text::strict_vn_ascii(&joined) && self.count(&joined) >= 500
+                        });
                 if !text::vowel(w) && !(is_last && words.len() >= 2) && !valid_desig {
                     return false;
                 }
@@ -1366,7 +1515,7 @@ impl Backend {
         for (idx, &w) in words.iter().enumerate() {
             let is_last = idx + 1 == w_cnt;
             let w_len = w.chars().count();
-            if self.user_lexicon.contains(w) {
+            if self.is_attested_plain(w) {
                 n_vn += 1;
                 n_acc += 1;
                 c_vn += w_len;
@@ -1374,16 +1523,20 @@ impl Backend {
             }
             if w_len == 1 {
                 let prev_w = if idx > 0 { words[idx - 1] } else { "" };
+                let user_bi_ok = !prev_w.is_empty()
+                    && w.bytes().all(|b| b.is_ascii_lowercase())
+                    && self.user_plain_bigram(&text::strip(prev_w), w) >= 0.25;
                 if text::vowel(w) {
                     n_vn += 1;
                     n_acc += 1;
                     c_vn += 1;
-                } else if prev_w.chars().count() >= 2
-                    && self.count(prev_w) >= 200
-                    && !{
-                        let joined = format!("{prev_w}{w}");
-                        text::strict_vn_ascii(&joined) && self.count(&joined) >= 500
-                    }
+                } else if user_bi_ok
+                    || (prev_w.chars().count() >= 2
+                        && self.count(prev_w) >= 200
+                        && !{
+                            let joined = format!("{prev_w}{w}");
+                            text::strict_vn_ascii(&joined) && self.count(&joined) >= 500
+                        })
                 {
                     n_desig += 1;
                     n_acc += 1;
@@ -1541,17 +1694,45 @@ impl Backend {
                         let (cost, keep_scale) =
                             self.token_cost(&seg, is_end, run_len, "", next_k);
                         let span_score = keep_scale * raw_keep + cut_term + cost;
+                        let seg_plain = if s > a && !self.user_plain_bigrams.is_empty() {
+                            text::strip(&seg)
+                        } else {
+                            String::new()
+                        };
                         for prev in &dp[s] {
+                            let bi_bonus = if !seg_plain.is_empty() {
+                                let prev_start = if prev.positions.len() >= 2 {
+                                    prev.positions[prev.positions.len() - 2] + 1
+                                } else {
+                                    a
+                                };
+                                let prev_seg = text::strip(&text::lower(
+                                    &raw_chars[prev_start..s].iter().collect::<String>(),
+                                ));
+                                let c2 = self.user_plain_bigram(&prev_seg, &seg_plain);
+                                if c2 > 0.0 {
+                                    1.15 * c2.ln_1p()
+                                } else {
+                                    0.0
+                                }
+                            } else {
+                                0.0
+                            };
                             let mut positions = prev.positions.clone();
                             if j < b {
                                 positions.push(j - 1);
                             }
                             options.push(Cuts {
-                                score: prev.score + span_score,
+                                score: prev.score + span_score + bi_bonus,
                                 positions,
                             });
                         }
                     } else {
+                        let seg_plain = if !self.user_plain_bigrams.is_empty() {
+                            text::strip(&seg)
+                        } else {
+                            String::new()
+                        };
                         for prev in &dp[s] {
                             let prev_start = if prev.positions.len() >= 2 {
                                 prev.positions[prev.positions.len() - 2] + 1
@@ -1562,7 +1743,18 @@ impl Backend {
                                 text::lower(&raw_chars[prev_start..s].iter().collect::<String>());
                             let (cost, keep_scale) =
                                 self.token_cost(&seg, is_end, run_len, &prev_seg, next_k);
-                            let score = keep_scale * raw_keep + cut_term + cost;
+                            let bi_bonus = if !seg_plain.is_empty() {
+                                let c2 =
+                                    self.user_plain_bigram(&text::strip(&prev_seg), &seg_plain);
+                                if c2 > 0.0 {
+                                    1.15 * c2.ln_1p()
+                                } else {
+                                    0.0
+                                }
+                            } else {
+                                0.0
+                            };
+                            let score = keep_scale * raw_keep + cut_term + cost + bi_bonus;
                             let mut positions = prev.positions.clone();
                             if j < b {
                                 positions.push(j - 1);
@@ -1693,10 +1885,14 @@ impl Backend {
 
         // 2. Corpus-attested post-nominal designator `<stem> <d>` (standalone 2-token & multi-word tail) and repeated-stem symmetry
         let has_attested_designator = |stem_low: &str, d_low: char| -> bool {
-            if stem_low.chars().count() < 2
-                || !d_low.is_ascii_lowercase()
-                || self.count(stem_low) < 150
-            {
+            if stem_low.chars().count() < 2 || !d_low.is_ascii_lowercase() {
+                return false;
+            }
+            let ds = d_low.to_string();
+            if self.user_plain_bigram(stem_low, &ds) >= 0.25 {
+                return true;
+            }
+            if self.count(stem_low) < 150 {
                 return false;
             }
             let Some(colloc) = &self.collocations else {
@@ -1705,7 +1901,6 @@ impl Backend {
             if colloc.plain_designator_head(stem_low, 0.85).is_some() {
                 return true;
             }
-            let ds = d_low.to_string();
             colloc
                 .plain_candidates(stem_low, &ds)
                 .iter()
@@ -2000,7 +2195,81 @@ impl Backend {
         Ok(extra)
     }
 
-    fn propose_segmentations(&mut self, context: &str, raw: &str) -> Result<Vec<Scored>> {
+    fn align_pinned_segmentation(raw: &str, cand_low: &str) -> Option<String> {
+        let raw_chars: Vec<char> = raw.chars().collect();
+        let plain_words: Vec<String> = text::words(cand_low).into_iter().map(text::strip).collect();
+        if plain_words.is_empty() {
+            return None;
+        }
+        let total_plain: usize = plain_words.iter().map(|w| w.chars().count()).sum();
+        if total_plain == raw_chars.len() {
+            let mut pos = 0usize;
+            let mut pieces = Vec::with_capacity(plain_words.len());
+            for pw in &plain_words {
+                let len = pw.chars().count();
+                let seg: String = raw_chars[pos..pos + len].iter().collect();
+                if text::lower(&text::strip(&seg)) != *pw {
+                    return None;
+                }
+                pieces.push(seg);
+                pos += len;
+            }
+            return Some(pieces.join(" "));
+        }
+        let raw_plain = text::lower(&text::strip(raw));
+        if crate::history::is_geminate_elision(&raw_plain, cand_low) {
+            let mut out = plain_words.join(" ");
+            if raw_chars.first().is_some_and(|c| c.is_uppercase()) {
+                let mut cs = out.chars();
+                if let Some(first) = cs.next() {
+                    out = first.to_uppercase().collect::<String>() + cs.as_str();
+                }
+            }
+            return Some(out);
+        }
+        None
+    }
+
+    fn project_pinned_case(raw: &str, cand_low: &str) -> String {
+        let raw_chars: Vec<char> = raw.chars().collect();
+        let cand_words = text::words(cand_low);
+        if cand_words.is_empty() {
+            return String::new();
+        }
+        let total_chars: usize = cand_words.iter().map(|w| w.chars().count()).sum();
+        if total_chars == raw_chars.len() {
+            let mut pos = 0usize;
+            let mut projected = Vec::with_capacity(cand_words.len());
+            for cw in cand_words {
+                let mut w_out = String::new();
+                for cc in cw.chars() {
+                    if raw_chars[pos].is_uppercase() {
+                        w_out.extend(cc.to_uppercase());
+                    } else {
+                        w_out.push(cc);
+                    }
+                    pos += 1;
+                }
+                projected.push(w_out);
+            }
+            return projected.join(" ");
+        }
+        let joined = cand_words.join(" ");
+        if raw_chars.first().is_some_and(|c| c.is_uppercase()) {
+            let mut cs = joined.chars();
+            if let Some(first) = cs.next() {
+                return first.to_uppercase().collect::<String>() + cs.as_str();
+            }
+        }
+        joined
+    }
+
+    fn propose_segmentations(
+        &mut self,
+        context: &str,
+        raw: &str,
+        pinned: &[String],
+    ) -> Result<Vec<Scored>> {
         let items = self.raw_segmentations(context, raw, 16)?;
         if items.is_empty() {
             return Ok(vec![Scored {
@@ -2016,22 +2285,36 @@ impl Backend {
         let mut kept = vec![items[0].clone()];
         let mut seen = HashSet::new();
         seen.insert(items[0].text.clone());
+        let mut pinned_added = 0usize;
+        for p_cand in pinned {
+            if let Some(p_seg) = Self::align_pinned_segmentation(raw, p_cand) {
+                if seen.insert(p_seg.clone()) {
+                    kept.push(Scored {
+                        score: s0,
+                        text: p_seg,
+                    });
+                    pinned_added += 1;
+                }
+            }
+        }
         for item in items.iter().skip(1) {
             if (s0 - item.score) > prune_gap {
                 continue;
             }
             if self.is_code_switched_plausible(&item.text) {
-                seen.insert(item.text.clone());
-                kept.push(item.clone());
-                if kept.len() >= base_cap {
-                    break;
+                if seen.insert(item.text.clone()) {
+                    kept.push(item.clone());
+                    if kept.len() >= base_cap + pinned_added {
+                        break;
+                    }
                 }
             }
         }
+        let max_total = total_seg_cap.max(kept.len());
         for inj in self.inject_structural_segmentations(raw, &items)? {
             if seen.insert(inj.text.clone()) {
                 kept.push(inj);
-                if kept.len() >= total_seg_cap {
+                if kept.len() >= max_total {
                     break;
                 }
             }
@@ -2727,7 +3010,8 @@ impl Backend {
                     let has_desig_prev = self
                         .collocations
                         .as_ref()
-                        .is_some_and(|c| c.plain_designator_head(prev_plain, 0.85).is_some());
+                        .is_some_and(|c| c.plain_designator_head(prev_plain, 0.85).is_some())
+                        || self.user_plain_bigram(prev_plain, &p_low) >= 0.25;
                     if p_up_val >= 0.22 || has_desig_prev {
                         let best_wsc = opts.first().map_or(0.0, |x| x.score);
                         let desig_floor = best_wsc - 0.30 + 1.4 * p_up_val;
@@ -3661,7 +3945,14 @@ impl Backend {
                     ""
                 };
                 if p_last.chars().all(text::alpha) && !text::has_vowel(&p_last) {
-                    let is_orphan_stub = if p_last.chars().count() >= 2 {
+                    let prev_plain_stub = text::strip(&text::lower(prev_tok));
+                    let is_orphan_stub = if self.is_attested_oov(last)
+                        || (p_last.chars().count() == 1
+                            && !prev_plain_stub.is_empty()
+                            && self.user_plain_bigram(&prev_plain_stub, &p_last) >= 0.25)
+                    {
+                        false
+                    } else if p_last.chars().count() >= 2 {
                         !self.lm_vocab.contains_key(&text::lower(last))
                             && !self.lm_vocab.contains_key(last)
                     } else {
@@ -3729,7 +4020,11 @@ impl Backend {
                 p.extend_from_slice(&ctx_ids[ctx_ids.len() - n..]);
                 p
             };
-            let unks = cand_ids.iter().filter(|&&id| id == 1).count();
+            let unks = cand_ids
+                .iter()
+                .zip(&cand_raw_toks)
+                .filter(|(&id, tok)| id == 1 && !self.is_attested_oov(tok))
+                .count();
             let start = prefix.len() - 1;
             let mut full = prefix;
             full.extend_from_slice(&cand_ids);
@@ -3761,16 +4056,17 @@ impl Backend {
                 targets.resize(targets.len() + (tgt_width - (it.cand_ids.len() + 1)), 3_i64);
             }
             let positions: Vec<i64> = (start..start + tgt_width).map(|p| p as i64).collect();
-            let outputs = self.lm.run(ort::inputs![
-                "ids" => Tensor::from_array(([batch, seq_max], ids))?,
-                "target_positions" => Tensor::from_array(([tgt_width], positions))?,
-                "target_ids" => Tensor::from_array(([batch, tgt_width], targets))?
-            ])?;
-            let (shape, lp) = outputs["token_lp"].try_extract_tensor::<f32>()?;
-            ensure!(
-                shape.len() == 2 && shape[0] == batch as i64 && shape[1] == tgt_width as i64,
-                "unexpected LM output shape"
-            );
+            let (lp, batch_ok) = {
+                let outputs = self.lm.run(ort::inputs![
+                    "ids" => Tensor::from_array(([batch, seq_max], ids))?,
+                    "target_positions" => Tensor::from_array(([tgt_width], positions))?,
+                    "target_ids" => Tensor::from_array(([batch, tgt_width], targets))?
+                ])?;
+                let (shape, lp_ref) = outputs["token_lp"].try_extract_tensor::<f32>()?;
+                let ok = shape.len() == 2 && shape[0] == batch as i64 && shape[1] == tgt_width as i64;
+                (lp_ref.to_vec(), ok)
+            };
+            ensure!(batch_ok, "unexpected LM output shape");
             for (row_i, it) in items.iter().enumerate() {
                 let m = it.cand_ids.len();
                 let row_base = row_i * tgt_width;
@@ -3779,9 +4075,23 @@ impl Backend {
                 let mut adj: Vec<f64> = row_lps
                     .iter()
                     .zip(&it.cand_ids)
-                    .map(|(&v, &cid)| {
+                    .zip(&it.cand_raw_toks)
+                    .map(|((&v, &cid), tok)| {
                         if cid == 1 {
-                            ((v as f64) - 3.5).min(-13.5)
+                            if self.is_attested_oov(tok) {
+                                let t_low = text::lower(tok);
+                                let oov_nll = self
+                                    .collocations
+                                    .as_ref()
+                                    .and_then(|c| c.ext_oov_nll(&t_low))
+                                    .unwrap_or(12.75);
+                                let c1 = self.user_unigram_count(&t_low);
+                                let from_ext = (v as f64) - oov_nll;
+                                let from_user = -6.2 + 0.85 * c1.ln_1p();
+                                from_ext.max(from_user).min(-2.2)
+                            } else {
+                                ((v as f64) - 3.5).min(-13.5)
+                            }
                         } else {
                             v as f64
                         }
@@ -3943,6 +4253,7 @@ impl Backend {
             let is_last = idx + 1 == words.len();
             if w.chars().count() <= 1
                 || self.foreign_lexicon.contains(&p_w)
+                || (self.is_attested_oov(w) && !self.prior_map.contains_key(w))
                 || (is_last
                     && words.len() >= 2
                     && ((p_w_len <= 3 && !text::has_vowel(&p_w))
@@ -4231,6 +4542,7 @@ impl Backend {
                 kept.push(row);
             }
             if kept.len() == 1
+                && kept[0].history <= 0.25
                 && !screen.is_empty()
                 && kept[0].text.is_ascii()
                 && text::lower(&kept[0].text) == text::lower(screen.trim_matches(text::space))
@@ -4635,34 +4947,42 @@ impl Backend {
         if raw.is_empty() {
             return Ok(Vec::new());
         }
+        self.sync_user_vocab();
+        let pinned = self
+            .history
+            .as_ref()
+            .and_then(|h| h.pinned_candidates(context, &raw).ok())
+            .unwrap_or_default();
         let plain = text::strip(eff_screen);
         if plain != eff_screen
             && !eff_screen.trim_matches(text::space).contains(' ')
             && text::lower(&plain) != text::lower(&raw)
             && self.lexicon.contains_key(&text::lower(&plain))
+            && !self.is_attested_plain(&text::lower(&raw))
+            && pinned.is_empty()
         {
             return Ok(Vec::new());
         }
 
-        self.sync_user_vocab();
         let search_k = if elastic { k.max(16) } else { k };
         let (near, lm_ctx, left_clipped) = self.split_neural_context(context);
-        let segs = self.propose_segmentations(&near, &raw)?;
+        let segs = self.propose_segmentations(&near, &raw, &pinned)?;
 
         let attested = |seg_txt: &str| -> bool {
             let low = text::lower(seg_txt);
             let ws = text::words(&low);
             !ws.is_empty()
                 && ws.iter().all(|&w| {
-                    self.user_lexicon.contains(w)
+                    self.is_attested_plain(w)
                         || self.foreign_lexicon.contains(w)
                         || self.count(w) >= 50
                         || (w.chars().count() == 1 && text::vowel(w))
                 })
         };
         let exact_ok = segs.iter().any(|s| attested(&s.text));
-        let plausible_typing =
-            exact_ok || segs.iter().any(|s| self.passes_elastic_gate(&s.text));
+        let plausible_typing = exact_ok
+            || !pinned.is_empty()
+            || segs.iter().any(|s| self.passes_elastic_gate(&s.text));
         if elastic && !plausible_typing {
             return Ok(Vec::new());
         }
@@ -4861,6 +5181,66 @@ impl Backend {
             }
         }
 
+        if !pinned.is_empty() {
+            let lead_bnd = segs.first().map_or(0.0, |s| s.score);
+            for p_cand in &pinned {
+                let p_surf = Self::project_pinned_case(&raw, p_cand);
+                if p_surf.is_empty() || cand_idx.contains_key(&p_surf) {
+                    continue;
+                }
+                let p_seg = Self::align_pinned_segmentation(&raw, p_cand);
+                let (tag_lp, tag_min, bnd_lp) = if let Some((si, seg_item)) = p_seg
+                    .as_ref()
+                    .and_then(|ps| segs.iter().enumerate().find(|(_, s)| &s.text == ps))
+                {
+                    let row_lp = &rich_rows[si].lp;
+                    let max_pos = row_lp.len() / 30;
+                    let mut sum_lp = 0.0_f64;
+                    let mut min_w_lp = 0.0_f64;
+                    let mut has_w = false;
+                    let mut cur_w_lp = 0.0_f64;
+                    let mut cur_w_len = 0usize;
+                    for (ci, ch) in p_surf.chars().enumerate() {
+                        if text::alpha(ch) {
+                            cur_w_len += 1;
+                            if text::taggable(ch) && start + ci < max_pos {
+                                let v = row_lp[(start + ci) * 30 + text::label(ch)] as f64;
+                                cur_w_lp += if v.is_finite() { v.max(-12.0) } else { -6.0 };
+                            }
+                        } else if cur_w_len > 0 {
+                            sum_lp += cur_w_lp;
+                            if cur_w_len >= 2 {
+                                min_w_lp = if has_w { min_w_lp.min(cur_w_lp) } else { cur_w_lp };
+                                has_w = true;
+                            }
+                            cur_w_lp = 0.0;
+                            cur_w_len = 0;
+                        }
+                    }
+                    if cur_w_len > 0 {
+                        sum_lp += cur_w_lp;
+                        if cur_w_len >= 2 {
+                            min_w_lp = if has_w { min_w_lp.min(cur_w_lp) } else { cur_w_lp };
+                        }
+                    }
+                    (sum_lp, min_w_lp, seg_item.score)
+                } else {
+                    let nw = text::words(&p_surf).len().max(1) as f64;
+                    (-0.15 * nw, -0.15, lead_bnd - 0.5)
+                };
+                upsert(
+                    tag_lp,
+                    tag_min,
+                    p_surf,
+                    bnd_lp,
+                    true,
+                    &mut cand_texts,
+                    &mut components,
+                    &mut cand_idx,
+                );
+            }
+        }
+
         if cand_texts.is_empty() {
             return Ok(Vec::new());
         }
@@ -4885,7 +5265,9 @@ impl Backend {
                     let w_prev = text::lower(c_words[eff_nwords - 2]);
                     if p_last.chars().all(text::alpha)
                         && !text::has_vowel(&p_last)
-                        && !self.user_lexicon.contains(&p_last)
+                        && !self.is_attested_oov(&w_last)
+                        && !(p_last.chars().count() == 1
+                            && self.user_plain_bigram(&text::strip(&w_prev), &p_last) >= 0.25)
                     {
                         let is_orphan = if p_last.chars().count() >= 2 {
                             !self.lm_vocab.contains_key(&w_last)
@@ -5115,6 +5497,26 @@ impl Backend {
             None => bail!("native personal history is disabled"),
         }
     }
+
+    pub fn record_override(
+        &mut self,
+        context: &str,
+        raw: &str,
+        committed: &str,
+        rejected: Option<&str>,
+    ) -> Result<()> {
+        match &mut self.history {
+            Some(history) => history.record_override(context, raw, committed, rejected, 1.25),
+            None => bail!("native personal history is disabled"),
+        }
+    }
+
+    pub fn retract_choice(&mut self, context: &str, raw: &str, candidate: &str) -> Result<()> {
+        match &mut self.history {
+            Some(history) => history.retract_choice(context, raw, candidate),
+            None => bail!("native personal history is disabled"),
+        }
+    }
 }
 
 struct UnicodeNormStr;
@@ -5122,5 +5524,99 @@ impl UnicodeNormStr {
     fn nfc_str(s: &str) -> String {
         use unicode_normalization::UnicodeNormalization;
         s.nfc().collect()
+    }
+}
+
+#[cfg(test)]
+mod continual_pipeline_tests {
+    use super::*;
+
+    fn build_vmcl_v4(
+        vocab: &[String],
+        ext: &[(&str, u8)],
+        desig: &[(u16, u8, u8)],
+        pairs: &[(u16, u16, i16, u8, u8, u8, u8)],
+    ) -> Vec<u8> {
+        let n_vocab = 5usize + vocab.len();
+        let n_all = n_vocab + ext.len();
+        let mut sorted = pairs.to_vec();
+        sorted.sort_by_key(|p| (p.0, p.1));
+        let mut u_offsets = vec![0u32; n_all + 1];
+        let mut cur = 0usize;
+        for uid in 0..n_all {
+            u_offsets[uid] = cur as u32;
+            while cur < sorted.len() && sorted[cur].0 as usize == uid {
+                cur += 1;
+            }
+        }
+        u_offsets[n_all] = sorted.len() as u32;
+
+        let mut buf = Vec::new();
+        buf.extend_from_slice(b"VMCL");
+        buf.extend_from_slice(&4u16.to_le_bytes());
+        buf.extend_from_slice(&0u16.to_le_bytes());
+        buf.extend_from_slice(&fnv1a_vocab_hash(vocab).to_le_bytes());
+        buf.extend_from_slice(&(n_vocab as u32).to_le_bytes());
+        buf.extend_from_slice(&(desig.len() as u32).to_le_bytes());
+        buf.extend_from_slice(&0u32.to_le_bytes());
+        buf.extend_from_slice(&(sorted.len() as u32).to_le_bytes());
+        buf.extend_from_slice(&(ext.len() as u32).to_le_bytes());
+        for &(tok, q) in ext {
+            let b = tok.as_bytes();
+            buf.push(b.len() as u8);
+            buf.push(q);
+            buf.extend_from_slice(b);
+        }
+        buf.resize(buf.len() + 6 * n_vocab, 0);
+        for &(u, p, r) in desig {
+            buf.extend_from_slice(&u.to_le_bytes());
+            buf.push(p);
+            buf.push(r);
+        }
+        for off in u_offsets {
+            buf.extend_from_slice(&off.to_le_bytes());
+        }
+        for (_, v, pmi_q, cnll_q, kp_nll_q, kcnt_q, fl) in sorted {
+            buf.extend_from_slice(&v.to_le_bytes());
+            buf.extend_from_slice(&pmi_q.to_le_bytes());
+            buf.extend_from_slice(&[cnll_q, kp_nll_q, kcnt_q, fl]);
+        }
+        buf
+    }
+
+    #[test]
+    fn vmcl_v4_loads_extension_oovs_and_pairs() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("collocations.bin");
+        let vocab = vec!["đi".to_string(), "cổng".to_string(), "a".to_string()];
+        // Base IDs: 0..5 specials, 5="đi", 6="cổng", 7="a"; Extension IDs: 8="check", 9="var".
+        let raw = build_vmcl_v4(
+            &vocab,
+            &[("check", 40), ("var", 50)],
+            &[(6, 40, 128)],
+            &[(6, 7, 896, 20, 40, 80, 0), (8, 9, 1024, 18, 30, 60, 0)],
+        );
+        std::fs::write(&file, &raw).unwrap();
+
+        let colloc = Collocations::from_file(&file, &vocab).expect("valid VMCL v4 must load");
+        assert_eq!(colloc.ext_oov_nll("check"), Some(2.0));
+        assert_eq!(colloc.ext_oov_nll("var"), Some(2.5));
+        assert!(colloc.has_ext_plain("check") && colloc.has_ext_plain("var"));
+        assert_eq!(colloc.lookup("check", "var"), Some((4.0, 0.9)));
+        assert!(!colloc.prefers_upper_designator("cổng", "a"));
+
+        // Truncated or mismatched hash returns None cleanly.
+        std::fs::write(&file, &raw[..raw.len() - 2]).unwrap();
+        assert!(Collocations::from_file(&file, &vocab).is_none());
+    }
+
+    #[test]
+    fn pinned_segmentation_and_case_projection() {
+        assert_eq!(
+            Backend::align_pinned_segmentation("Conga", "cổng a").as_deref(),
+            Some("Cong a")
+        );
+        assert_eq!(Backend::project_pinned_case("Conga", "cổng a"), "Cổng a");
+        assert_eq!(Backend::project_pinned_case("conga", "cổng a"), "cổng a");
     }
 }

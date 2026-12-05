@@ -15,7 +15,8 @@ use std::sync::atomic::{AtomicIsize, AtomicU8, Ordering};
 use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use vimek_core::suggest::{
-    commit_json, elastic_chunk_json, parse_candidates, selection_choice_json, SuggestRun,
+    commit_json, elastic_chunk_json, feedback_override_json, feedback_retract_json,
+    parse_candidates, selection_choice_json, ProbeSignal, SuggestRun,
 };
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
@@ -94,9 +95,12 @@ struct Shared {
     requested_page: usize,
     displayed_page: usize,
     latest: Option<Reply>,
+    /// `(request_key, is_empty)` for the latest worker reply, used only to detect `ProbeSignal::Empty`.
+    last_probe: Option<(String, bool)>,
     ime_live_caret: Option<RECT>,
     worker: bool,
     selections: VecDeque<Selection>,
+    feedbacks: VecDeque<FeedbackJob>,
     commits: VecDeque<CommitJob>,
 }
 
@@ -105,6 +109,30 @@ struct Selection {
     raw: String,
     candidate: String,
     rejected: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum FeedbackKind {
+    Retract {
+        context: String,
+        raw: String,
+        candidate: String,
+    },
+    Override {
+        context: String,
+        raw: String,
+        committed: String,
+        rejected: Option<String>,
+        reason: String,
+    },
+}
+
+struct FeedbackJob {
+    kind: FeedbackKind,
+    focus: isize,
+    game: bool,
+    from_ime: bool,
+    exe: String,
 }
 
 struct CommitJob {
@@ -451,19 +479,25 @@ unsafe fn job_is_password(
         != crate::terminal::TerminalCheck::Echoed
 }
 
-/// Never learn committed clauses from password prompts, any terminal window, or when UIA cannot verify.
-unsafe fn commit_is_sensitive(uia: Option<&IUIAutomation>, c: &CommitJob) -> bool {
-    if !(c.from_ime && c.focus == 0) && focused_control().0 != c.focus {
+/// Never learn committed clauses or explicit overrides from password prompts, any terminal window,
+/// or when UIA cannot verify.
+unsafe fn sensitive_target(
+    uia: Option<&IUIAutomation>,
+    focus: isize,
+    from_ime: bool,
+    exe_hint: &str,
+) -> bool {
+    if !(from_ime && focus == 0) && focused_control().0 != focus {
         return true;
     }
     let Some(u) = uia else {
         return true;
     };
     let foreground = GetForegroundWindow();
-    let exe = if c.exe.is_empty() {
+    let exe = if exe_hint.is_empty() {
         crate::system::exe_of(foreground).unwrap_or_default()
     } else {
-        c.exe.clone()
+        exe_hint.to_string()
     };
     let (_, focus_class) = focused_control();
     let foreground_class = crate::terminal::window_class(foreground);
@@ -474,6 +508,10 @@ unsafe fn commit_is_sensitive(uia: Option<&IUIAutomation>, c: &CommitJob) -> boo
         return true;
     }
     crate::terminal::is_terminal_element(&exe, &focus_class, &foreground_class, &element)
+}
+
+unsafe fn commit_is_sensitive(uia: Option<&IUIAutomation>, c: &CommitJob) -> bool {
+    sensitive_target(uia, c.focus, c.from_ime, &c.exe)
 }
 
 ///The window with the keyboard focus in the foreground application, and its class name.
@@ -542,28 +580,38 @@ fn worker_loop() {
         let uia: Option<IUIAutomation> = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).ok();
         let (mu, cv) = client();
         loop {
-            let (job, selection, commit) = {
+            let (job, selection, feedback, commit) = {
                 let mut s = lock(mu);
-                while !s.stopping && s.queued.is_none() && s.selections.is_empty() && s.commits.is_empty() {
+                while !s.stopping
+                    && s.queued.is_none()
+                    && s.selections.is_empty()
+                    && s.feedbacks.is_empty()
+                    && s.commits.is_empty()
+                {
                     s = cv.wait(s).unwrap_or_else(|e| e.into_inner());
                 }
                 if s.stopping {
                     break;
                 }
                 if let Some(selection) = s.selections.pop_front() {
-                    (None, Some(selection), None)
+                    (None, Some(selection), None, None)
+                } else if let Some(feedback) = s.feedbacks.pop_front() {
+                    (None, None, Some(feedback), None)
                 } else if let Some(commit) = s.commits.pop_front() {
-                    (None, None, Some(commit))
+                    (None, None, None, Some(commit))
                 } else {
-                    (s.queued.take(), None, None)
+                    (s.queued.take(), None, None, None)
                 }
             };
-            let (port, personalize) = {
+            let (port, personalize, st_snap) = {
                 let st = state::settings();
-                (st.ai_suggest_port, st.ai_personalize)
+                let port = st.ai_suggest_port;
+                let personalize = st.ai_personalize;
+                (port, personalize, st)
             };
             if let Some(selection) = selection {
-                if !personalize {
+                let fg_exe = crate::system::exe_of(GetForegroundWindow()).unwrap_or_default();
+                if !personalize || crate::insights::excluded(&st_snap, &fg_exe) {
                     continue;
                 }
                 #[cfg(feature = "native-onnx")]
@@ -585,8 +633,83 @@ fn worker_loop() {
                 let _ = http(port, "POST", "/select", &body, Duration::from_millis(1000));
                 continue;
             }
+            if let Some(fb) = feedback {
+                let eff_exe = if fb.exe.is_empty() {
+                    crate::system::exe_of(GetForegroundWindow()).unwrap_or_default()
+                } else {
+                    fb.exe.clone()
+                };
+                if !personalize
+                    || crate::insights::excluded(&st_snap, &eff_exe)
+                    || (!fb.game && sensitive_target(uia.as_ref(), fb.focus, fb.from_ime, &eff_exe))
+                {
+                    continue;
+                }
+                match fb.kind {
+                    FeedbackKind::Retract {
+                        context,
+                        raw,
+                        candidate,
+                    } => {
+                        #[cfg(feature = "native-onnx")]
+                        if let Some(backend) = native.as_mut() {
+                            let _ = backend.retract_choice(&context, &raw, &candidate);
+                            continue;
+                        }
+                        let body = feedback_retract_json(&context, &raw, &candidate);
+                        let _ = http(
+                            port,
+                            "POST",
+                            "/feedback",
+                            &body,
+                            Duration::from_millis(1000),
+                        );
+                    }
+                    FeedbackKind::Override {
+                        context,
+                        raw,
+                        committed,
+                        rejected,
+                        reason,
+                    } => {
+                        #[cfg(feature = "native-onnx")]
+                        if let Some(backend) = native.as_mut() {
+                            let _ = backend.record_override(
+                                &context,
+                                &raw,
+                                &committed,
+                                rejected.as_deref(),
+                            );
+                            continue;
+                        }
+                        let body = feedback_override_json(
+                            &context,
+                            &raw,
+                            &committed,
+                            rejected.as_deref(),
+                            &reason,
+                        );
+                        let _ = http(
+                            port,
+                            "POST",
+                            "/feedback",
+                            &body,
+                            Duration::from_millis(1000),
+                        );
+                    }
+                }
+                continue;
+            }
             if let Some(commit) = commit {
-                if !personalize || (!commit.game && commit_is_sensitive(uia.as_ref(), &commit)) {
+                let eff_exe = if commit.exe.is_empty() {
+                    crate::system::exe_of(GetForegroundWindow()).unwrap_or_default()
+                } else {
+                    commit.exe.clone()
+                };
+                if !personalize
+                    || crate::insights::excluded(&st_snap, &eff_exe)
+                    || (!commit.game && commit_is_sensitive(uia.as_ref(), &commit))
+                {
                     continue;
                 }
                 #[cfg(feature = "native-onnx")]
@@ -662,7 +785,11 @@ fn worker_loop() {
             } else {
                 caret_rect(uia_here, dpi)
             };
-            lock(mu).latest = Some(Reply { key: job.key, windows, caret });
+            {
+                let mut s = lock(mu);
+                s.last_probe = Some((job.key.clone(), windows.is_empty()));
+                s.latest = Some(Reply { key: job.key, windows, caret });
+            }
             let window = popup();
             if !window.is_invalid() {
                 let _ = PostMessageW(Some(window), WM_SUGGEST_REPLY, WPARAM(0), LPARAM(0));
@@ -1097,11 +1224,14 @@ pub fn turn_page(run: &SuggestRun, forward: bool) -> bool {
 pub fn hide() {
     #[cfg(test)]
     TEST_SHOWN.with(|s| *s.borrow_mut() = None);
+    #[cfg(test)]
+    TEST_EMPTY.with(|s| *s.borrow_mut() = None);
     {
         let mut s = lock(&client().0);
         s.wanted.clear();
         s.displayed_key.clear();
         s.displayed.clear();
+        s.last_probe = None;
         s.requested_page = 0;
         s.displayed_page = 0;
         s.queued = None;
@@ -1132,6 +1262,8 @@ pub fn hide() {
 #[cfg(test)]
 thread_local! {
     static TEST_SHOWN: RefCell<Option<(String, Vec<String>, usize)>> = const { RefCell::new(None) };
+    static TEST_EMPTY: RefCell<Option<String>> = const { RefCell::new(None) };
+    static TEST_FEEDBACKS: RefCell<Vec<FeedbackKind>> = const { RefCell::new(Vec::new()) };
 }
 
 /// A displayed model reply without a native window or model, for hook contract tests.
@@ -1139,7 +1271,44 @@ thread_local! {
 pub(crate) fn test_show(run: &SuggestRun, candidates: &[&str]) {
     let key = run.request_key();
     lock(&client().0).wanted = key.clone();
+    TEST_EMPTY.with(|s| *s.borrow_mut() = None);
     TEST_SHOWN.with(|s| *s.borrow_mut() = Some((key, candidates.iter().map(|s| (*s).to_string()).collect(), 0)));
+}
+
+#[cfg(test)]
+pub(crate) fn test_empty(run: &SuggestRun) {
+    let key = run.request_key();
+    lock(&client().0).wanted = key.clone();
+    TEST_SHOWN.with(|s| *s.borrow_mut() = None);
+    TEST_EMPTY.with(|s| *s.borrow_mut() = Some(key));
+}
+
+#[cfg(test)]
+pub(crate) fn take_test_feedbacks() -> Vec<FeedbackKind> {
+    TEST_FEEDBACKS.with(|f| std::mem::take(&mut *f.borrow_mut()))
+}
+
+/// Latest popup or empty-miss signal for the active chunk, without blocking on the worker.
+pub fn probe_for(run: &SuggestRun) -> Option<ProbeSignal> {
+    let key = run.request_key();
+    if visible() {
+        if let Some(top) = top_for(run) {
+            return Some(ProbeSignal::Shown(top));
+        }
+    }
+    #[cfg(test)]
+    if TEST_EMPTY.with(|s| s.borrow().as_deref() == Some(key.as_str())) {
+        return Some(ProbeSignal::Empty);
+    }
+    let s = lock(&client().0);
+    if s.wanted == key {
+        if let Some((pkey, is_empty)) = &s.last_probe {
+            if pkey == &key && *is_empty {
+                return Some(ProbeSignal::Empty);
+            }
+        }
+    }
+    None
 }
 
 /// The run changed: ask for suggestions for its chunk, or hide.
@@ -1227,7 +1396,82 @@ pub fn selected_choice(run: &SuggestRun, candidate: &str, rejected: Option<Strin
     cv.notify_all();
 }
 
-/// Enqueue a finished accented Vietnamese clause for lightweight local n-gram learning.
+/// Enqueue a retraction when Backspace reaches into a just-accepted suggestion within 10s.
+pub fn retracted(
+    context: &str,
+    raw: &str,
+    candidate: &str,
+    game: bool,
+    exe: &str,
+    from_ime: bool,
+) {
+    if raw.is_empty() || candidate.is_empty() || !state::settings().ai_personalize {
+        return;
+    }
+    let kind = FeedbackKind::Retract {
+        context: context.to_string(),
+        raw: raw.to_string(),
+        candidate: candidate.to_string(),
+    };
+    #[cfg(test)]
+    TEST_FEEDBACKS.with(|f| f.borrow_mut().push(kind.clone()));
+    enqueue_feedback(kind, game, exe, from_ime);
+}
+
+/// Enqueue a manual Telex/VNI override, dismissed/empty miss, or undo-repair.
+#[allow(clippy::too_many_arguments)]
+pub fn overridden(
+    context: &str,
+    raw: &str,
+    committed: &str,
+    rejected: Option<&str>,
+    reason: &str,
+    game: bool,
+    exe: &str,
+    from_ime: bool,
+) {
+    if raw.is_empty() || committed.is_empty() || !state::settings().ai_personalize {
+        return;
+    }
+    let kind = FeedbackKind::Override {
+        context: context.to_string(),
+        raw: raw.to_string(),
+        committed: committed.to_string(),
+        rejected: rejected
+            .filter(|r| !r.is_empty() && *r != committed)
+            .map(str::to_string),
+        reason: reason.to_string(),
+    };
+    #[cfg(test)]
+    TEST_FEEDBACKS.with(|f| f.borrow_mut().push(kind.clone()));
+    enqueue_feedback(kind, game, exe, from_ime);
+}
+
+fn enqueue_feedback(kind: FeedbackKind, game: bool, exe: &str, from_ime: bool) {
+    let focus = focused_control().0;
+    let (mu, cv) = client();
+    let mut s = lock(mu);
+    if s.feedbacks.len() >= 64 {
+        s.feedbacks.pop_front();
+    }
+    s.feedbacks.push_back(FeedbackJob {
+        kind,
+        focus,
+        game,
+        from_ime,
+        exe: exe.to_string(),
+    });
+    if !s.worker {
+        s.worker = true;
+        std::thread::Builder::new()
+            .name("vimek-suggest".into())
+            .spawn(worker_loop)
+            .ok();
+    }
+    cv.notify_all();
+}
+
+/// Enqueue a finished clause for lightweight local n-gram learning.
 pub fn committed(text: &str, game: bool, exe: &str, from_ime: bool) {
     if text.trim().is_empty() || text.is_ascii() || !state::settings().ai_personalize {
         return;
