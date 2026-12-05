@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/vimek-core", "crates/vimek-desktop", "crates/vimek-insights", "crates/vimek-windows", "crates/vimek-onnx", "crates/vimek-ime-proto", "crates/vimek-ime", "crates/vimek-macos-ime", "crates/vimek-macos"]
 
 [workspace.package]
-version = "1.13.0"
+version = "1.14.0"
 edition = "2021"
 authors = ["GrazT"]
 license = "PolyForm-Noncommercial-1.0.0"

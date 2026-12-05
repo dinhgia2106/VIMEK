@@ -13,7 +13,13 @@ use vimek_onnx::{Backend, Paths};
 #[test]
 fn real_models_segment_and_mark_unspaced_input() {
     let Some(runs) = std::env::var_os("VIMEK_MODEL_RUNS").map(PathBuf::from) else { return };
-    let (boundary_dir, tagger_dir, lm_dir) = if runs.join("ds-boundary-v4").is_dir()
+    let (boundary_dir, tagger_dir, lm_dir) = if runs.join("ds-boundary-v5").is_dir()
+        && runs.join("ds-tagger-v8-sfcrf").is_dir()
+        && runs.join("ds-syllable-lm-v8").is_dir()
+        && std::env::var_os("VIMEK_LEGACY_MODELS").is_none()
+    {
+        ("ds-boundary-v5", "ds-tagger-v8-sfcrf", "ds-syllable-lm-v8")
+    } else if runs.join("ds-boundary-v4").is_dir()
         && runs.join("ds-tagger-v7-sfcrf").is_dir()
         && runs.join("ds-syllable-lm-v7").is_dir()
         && std::env::var_os("VIMEK_LEGACY_MODELS").is_none()

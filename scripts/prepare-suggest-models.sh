@@ -6,9 +6,9 @@ set -euo pipefail
 
 MODELS=""
 OUT_DIR="dist/suggest"
-BOUNDARY_MODEL="ds-boundary-v4"
-TAGGER_MODEL="ds-tagger-v7-sfcrf"
-LM_MODEL="ds-syllable-lm-v7"
+BOUNDARY_MODEL="ds-boundary-v5"
+TAGGER_MODEL="ds-tagger-v8-sfcrf"
+LM_MODEL="ds-syllable-lm-v8"
 WEIGHTS=""
 
 while [[ $# -gt 0 ]]; do

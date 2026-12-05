@@ -1,10 +1,14 @@
 VIMEK là bộ gõ tiếng Việt do GrazT phát triển, viết bằng Rust.
 
-**Bản này (1.13.0): nâng cấp bộ gợi ý AI OmniIME v7 (`suggest-models-6`) với kiến trúc `SF-CRF` cấp âm tiết và bảng kết hợp từ `VMCL v2`, giải quyết triệt để cụm đa nghĩa hai chế độ, danh từ chỉ định và gõ không cần Telex/VNI.**
+**Bản này (1.14.0): nâng cấp bộ gợi ý AI OmniIME v8 (`suggest-models-7`) với bảng thống kê đa tầng `VMCL v3`, giải mã mạng âm tiết cực đại biên + `A*` và hỗ trợ dấu câu cuối cụm cho gõ không cần Telex/VNI.**
 
-- Nâng cấp gói gợi ý AI đi kèm bản Windows `x64` (và macOS `arm64`) lên **OmniIME v7** (`suggest-models-6`: `ds-boundary-v4`, `ds-tagger-v7-sfcrf` 12 tầng kết hợp trường ngẫu nhiên song tuyến cấp âm tiết `SF-CRF` `sf_rank=16` + đầu dự đoán viết hoa danh từ chỉ định, và `ds-syllable-lm-v7` 6 tầng / `max_len=128` / 32k từ vựng kèm bảng kết hợp từ `collocations.bin` định dạng `VMCL v2`, nén lai INT8/FP16 gọn nhẹ ~85 MB) đồng bộ `1:1` trong lõi `vimek-onnx` hoàn toàn không gắn cứng danh sách từ:
-  - Giữ đầy đủ các phương án đa nghĩa mạch lạc theo cả nghĩa trang trọng lẫn đời thường (`daden` → `đã đến`, `camonvidaden` → `cảm ơn vì đã đến`, `cungco` → `củng cố`), nhận diện chính xác hậu tố chữ cái chỉ định đơn và đối xứng (`conga` → `cổng a`, `divaoconga` → `đi vào cổng a`, `congacanhcongb` → `cổng a cạnh cổng b`), đồng thời khôi phục câu dài pha tiếng Anh hoặc nuốt phụ âm đôi ở ranh giới từ (`vietiep` → `viết tiếp`, `captionayduocvietmakhongcantelexhayvni` → `caption này được viết mà không cần telex hay vni`).
-  - Đạt độ chính xác từ `97.59%` (`CER = 0.86%`, `EM@1 = 68.22%`) trên đoạn văn dài không dấu cách và `EM@1 = 83.6%` (`elastic_recall = 92.4%`) trên luồng gõ cụm thực tế, với suy luận batch đơn lần tốc độ cao trên CPU.
+- Nâng cấp gói gợi ý AI đi kèm bản Windows `x64` (và macOS `arm64`) lên **OmniIME v8** (`suggest-models-7`: `ds-boundary-v5` gỡ ràng buộc âm đầu giả `gi-` và chặn tách nhầm nguyên âm đôi, `ds-tagger-v8-sfcrf` 12 tầng kết hợp `SF-CRF` `sf_rank=16` + curriculum 5 góc nhìn cho cụm ngắn `short_span`, và `ds-syllable-lm-v8` 6 tầng / `max_len=128` / 32k từ vựng kèm bảng nhị phân `collocations.bin` thế hệ `VMCL v3` tích hợp xác suất Kneser-Ney + cân bằng đa miền `b_prior`, đóng gói INT8 ~92 MB) đồng bộ `1:1` trong lõi `vimek-onnx` hoàn toàn không gắn cứng danh sách từ:
+  - Bao phủ tự nhiên cả cụm danh/động từ cụ thể đời thường, phát ngôn ngắn kèm dấu câu cuối (`muitoi?` → `múi tỏi?`, `toichua?` → `tội chưa?`), các phương án đa nghĩa mạch lạc (`daden` → `đã đến` / `da đen`, `camonvidaden` → `cảm ơn vì đã đến` / `cảm ơn vì da đen`, `cungco` → `củng cố`), danh từ chỉ định đơn và đối xứng (`conga` → `cổng a`, `divaoconga` → `đi vào cổng a`, `congacanhcongb` → `cổng a cạnh cổng b`), cùng câu dài pha tiếng Anh hoặc nuốt phụ âm ranh giới (`vietiep` → `viết tiếp`, `captionayduocvietmakhongcantelexhayvni` → `caption này được viết mà không cần telex hay vni`).
+  - Đạt bước nhảy vọt trên tập văn bản ngoài miền `external` (`14,000` câu: `EM@1 = 68.41%`, tăng `+4.33%` so với 1.13.0; `EM@3 = 75.41%`; `word_acc = 97.84%`, `CER = 0.77%`), `EM@1 = 84.8%` (`elastic_recall = 92.4%`) trên luồng gõ cụm có ngữ cảnh, và nâng cấp học thói quen cục bộ theo tiền tố/hậu tố con.
+
+**Từ 1.13.0: kiến trúc `SF-CRF` cấp âm tiết và bảng kết hợp từ nhị phân.**
+
+- Bổ sung trường ngẫu nhiên song tuyến cấp âm tiết `SF-CRF` `sf_rank=16`, đầu dự đoán viết hoa danh từ chỉ định hậu tố và suy luận batch đơn lần trong `vimek-onnx`.
 
 **Từ 1.12.0 – 1.12.1: sửa khung đen Bảng điều khiển khi thiếu OpenGL (ưu tiên DirectX 12), giữ viết tắt có `đ` và sửa thanh địa chỉ trình duyệt.**
 

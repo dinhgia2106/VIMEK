@@ -546,16 +546,21 @@ impl History {
         Ok(learned)
     }
 
-    pub fn user_syllables(&self) -> Result<HashMap<String, Vec<(String, f64)>>> {
+    pub fn user_syllables(
+        &self,
+        allow_toneless: bool,
+    ) -> Result<HashMap<String, Vec<(String, f64)>>> {
         let t = now()?;
         let mut out: HashMap<String, Vec<(String, f64)>> = HashMap::new();
         for (word, &(cnt, upd)) in &self.unigrams {
             let c = decay(cnt, upd, t);
-            if c < 0.25 {
+            let plain = text::strip(word);
+            let has_marks = plain != *word;
+            let min_c = if has_marks { 0.25 } else { 2.0 };
+            if c < min_c || (!allow_toneless && !has_marks) {
                 continue;
             }
-            let plain = text::strip(word);
-            if plain == *word || plain.chars().count() != word.chars().count() {
+            if plain.chars().count() != word.chars().count() {
                 continue;
             }
             if plain.chars().all(|ch| ch.is_ascii_lowercase()) && is_learnable_word(word) {
@@ -565,15 +570,32 @@ impl History {
         Ok(out)
     }
 
+    pub fn user_bigrams(&self) -> Result<HashMap<(String, String), f64>> {
+        let t = now()?;
+        let mut out: HashMap<(String, String), f64> = HashMap::new();
+        for (pair, &(cnt, upd)) in &self.bigrams {
+            let c = decay(cnt, upd, t);
+            if c >= 0.25 {
+                out.insert(pair.clone(), c);
+            }
+        }
+        Ok(out)
+    }
+
     pub fn bonuses(&self, context: &str, raw: &str, candidates: &[String]) -> Result<Vec<f64>> {
         let (ctx_k, raw_k) = (text::key(context, false), text::key(raw, true));
+        let raw_k_len = raw_k.chars().count();
         let t = now()?;
         let tail2 = tail_words(&ctx_k, 2);
         let tail1 = tail_words(&ctx_k, 1);
         let mut totals = HashMap::<&str, f64>::new();
+        let mut sub_spans: Vec<(&str, &str, f64)> = Vec::new();
         for e in &self.entries {
+            let c = decay(e.count, e.updated, t);
+            if c <= 0.0 {
+                continue;
+            }
             if e.raw == raw_k {
-                let c = decay(e.count, e.updated, t);
                 let w = if e.context == ctx_k {
                     1.0
                 } else if !tail2.is_empty() && tail_words(&e.context, 2) == tail2 {
@@ -584,6 +606,14 @@ impl History {
                     0.12
                 };
                 *totals.entry(&e.candidate).or_default() += c * w;
+            } else {
+                let e_len = e.raw.chars().count();
+                if e_len >= 4
+                    && raw_k_len > e_len
+                    && (raw_k.starts_with(&e.raw) || raw_k.ends_with(&e.raw))
+                {
+                    sub_spans.push((&e.raw, &e.candidate, c));
+                }
             }
         }
         let ctx_ws = clean_words(&ctx_k);
@@ -600,6 +630,26 @@ impl History {
                 let cand_k = text::key(c, false);
                 let exact_bonus =
                     4.2 * totals.get(cand_k.as_str()).copied().unwrap_or(0.0).ln_1p();
+                let mut sub_bonus = 0.0_f64;
+                if !sub_spans.is_empty() {
+                    let denom = raw_k_len.max(1) as f64;
+                    for &(s_src, s_cand, s_cnt) in &sub_spans {
+                        let cov = (s_src.chars().count() as f64) / denom;
+                        let matched = (raw_k.starts_with(s_src)
+                            && (cand_k == s_cand
+                                || cand_k
+                                    .strip_prefix(s_cand)
+                                    .is_some_and(|rest| rest.starts_with(' '))))
+                            || (raw_k.ends_with(s_src)
+                                && (cand_k == s_cand
+                                    || cand_k
+                                        .strip_suffix(s_cand)
+                                        .is_some_and(|rest| rest.ends_with(' '))));
+                        if matched {
+                            sub_bonus = sub_bonus.max(2.2 * cov * s_cnt.ln_1p());
+                        }
+                    }
+                }
                 let ws = clean_words(&cand_k);
                 let mut tri_bonus = 0.0;
                 let mut bi_bonus = 0.0;
@@ -632,7 +682,7 @@ impl History {
                     }
                     uni_bonus /= ws.len() as f64;
                 }
-                exact_bonus + 2.4 * tri_bonus + 1.45 * bi_bonus + 0.35 * uni_bonus
+                exact_bonus + sub_bonus + 2.4 * tri_bonus + 1.45 * bi_bonus + 0.35 * uni_bonus
             })
             .collect())
     }

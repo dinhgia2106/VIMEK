@@ -5,9 +5,9 @@
 param(
     [Parameter(Mandatory)] [string]$Models,
     [string]$OutDir = 'dist/suggest',
-    [string]$BoundaryModel = 'ds-boundary-v4',
-    [string]$TaggerModel = 'ds-tagger-v7-sfcrf',
-    [string]$LmModel = 'ds-syllable-lm-v7',
+    [string]$BoundaryModel = 'ds-boundary-v5',
+    [string]$TaggerModel = 'ds-tagger-v8-sfcrf',
+    [string]$LmModel = 'ds-syllable-lm-v8',
     [string]$Weights = ''
 )
 $ErrorActionPreference = 'Stop'

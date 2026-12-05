@@ -1,4 +1,4 @@
-﻿# Builds dist/suggest: vimek-suggest.exe (PyInstaller, one folder) and its ONNX models.
+# Builds dist/suggest: vimek-suggest.exe (PyInstaller, one folder) and its ONNX models.
 # VIMEK starts it for "Gợi ý dấu bằng AI"; package-windows.ps1 puts the folder next to VIMEK64.exe.
 #
 #   ./scripts/build-suggest-server.ps1 -Virestore E:\vi-restore-llm -Models E:\vi-restore-llm\runs -Omni
@@ -18,9 +18,9 @@ param(
     [switch]$Omni,
     [switch]$LmCache,
     [switch]$Fuzzy,
-    [string]$BoundaryModel = 'ds-boundary-v4',
-    [string]$TaggerModel = 'ds-tagger-v7-sfcrf',
-    [string]$LmModel = 'ds-syllable-lm-v7',
+    [string]$BoundaryModel = 'ds-boundary-v5',
+    [string]$TaggerModel = 'ds-tagger-v8-sfcrf',
+    [string]$LmModel = 'ds-syllable-lm-v8',
     [string]$Weights,
     [switch]$Personalize
 )

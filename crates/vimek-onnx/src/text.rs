@@ -163,8 +163,31 @@ pub(crate) fn stacked(s: &str) -> bool {
 pub(crate) fn is_onset_digraph(s: &str) -> bool {
     matches!(
         s,
-        "ch" | "gh" | "gi" | "kh" | "ng" | "ngh" | "nh" | "ph" | "th" | "tr"
+        "ch" | "gh" | "kh" | "ng" | "ngh" | "nh" | "ph" | "th" | "tr"
     )
+}
+
+pub(crate) fn phonemic_skeleton(word: &str) -> String {
+    lower(word)
+        .nfd()
+        .filter(|c| !matches!(*c, '\u{0300}' | '\u{0301}' | '\u{0309}' | '\u{0303}' | '\u{0323}'))
+        .nfc()
+        .collect()
+}
+
+pub(crate) fn fnv1a_pair_hash(plain_u: &str, plain_v: &str) -> u32 {
+    let mut h = 0x811c_9dc5_u32;
+    for &b in lower(plain_u).as_bytes() {
+        h ^= b as u32;
+        h = h.wrapping_mul(0x0100_0193);
+    }
+    h ^= 0;
+    h = h.wrapping_mul(0x0100_0193);
+    for &b in lower(plain_v).as_bytes() {
+        h ^= b as u32;
+        h = h.wrapping_mul(0x0100_0193);
+    }
+    h
 }
 
 pub(crate) fn is_vn_consonant_only(s: &str) -> bool {

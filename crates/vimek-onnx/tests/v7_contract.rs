@@ -17,7 +17,7 @@ use vimek_onnx::{Backend, Paths};
 
 const AUDITED: [&str; 3] = ["src/pipeline.rs", "src/text.rs", "src/model.rs"];
 const BANNED: [&str; 10] = [
-    "cổng", "conga", "divaoconga", "thằng", "lồn", "củng", "phòng", "tòa", "windows", "camera",
+    "cổng", "conga", "divaoconga", "thằng", "l\u{1ed3}n", "củng", "phòng", "tòa", "windows", "camera",
 ];
 const ALLOWED_TOKENS: [&str; 7] = ["<pad>", "<unk>", "<bos>", "<eos>", "<num>", "<mid>", "<letter>"];
 const PHONO_HINTS: [&str; 12] = [

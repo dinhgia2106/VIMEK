@@ -125,9 +125,25 @@ impl SuggestRun {
         self.screen.is_empty()
     }
 
-    /// True while the last character belongs to a word, i.e. the user is typing a chunk.
+    /// True while the last character belongs to a word or trailing clause punctuation on an active word chunk.
     pub fn ends_in_word(&self) -> bool {
-        self.screen.len() > self.locked && self.screen.last().is_some_and(|&c| is_letter(c))
+        if self.screen.len() <= self.locked {
+            return false;
+        }
+        if self.screen.last().is_some_and(|&c| is_letter(c)) {
+            return true;
+        }
+        let start = self.window_start();
+        let win = &self.screen[start..];
+        let mut p = win.len();
+        while p > 0 && matches!(win[p - 1], '?' | '!' | '.' | ',' | ';' | ':') {
+            p -= 1;
+        }
+        let punct_len = win.len() - p;
+        p >= 2
+            && (1..=3).contains(&punct_len)
+            && is_letter(win[p - 1])
+            && win[..p].iter().all(|&c| is_letter(c) || c == ',')
     }
 
     /// First character a suggestion may change: the start of the chunk (after the last space),
@@ -416,6 +432,25 @@ mod tests {
             run.key(c);
             run.append(c);
         }
+    }
+
+    #[test]
+    fn ends_in_word_accepts_trailing_clause_punctuation_on_word_chunk() {
+        for text in ["toichua?", "muitoi?!", "toichua", "Hôm nay muitoi?"] {
+            let mut run = SuggestRun::new();
+            type_text(&mut run, text);
+            assert!(run.ends_in_word(), "{text:?} should end in a word chunk");
+        }
+        for text in [" ", "...", "a?", "", "toichua ", "?!"] {
+            let mut run = SuggestRun::new();
+            type_text(&mut run, text);
+            assert!(!run.ends_in_word(), "{text:?} should not end in a word chunk");
+        }
+        // A locked chunk never counts as an active word.
+        let mut run = SuggestRun::new();
+        type_text(&mut run, "toichua?");
+        run.lock_all();
+        assert!(!run.ends_in_word());
     }
 
     #[test]
