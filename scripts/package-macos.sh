@@ -9,7 +9,7 @@ set -euo pipefail
 
 ARCH="arm64"
 BINARY_ROOT="dist"
-VERSION="1.14.0"
+VERSION="1.15.0"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in

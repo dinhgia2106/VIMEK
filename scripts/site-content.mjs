@@ -365,7 +365,7 @@ export const SITE_CONTENT = {
       backHome: "← Trang chủ VIMEK",
       title: "Chính sách quyền riêng tư",
       subtitle:
-        "Áp dụng cho tính năng “Chia sẻ dữ liệu ẩn danh” của VIMEK cho Windows, điều khoản phiên bản 1.",
+        "Áp dụng cho tính năng “Chia sẻ dữ liệu ẩn danh” của VIMEK cho Windows, điều khoản phiên bản 2.",
       sections: [
         {
           heading: "Tóm tắt",
@@ -382,7 +382,7 @@ export const SITE_CONTENT = {
           items: [
             "<strong>Từ vựng:</strong> từ, cụm hai và ba từ liền nhau, kèm loại ứng dụng (chat, trình duyệt, văn phòng, lập trình, khác).",
             "<strong>Sửa lỗi:</strong> cặp “gõ sai → sửa thành” khi bạn xoá rồi gõ lại trong một từ.",
-            "<strong>Gợi ý AI:</strong> chuỗi bạn gõ liền không dấu (tối đa 32 chữ cái), gợi ý bạn chọn, vị trí của nó, tối đa hai từ đứng trước; số lần bạn bỏ qua gợi ý.",
+            "<strong>Gợi ý AI:</strong> chuỗi bạn gõ liền không dấu (tối đa 48 chữ cái), gợi ý bạn chọn, vị trí của nó, tối đa hai từ đứng trước; số lần bạn bỏ qua hoặc sửa lại gợi ý bằng Telex/VNI.",
             "<strong>Thói quen gõ:</strong> số từ, số phím, số lần xoá, số lần đặt dấu giữa hay cuối từ, thời gian gõ, số gợi ý đã hiện.",
             "<strong>Cài đặt gõ:</strong> kiểu gõ, bảng mã, cách đặt dấu, kiểm tra chính tả, gõ tắt Telex, gợi ý AI bật hay tắt.",
           ],
@@ -391,7 +391,7 @@ export const SITE_CONTENT = {
           heading: "Không bao giờ thu thập",
           items: [
             "Những gì gõ trong ô mật khẩu, trong trình quản lý mật khẩu, phần mềm điều khiển từ xa, màn hình đăng nhập, cửa sổ terminal và trong các ứng dụng bạn loại trừ.",
-            "Chuỗi có chữ số, <code>@</code>, địa chỉ web, hoặc dài hơn 16 ký tự (số điện thoại, email, mã OTP, mật khẩu lỡ gõ ra ngoài).",
+            "Chuỗi có chữ số, <code>@</code>, địa chỉ web, hoặc dài hơn 24 ký tự (số điện thoại, email, mã OTP, mật khẩu lỡ gõ ra ngoài).",
             "Tên ứng dụng, tiêu đề cửa sổ, địa chỉ trang web, tên máy hay tài khoản Windows.",
             "Đoạn văn liền mạch: chuỗi cụm từ bị cắt ở dấu câu, Enter, Tab, cú nhấp chuột, khi đổi cửa sổ và khi ngừng gõ quá 30 giây.",
           ],
@@ -416,7 +416,7 @@ export const SITE_CONTENT = {
           items: [
             "Dữ liệu được lưu tại Supabase (khu vực châu Á – Thái Bình Dương), chỉ người phát triển VIMEK truy cập được.",
             "Gói gắn với mã cài đặt trong <strong>180 ngày</strong>. Sau đó mối liên kết bị xoá; gói trở thành ẩn danh và được giữ lại để huấn luyện model.",
-            "Để huấn luyện, chỉ dùng những từ và cụm xuất hiện ở <strong>ít nhất 5 máy khác nhau</strong>, nên biệt danh, tên riêng hay câu chỉ một người dùng không lọt vào dữ liệu huấn luyện.",
+            "Để huấn luyện, chỉ dùng những từ và cụm xuất hiện ở <strong>ít nhất 5 máy khác nhau (độ đa dạng thực tế N_eff ≥ 3,5)</strong>, nên biệt danh, tên riêng hay câu chỉ một người dùng không lọt vào dữ liệu huấn luyện.",
             "Dữ liệu không được bán hay chia sẻ cho bên thứ ba.",
           ],
         },
@@ -815,7 +815,7 @@ export const SITE_CONTENT = {
       backHome: "← VIMEK Home",
       title: "Privacy policy",
       subtitle:
-        "Applies to VIMEK for Windows “Anonymous data sharing”, terms version 1.",
+        "Applies to VIMEK for Windows “Anonymous data sharing”, terms version 2.",
       sections: [
         {
           heading: "Summary",
@@ -832,7 +832,7 @@ export const SITE_CONTENT = {
           items: [
             "<strong>Vocabulary:</strong> single words, bigrams, and trigrams alongside broad app category (chat, browser, office, code, other).",
             "<strong>Corrections:</strong> “typed → corrected” pairs when you backspace and retype inside a word.",
-            "<strong>AI suggestions:</strong> unaccented typed chunk (up to 32 letters), chosen suggestion, rank, up to two preceding words, and dismissal counts.",
+            "<strong>AI suggestions:</strong> unaccented typed chunk (up to 48 letters), chosen suggestion, rank, up to two preceding words, dismissal counts, and explicit overrides/repairs when retyping via Telex/VNI or replacing an accepted suggestion.",
             "<strong>Typing habits:</strong> aggregate counts of words, keystrokes, backspaces, mid-word vs end-of-word tone placement, active typing seconds, and shown suggestions.",
             "<strong>Input settings:</strong> active input method, charset, tone style, spellcheck, Quick Telex, and whether AI suggestions are enabled.",
           ],
@@ -841,7 +841,7 @@ export const SITE_CONTENT = {
           heading: "Never collected",
           items: [
             "Anything typed inside password fields, password managers, remote desktop apps, Windows lock/login screens, terminal windows, or your excluded apps.",
-            "Strings containing digits, <code>@</code>, URLs, or longer than 16 characters (phone numbers, emails, OTP codes, or passwords typed outside password fields).",
+            "Strings containing digits, <code>@</code>, URLs, or longer than 24 characters (phone numbers, emails, OTP codes, or passwords typed outside password fields).",
             "Application executable names, window titles, website URLs, machine names, or Windows account names.",
             "Continuous prose: n-gram chains are broken at punctuation, Enter, Tab, mouse clicks, focus switches, and pauses over 30 seconds.",
           ],
@@ -866,7 +866,7 @@ export const SITE_CONTENT = {
           items: [
             "Data is stored in Supabase (Asia-Pacific region), accessible only to the VIMEK developer.",
             "Batches stay linked to your install ID for <strong>180 days</strong>. After that, the link is deleted and batches become anonymous training statistics.",
-            "Training only includes words and phrases seen across <strong>at least 5 distinct installations</strong>, preventing nicknames, personal names, or unique phrases from entering training data.",
+            "Training only includes words and phrases seen across <strong>at least 5 distinct installations (effective diversity N_eff ≥ 3.5)</strong>, preventing nicknames, personal names, or unique phrases from entering training data.",
             "Data is never sold or shared with third parties.",
           ],
         },

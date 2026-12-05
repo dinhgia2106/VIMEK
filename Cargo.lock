@@ -2434,7 +2434,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vimek-core"
-version = "1.14.0"
+version = "1.15.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2442,7 +2442,7 @@ dependencies = [
 
 [[package]]
 name = "vimek-desktop"
-version = "1.14.0"
+version = "1.15.0"
 dependencies = [
  "eframe",
  "egui",
@@ -2457,7 +2457,7 @@ dependencies = [
 
 [[package]]
 name = "vimek-ime"
-version = "1.14.0"
+version = "1.15.0"
 dependencies = [
  "embed-resource",
  "vimek-ime-proto",
@@ -2467,11 +2467,11 @@ dependencies = [
 
 [[package]]
 name = "vimek-ime-proto"
-version = "1.14.0"
+version = "1.15.0"
 
 [[package]]
 name = "vimek-insights"
-version = "1.14.0"
+version = "1.15.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2480,7 +2480,7 @@ dependencies = [
 
 [[package]]
 name = "vimek-macos"
-version = "1.14.0"
+version = "1.15.0"
 dependencies = [
  "cc",
  "eframe",
@@ -2500,7 +2500,7 @@ dependencies = [
 
 [[package]]
 name = "vimek-macos-ime"
-version = "1.14.0"
+version = "1.15.0"
 dependencies = [
  "libc",
  "vimek-ime-proto",
@@ -2508,7 +2508,7 @@ dependencies = [
 
 [[package]]
 name = "vimek-onnx"
-version = "1.14.0"
+version = "1.15.0"
 dependencies = [
  "anyhow",
  "ort",
@@ -2520,7 +2520,7 @@ dependencies = [
 
 [[package]]
 name = "vimek-windows"
-version = "1.14.0"
+version = "1.15.0"
 dependencies = [
  "eframe",
  "egui",

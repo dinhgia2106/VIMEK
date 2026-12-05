@@ -1,6 +1,6 @@
 # Changelog
 
-## Chưa phát hành
+## 1.15.0 (2026-12-05)
 
 - Tích hợp **Continual Evolution v2** & định dạng **`VMCL v4`** (`collocations.bin` đồng bộ với `OmniIME v8`, bảo toàn bảng xác suất Kneser-Ney / `b_prior` / `plain_hash_stats` và bổ sung ID ảo OOV `ext_vocab` mở từ vựng ngoài kho):
   - Học 1-shot và tự sửa sai cục bộ trong `vimek-core` & `vimek-onnx` (`record_override`, `retract_choice`, đồng bộ từ vựng OOV chuẩn hóa NFC qua hỗn hợp Dirichlet, tiêm ứng viên ghim trước beam mà không phá dấu câu cuối cụm).

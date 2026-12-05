@@ -1,6 +1,12 @@
 VIMEK là bộ gõ tiếng Việt do GrazT phát triển, viết bằng Rust.
 
-**Bản này (1.14.0): nâng cấp bộ gợi ý AI OmniIME v8 (`suggest-models-7`) với bảng thống kê đa tầng `VMCL v3`, giải mã mạng âm tiết cực đại biên + `A*` và hỗ trợ dấu câu cuối cụm cho gõ không cần Telex/VNI.**
+**Bản này (1.15.0): tích hợp Continual Evolution v2, định dạng bảng từ `VMCL v4`, học 1-shot và tự sửa sai cục bộ trên máy, cùng nâng cấp thống kê ẩn danh Schema 2.**
+
+- Nâng cấp lõi suy luận `vimek-onnx` hỗ trợ định dạng **`VMCL v4`** (`collocations.bin` đồng bộ hoàn toàn với `OmniIME v8` `suggest-models-7` `VMCL v3` và `v1/v2`, bảo toàn bảng xác suất Kneser-Ney / `b_prior` / `plain_hash_stats`, đồng thời mở rộng bảng ID ảo OOV `ext_vocab` để tiếp nhận từ vựng mới ngoài kho chuẩn mà không phải huấn luyện lại từ đầu).
+- Học 1-shot và tự sửa sai ngay trên máy trong `vimek-core` & `vimek-onnx` (`record_override`, `retract_choice`, đồng bộ từ vựng OOV chuẩn hóa NFC qua hỗn hợp Dirichlet, tiêm ứng viên ghim trước beam tìm kiếm mà giữ nguyên dấu câu cuối cụm).
+- Nâng cấp chia sẻ thống kê ẩn danh **Schema 2** (`TERMS_VERSION = 2` trong `vimek-insights` & `vimek-windows`), bổ sung nhóm `overrides` ghi nhận ca sửa/bỏ qua gợi ý và tiêu chí đa dạng người dùng `N_eff ≥ 3,5` chống nhiễu/sybil phía máy chủ; người dùng đã bật chia sẻ ở phiên bản trước sẽ được hỏi đồng ý lại trước khi gửi gói Schema 2.
+
+**Từ 1.14.0: bộ gợi ý AI OmniIME v8 (`suggest-models-7`) với bảng thống kê đa tầng `VMCL v3`, giải mã mạng âm tiết cực đại biên + `A*` và hỗ trợ dấu câu cuối cụm.**
 
 - Nâng cấp gói gợi ý AI đi kèm bản Windows `x64` (và macOS `arm64`) lên **OmniIME v8** (`suggest-models-7`: `ds-boundary-v5` gỡ ràng buộc âm đầu giả `gi-` và chặn tách nhầm nguyên âm đôi, `ds-tagger-v8-sfcrf` 12 tầng kết hợp `SF-CRF` `sf_rank=16` + curriculum 5 góc nhìn cho cụm ngắn `short_span`, và `ds-syllable-lm-v8` 6 tầng / `max_len=128` / 32k từ vựng kèm bảng nhị phân `collocations.bin` thế hệ `VMCL v3` tích hợp xác suất Kneser-Ney + cân bằng đa miền `b_prior`, đóng gói INT8 ~92 MB) đồng bộ `1:1` trong lõi `vimek-onnx` hoàn toàn không gắn cứng danh sách từ:
   - Bao phủ tự nhiên cả cụm danh/động từ cụ thể đời thường, phát ngôn ngắn kèm dấu câu cuối (`muitoi?` → `múi tỏi?`, `toichua?` → `tội chưa?`), các phương án đa nghĩa mạch lạc (`daden` → `đã đến` / `da đen`, `camonvidaden` → `cảm ơn vì đã đến` / `cảm ơn vì da đen`, `cungco` → `củng cố`), danh từ chỉ định đơn và đối xứng (`conga` → `cổng a`, `divaoconga` → `đi vào cổng a`, `congacanhcongb` → `cổng a cạnh cổng b`), cùng câu dài pha tiếng Anh hoặc nuốt phụ âm ranh giới (`vietiep` → `viết tiếp`, `captionayduocvietmakhongcantelexhayvni` → `caption này được viết mà không cần telex hay vni`).
