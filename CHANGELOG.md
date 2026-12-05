@@ -1,6 +1,6 @@
 # Changelog
 
-## Chưa phát hành
+## 1.12.1 (2026-12-05)
 
 - Sửa: cửa sổ Bảng điều khiển chỉ hiện một khung đen trên máy không có driver OpenGL dùng được (card màn hình chưa cài driver, máy ảo, Remote Desktop). Cửa sổ giờ vẽ bằng DirectX 12 (tự dùng bộ vẽ phần mềm của Windows khi không có GPU), lùi về OpenGL nếu DirectX 12 không chạy, và báo lỗi bằng hộp thoại thay vì thoát im lặng khi cả hai đều không được.
 
