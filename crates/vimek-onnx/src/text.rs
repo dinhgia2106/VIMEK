@@ -189,29 +189,80 @@ pub(crate) fn single_vowel_cluster(s: &str) -> bool {
     runs == 1
 }
 
+#[allow(dead_code)]
 pub(crate) fn tokenize(s: &str) -> Vec<String> {
-    let s: Vec<char> = lower(&s.nfc().collect::<String>()).chars().collect();
+    tokenize_opts(s, false)
+}
+
+pub(crate) fn tokenize_opts(s: &str, preserve_upper_az: bool) -> Vec<String> {
+    let norm: String = s.nfc().collect();
+    if !preserve_upper_az {
+        let s: Vec<char> = lower(&norm).chars().collect();
+        let (mut out, mut i) = (Vec::new(), 0);
+        while i < s.len() {
+            if decimal(s[i]) {
+                while i < s.len() && decimal(s[i]) {
+                    i += 1;
+                }
+                out.push("<num>".to_string());
+            } else if alnum(s[i]) {
+                let start = i;
+                i += 1;
+                while i < s.len() && alnum(s[i]) && !decimal(s[i]) {
+                    i += 1;
+                }
+                out.push(if digit(s[start]) {
+                    "<num>".to_string()
+                } else {
+                    s[start..i].iter().collect()
+                });
+            } else {
+                if !space(s[i]) && s[i] != '_' {
+                    out.push(s[i].to_string());
+                }
+                i += 1;
+            }
+        }
+        return out;
+    }
+
+    let s: Vec<char> = norm.chars().collect();
     let (mut out, mut i) = (Vec::new(), 0);
+    let mut prev_multi_alpha = false;
     while i < s.len() {
         if decimal(s[i]) {
             while i < s.len() && decimal(s[i]) {
                 i += 1;
             }
             out.push("<num>".to_string());
+            prev_multi_alpha = false;
         } else if alnum(s[i]) {
             let start = i;
             i += 1;
             while i < s.len() && alnum(s[i]) && !decimal(s[i]) {
                 i += 1;
             }
-            out.push(if digit(s[start]) {
-                "<num>".to_string()
+            if digit(s[start]) {
+                out.push("<num>".to_string());
+                prev_multi_alpha = false;
+            } else if i - start == 1 && s[start].is_ascii_alphabetic() {
+                let ch = s[start];
+                if ch.is_ascii_uppercase() && prev_multi_alpha {
+                    out.push(ch.to_string());
+                } else {
+                    out.push(ch.to_ascii_lowercase().to_string());
+                }
+                prev_multi_alpha = false;
             } else {
-                s[start..i].iter().collect()
-            });
+                let raw_tok: String = s[start..i].iter().collect();
+                let low = lower(&raw_tok);
+                prev_multi_alpha = low.chars().count() >= 2 && low.chars().all(alpha);
+                out.push(low);
+            }
         } else {
             if !space(s[i]) && s[i] != '_' {
-                out.push(s[i].to_string());
+                out.push(lower(&s[i].to_string()));
+                prev_multi_alpha = false;
             }
             i += 1;
         }

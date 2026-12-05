@@ -1,9 +1,14 @@
 VIMEK là bộ gõ tiếng Việt do GrazT phát triển, viết bằng Rust.
 
-**Bản này (1.12.0): nâng cấp bộ gợi ý AI OmniIME v6 (`suggest-models-5`) nhanh hơn, thông minh hơn, không hardcode và sửa lỗi chính tả viết tắt / thanh địa chỉ trình duyệt.**
+**Bản này (1.13.0): nâng cấp bộ gợi ý AI OmniIME v7 (`suggest-models-6`) với kiến trúc `SF-CRF` cấp âm tiết và bảng kết hợp từ `VMCL v2`, giải quyết triệt để cụm đa nghĩa hai chế độ, danh từ chỉ định và gõ không cần Telex/VNI.**
 
-- Nâng cấp gói gợi ý AI đi kèm bản Windows `x64` (và macOS `arm64`) lên **OmniIME v6** (`suggest-models-5`: `ds-boundary-v3`, `ds-tagger-v3-crf` 12 tầng CRF và `ds-syllable-lm-v6` 5 tầng / 32k từ vựng chưng cất tri thức kèm bảng kết hợp từ `collocations.bin` từ toàn bộ kho dữ liệu, nén lai INT8/FP16 còn ~83 MB) cùng lõi `vimek-onnx` thuần mô hình thống kê/âm vị học không gắn cứng danh sách từ:
-  - Gợi ý chính xác các từ ghép gắn kết (`cungco` → `củng cố`, `phapphong` → `phấp phỏng`), cấu trúc nhãn đối xứng tổng quát trên mọi danh từ (`congacanhcongb` → `cổng a cạnh cổng b`), câu dài pha tiếng Anh bị nuốt phụ âm ranh giới (`captionayduocvietmakhongcantelexhayvni` → `caption này được viết mà không cần telex hay vni`), từ lóng/khẩu ngữ không kiểm duyệt, phương ngữ (`zậy`, `trển`, `bển`), vần `qu + y` (`quỳnh`, `quýt`) và chữ viết tắt (`đc`, `đm`, `sđt`), với độ trễ trung vị ~11–15 ms trên CPU.
+- Nâng cấp gói gợi ý AI đi kèm bản Windows `x64` (và macOS `arm64`) lên **OmniIME v7** (`suggest-models-6`: `ds-boundary-v4`, `ds-tagger-v7-sfcrf` 12 tầng kết hợp trường ngẫu nhiên song tuyến cấp âm tiết `SF-CRF` `sf_rank=16` + đầu dự đoán viết hoa danh từ chỉ định, và `ds-syllable-lm-v7` 6 tầng / `max_len=128` / 32k từ vựng kèm bảng kết hợp từ `collocations.bin` định dạng `VMCL v2`, nén lai INT8/FP16 gọn nhẹ ~85 MB) đồng bộ `1:1` trong lõi `vimek-onnx` hoàn toàn không gắn cứng danh sách từ:
+  - Giữ đầy đủ các phương án đa nghĩa mạch lạc theo cả nghĩa trang trọng lẫn đời thường (`daden` → `đã đến` / `da đen`, `camonvidaden` → `cảm ơn vì đã đến` / `cảm ơn vì da đen`, `thanglon` / `chucmungthanglon` → `thằng lồn` / `chúc mừng thằng lồn`, `cungco` → `củng cố`), nhận diện chính xác hậu tố chữ cái chỉ định đơn và đối xứng (`conga` → `cổng a`, `divaoconga` → `đi vào cổng a`, `congacanhcongb` → `cổng a cạnh cổng b`), đồng thời khôi phục câu dài pha tiếng Anh hoặc nuốt phụ âm đôi ở ranh giới từ (`vietiep` → `viết tiếp`, `captionayduocvietmakhongcantelexhayvni` → `caption này được viết mà không cần telex hay vni`).
+  - Đạt độ chính xác từ `97.59%` (`CER = 0.86%`, `EM@1 = 68.22%`) trên đoạn văn dài không dấu cách và `EM@1 = 83.6%` (`elastic_recall = 92.4%`) trên luồng gõ cụm thực tế, với suy luận batch đơn lần tốc độ cao trên CPU.
+
+**Từ 1.12.0 – 1.12.1: sửa khung đen Bảng điều khiển khi thiếu OpenGL (ưu tiên DirectX 12), giữ viết tắt có `đ` và sửa thanh địa chỉ trình duyệt.**
+
+- Bảng điều khiển trên Windows giờ ưu tiên vẽ bằng DirectX 12 (tự dùng bộ vẽ phần mềm WARP trên máy ảo/Remote Desktop hoặc máy thiếu driver GPU) và lùi về OpenGL khi cần.
 - Sửa lỗi giữ nguyên chữ viết tắt phụ âm có `đ` (`ddc` → `đc`, `ddk` → `đk`, `ddt` → `đt`, `dds` → `đs`) khi bật kiểm tra chính tả và xử lý triệt để hiện tượng lặp chữ trên thanh địa chỉ trình duyệt khi vừa chuyển tiêu điểm.
 
 **Từ 1.11.0: bổ sung mã nguồn đầy đủ cho macOS và tách lớp giao diện/cài đặt dùng chung (`vimek-desktop`).**

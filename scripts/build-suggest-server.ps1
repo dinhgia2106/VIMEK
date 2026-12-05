@@ -1,10 +1,10 @@
-# Builds dist/suggest: vimek-suggest.exe (PyInstaller, one folder) and its ONNX models.
+﻿# Builds dist/suggest: vimek-suggest.exe (PyInstaller, one folder) and its ONNX models.
 # VIMEK starts it for "Gợi ý dấu bằng AI"; package-windows.ps1 puts the folder next to VIMEK64.exe.
 #
 #   ./scripts/build-suggest-server.ps1 -Virestore E:\vi-restore-llm -Models E:\vi-restore-llm\runs -Omni
 #
 # -Virestore: a vi-restore-llm checkout (its src/virestore is bundled).
-# -Models: with -Omni, a folder holding ds-boundary-v3, ds-tagger-v3-crf and ds-syllable-lm-v6
+# -Models: with -Omni, a folder holding ds-boundary-v4, ds-tagger-v7-sfcrf and ds-syllable-lm-v7
 #   (without -Omni, the legacy ds-tagger-prefix and ds-boundary-large-span bundle).
 #   (python -m virestore.export_onnx --boundary ... --quantize ...).
 # Only numpy and onnxruntime are installed in the build venv, so PyTorch is never bundled.
@@ -18,9 +18,9 @@ param(
     [switch]$Omni,
     [switch]$LmCache,
     [switch]$Fuzzy,
-    [string]$BoundaryModel = 'ds-boundary-v3',
-    [string]$TaggerModel = 'ds-tagger-v3-crf',
-    [string]$LmModel = 'ds-syllable-lm-v6',
+    [string]$BoundaryModel = 'ds-boundary-v4',
+    [string]$TaggerModel = 'ds-tagger-v7-sfcrf',
+    [string]$LmModel = 'ds-syllable-lm-v7',
     [string]$Weights,
     [switch]$Personalize
 )

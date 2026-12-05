@@ -6,9 +6,9 @@ set -euo pipefail
 
 MODELS=""
 OUT_DIR="dist/suggest"
-BOUNDARY_MODEL="ds-boundary-v3"
-TAGGER_MODEL="ds-tagger-v3-crf"
-LM_MODEL="ds-syllable-lm-v6"
+BOUNDARY_MODEL="ds-boundary-v4"
+TAGGER_MODEL="ds-tagger-v7-sfcrf"
+LM_MODEL="ds-syllable-lm-v7"
 WEIGHTS=""
 
 while [[ $# -gt 0 ]]; do
@@ -84,6 +84,8 @@ if [[ -n "$WEIGHTS" ]]; then
     exit 1
   fi
   cp "$WEIGHTS" "$OUT_FULL/models/weights.json"
+elif [[ -f "$MODELS_FULL/weights.json" ]]; then
+  cp "$MODELS_FULL/weights.json" "$OUT_FULL/models/weights.json"
 fi
 
 mkdir -p "$OUT_FULL/licenses"

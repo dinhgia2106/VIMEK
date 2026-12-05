@@ -25,6 +25,11 @@ fn fnv1a_vocab_hash(tokens: &[String]) -> u32 {
 
 struct Collocations {
     pairs: HashMap<(String, String), (f64, f64)>,
+    cased_pairs: HashMap<(String, String), (f64, f64)>,
+    pair_key_stats: HashMap<(String, String), (f64, f64)>,
+    plain_key_counts: HashMap<(String, String), f64>,
+    desig_heads: HashMap<String, (f64, f64)>,
+    desig_plains: HashMap<String, (String, f64)>,
     by_plain: HashMap<(String, String), Vec<(String, String, f64, f64)>>,
 }
 
@@ -35,12 +40,9 @@ impl Collocations {
             return None;
         }
         let ver = u16::from_le_bytes([raw[4], raw[5]]);
+        let meta_u16 = u16::from_le_bytes([raw[6], raw[7]]) as usize;
         let v_hash = u32::from_le_bytes([raw[8], raw[9], raw[10], raw[11]]);
-        if ver != 1 || v_hash != fnv1a_vocab_hash(vocab_tokens) {
-            return None;
-        }
-        let body = &raw[12..];
-        if body.len() % 6 != 0 {
+        if v_hash != fnv1a_vocab_hash(vocab_tokens) {
             return None;
         }
         let specials = ["<pad>", "<unk>", "<bos>", "<eos>", "<num>"];
@@ -48,24 +50,141 @@ impl Collocations {
         id_to_tok.extend(vocab_tokens.iter().cloned());
         let n_vocab = id_to_tok.len();
 
-        let mut pairs = HashMap::with_capacity(body.len() / 6);
-        let mut ordered_keys: Vec<(String, String)> = Vec::with_capacity(body.len() / 6);
-        for chunk in body.chunks_exact(6) {
-            let u_id = u16::from_le_bytes([chunk[0], chunk[1]]) as usize;
-            let v_id = u16::from_le_bytes([chunk[2], chunk[3]]) as usize;
-            if u_id < n_vocab && v_id < n_vocab {
-                let key = (id_to_tok[u_id].clone(), id_to_tok[v_id].clone());
-                let pmi = chunk[4] as f64 / 20.0;
-                let cnll = chunk[5] as f64 / 20.0;
-                if !pairs.contains_key(&key) {
-                    ordered_keys.push(key.clone());
+        let mut cased_pairs: HashMap<(String, String), (f64, f64)> = HashMap::new();
+        let mut ordered_cased: Vec<(String, String)> = Vec::new();
+        let mut raw_key_stats: Vec<(String, String, f64, f64)> = Vec::new();
+        let mut desig_heads: HashMap<String, (f64, f64)> = HashMap::new();
+
+        if ver == 1 {
+            let body = &raw[12..];
+            if body.len() % 6 != 0 {
+                return None;
+            }
+            cased_pairs.reserve(body.len() / 6);
+            ordered_cased.reserve(body.len() / 6);
+            for chunk in body.chunks_exact(6) {
+                let u_id = u16::from_le_bytes([chunk[0], chunk[1]]) as usize;
+                let v_id = u16::from_le_bytes([chunk[2], chunk[3]]) as usize;
+                if u_id < n_vocab && v_id < n_vocab {
+                    let key = (id_to_tok[u_id].clone(), id_to_tok[v_id].clone());
+                    let pmi = chunk[4] as f64 / 20.0;
+                    let cnll = chunk[5] as f64 / 20.0;
+                    if !cased_pairs.contains_key(&key) {
+                        ordered_cased.push(key.clone());
+                    }
+                    cased_pairs.insert(key, (pmi, cnll));
                 }
-                pairs.insert(key, (pmi, cnll));
+            }
+        } else if ver == 2 {
+            if raw.len() < 16 {
+                return None;
+            }
+            let n_desig = meta_u16;
+            let n_pairs = u32::from_le_bytes([raw[12], raw[13], raw[14], raw[15]]) as usize;
+            let expected = 16usize
+                .checked_add(n_desig.checked_mul(4)?)?
+                .checked_add(n_pairs.checked_mul(8)?)?;
+            if raw.len() != expected {
+                return None;
+            }
+            let mut off = 16usize;
+            for _ in 0..n_desig {
+                let u_id = u16::from_le_bytes([raw[off], raw[off + 1]]) as usize;
+                let d_pmi = raw[off + 2] as f64 / 20.0;
+                let d_rate = raw[off + 3] as f64 / 255.0;
+                off += 4;
+                if u_id < n_vocab {
+                    desig_heads.insert(text::lower(&id_to_tok[u_id]), (d_pmi, d_rate));
+                }
+            }
+            cased_pairs.reserve(n_pairs);
+            ordered_cased.reserve(n_pairs);
+            raw_key_stats.reserve(n_pairs);
+            for chunk in raw[off..].chunks_exact(8) {
+                let u_id = u16::from_le_bytes([chunk[0], chunk[1]]) as usize;
+                let v_id = u16::from_le_bytes([chunk[2], chunk[3]]) as usize;
+                if u_id < n_vocab && v_id < n_vocab {
+                    let ut = id_to_tok[u_id].clone();
+                    let vt = id_to_tok[v_id].clone();
+                    let pmi = chunk[4] as f64 / 20.0;
+                    let cnll = chunk[5] as f64 / 20.0;
+                    let kp_prob = (-(chunk[6] as f64 / 20.0)).exp();
+                    let k_cnt = ((chunk[7] as f64 / 20.0).exp() - 1.0).max(0.0);
+                    let key = (ut.clone(), vt.clone());
+                    if !cased_pairs.contains_key(&key) {
+                        ordered_cased.push(key.clone());
+                    }
+                    cased_pairs.insert(key, (pmi, cnll));
+                    raw_key_stats.push((ut, vt, kp_prob, k_cnt));
+                }
+            }
+        } else {
+            return None;
+        }
+
+        let mut pairs: HashMap<(String, String), (f64, f64)> =
+            HashMap::with_capacity(cased_pairs.len());
+        let mut ordered_lower: Vec<(String, String)> = Vec::with_capacity(cased_pairs.len());
+        for (u, v) in ordered_cased {
+            if let Some(&(pmi, cnll)) = cased_pairs.get(&(u.clone(), v.clone())) {
+                let ul = text::lower(&u);
+                let vl = text::lower(&v);
+                let lkey = (ul, vl);
+                match pairs.get(&lkey).copied() {
+                    None => {
+                        ordered_lower.push(lkey.clone());
+                        pairs.insert(lkey, (pmi, cnll));
+                    }
+                    Some((p_old, c_old)) => {
+                        if (pmi - 0.5 * cnll) > (p_old - 0.5 * c_old) {
+                            pairs.insert(lkey, (pmi, cnll));
+                        }
+                    }
+                }
             }
         }
+
+        let mut pair_key_stats: HashMap<(String, String), (f64, f64)> =
+            HashMap::with_capacity(raw_key_stats.len());
+        let mut plain_key_counts: HashMap<(String, String), f64> = HashMap::new();
+        for (u, v, kp_prob, k_cnt) in raw_key_stats {
+            let ul = text::lower(&u);
+            let vl = text::lower(&v);
+            let lkey = (ul.clone(), vl.clone());
+            if pair_key_stats
+                .get(&lkey)
+                .is_none_or(|&(old_kp, _)| kp_prob > old_kp)
+            {
+                pair_key_stats.insert(lkey, (kp_prob, k_cnt));
+            }
+            let pk = (text::strip(&ul), text::strip(&vl));
+            if k_cnt > plain_key_counts.get(&pk).copied().unwrap_or(0.0) {
+                plain_key_counts.insert(pk, k_cnt);
+            }
+        }
+
+        let mut desig_plains: HashMap<String, (String, f64)> = HashMap::new();
+        let mut best_desig_key: HashMap<String, (f64, f64)> = HashMap::new();
+        let mut dh_keys: Vec<&String> = desig_heads.keys().collect();
+        dh_keys.sort();
+        for w_low in dh_keys {
+            let (d_pmi, d_rate) = desig_heads[w_low];
+            let pw = text::strip(w_low);
+            let better = best_desig_key.get(&pw).is_none_or(|&(old_pmi, old_rate)| {
+                d_pmi
+                    .total_cmp(&old_pmi)
+                    .then_with(|| d_rate.total_cmp(&old_rate))
+                    .is_gt()
+            });
+            if better {
+                best_desig_key.insert(pw.clone(), (d_pmi, d_rate));
+                desig_plains.insert(pw, (w_low.clone(), d_pmi));
+            }
+        }
+
         let mut by_plain: HashMap<(String, String), Vec<(String, String, f64, f64)>> =
             HashMap::new();
-        for (u, v) in ordered_keys {
+        for (u, v) in ordered_lower {
             if let Some(&(pmi, cnll)) = pairs.get(&(u.clone(), v.clone())) {
                 let pu = text::strip(&u);
                 let pv = text::strip(&v);
@@ -77,15 +196,67 @@ impl Collocations {
         }
         for rows in by_plain.values_mut() {
             rows.sort_by(|a, b| (b.2 - 0.5 * b.3).total_cmp(&(a.2 - 0.5 * a.3)));
-            rows.truncate(6);
+            rows.truncate(8);
         }
-        Some(Self { pairs, by_plain })
+        Some(Self {
+            pairs,
+            cased_pairs,
+            pair_key_stats,
+            plain_key_counts,
+            desig_heads,
+            desig_plains,
+            by_plain,
+        })
     }
 
     fn lookup(&self, u: &str, v: &str) -> Option<(f64, f64)> {
         self.pairs
             .get(&(text::lower(u), text::lower(v)))
             .copied()
+    }
+
+    fn lookup_key_stats(&self, u: &str, v: &str) -> Option<(f64, f64)> {
+        self.pair_key_stats
+            .get(&(text::lower(u), text::lower(v)))
+            .copied()
+    }
+
+    fn plain_pair_count(&self, pu: &str, pv: &str) -> f64 {
+        self.plain_key_counts
+            .get(&(pu.to_ascii_lowercase(), pv.to_ascii_lowercase()))
+            .copied()
+            .unwrap_or(0.0)
+    }
+
+    fn has_designator_head(&self, word: &str, min_pmi: f64) -> bool {
+        self.desig_heads
+            .get(&text::lower(word))
+            .is_some_and(|&(d_pmi, _)| d_pmi >= min_pmi)
+    }
+
+    fn plain_designator_head(&self, plain_stem: &str, min_pmi: f64) -> Option<(&str, f64)> {
+        self.desig_plains
+            .get(&plain_stem.to_ascii_lowercase())
+            .and_then(|(w, d_pmi)| (*d_pmi >= min_pmi).then_some((w.as_str(), *d_pmi)))
+    }
+
+    fn prefers_upper_designator(&self, prev_word: &str, letter_low: &str) -> bool {
+        let pl = text::lower(prev_word);
+        let up_l = letter_low.to_ascii_uppercase();
+        let lo_c = self.cased_pairs.get(&(pl.clone(), letter_low.to_string()));
+        let up_c = self.cased_pairs.get(&(pl.clone(), up_l));
+        if let Some(&(up_pmi, _)) = up_c {
+            if lo_c.is_none_or(|&(lo_pmi, _)| up_pmi >= lo_pmi - 0.5) {
+                return true;
+            }
+        }
+        if lo_c.is_some_and(|&(lo_pmi, _)| lo_pmi >= 2.2) {
+            return false;
+        }
+        if self.has_designator_head(&pl, 0.85) {
+            return true;
+        }
+        false
     }
 
     fn plain_candidates(&self, pu: &str, pv: &str) -> &[(String, String, f64, f64)] {
@@ -174,6 +345,17 @@ struct RichCand {
     unk: usize,
     history: f64,
     exact_ok: bool,
+    bi_stats: Option<Vec<(f64, f64, f64, bool)>>,
+    has_desig_pair: bool,
+    cohesive_alt: bool,
+}
+
+#[derive(Clone)]
+struct TagRichRow {
+    lp: Vec<f32>,
+    g_u: Option<Vec<f32>>,
+    g_v: Option<Vec<f32>>,
+    p_up: Option<Vec<f32>>,
 }
 
 fn best(items: &mut Vec<Scored>, n: usize, lexical: bool) {
@@ -214,10 +396,18 @@ pub struct Backend {
     boundary: CharGraph,
     tagger: CharGraph,
     transitions: Option<[[f32; 30]; 30]>,
+    sf_rank: usize,
+    upper_head: bool,
+    batch_infer: bool,
+    tag_out_dim: usize,
+    sf_u: Option<Vec<Vec<f32>>>,
+    sf_v: Option<Vec<Vec<f32>>>,
+    sf_scale: f64,
     lm: Session,
     lm_vocab: HashMap<String, i64>,
     lm_max_len: usize,
     lm_mid_id: i64,
+    lm_preserve_upper_az: bool,
     collocations: Option<Collocations>,
     lexicon: HashMap<String, u64>,
     vn_non_strict: HashSet<String>,
@@ -232,6 +422,7 @@ pub struct Backend {
     synced_at: f64,
     weights: [f64; 4],
     reranker: [f64; 4],
+    reranker_epmi: f64,
     reranker_enabled: bool,
     history: Option<History>,
 }
@@ -257,6 +448,7 @@ impl Backend {
         }
         let mut weights = [1.0, 0.50, 0.25, 1.8];
         let mut reranker = DEFAULT_RERANKER;
+        let mut reranker_epmi = 0.35_f64;
         let mut reranker_enabled = true;
         if let Some(path) = &paths.weights {
             let data = model::json(path)?;
@@ -292,6 +484,13 @@ impl Backend {
                             ensure!(val.is_finite(), "reranker.{key} must be finite");
                             rr[idx] = val;
                         }
+                    }
+                    if let Some(v_epmi) = rr_obj.get("epmi") {
+                        let val = v_epmi
+                            .as_f64()
+                            .context("reranker.epmi must be numeric")?;
+                        ensure!(val.is_finite(), "reranker.epmi must be finite");
+                        reranker_epmi = val;
                     }
                     reranker = rr;
                 }
@@ -366,6 +565,67 @@ impl Backend {
         } else {
             None
         };
+        let tag_m_cfg = &tagger_cfg["model"];
+        let sf_rank = tag_m_cfg
+            .get("sf_rank")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(0) as usize;
+        let upper_head = tag_m_cfg
+            .get("upper_head")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        let batch_infer = tag_m_cfg
+            .get("batch_infer")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
+            || sf_rank > 0;
+        let tag_out_dim = 30 + 2 * sf_rank + usize::from(upper_head);
+
+        let parse_sf_mat = |field: &str| -> Result<Option<Vec<Vec<f32>>>> {
+            if sf_rank == 0 {
+                return Ok(None);
+            }
+            let Some(rows) = tagger_cfg.get(field).and_then(|v| v.as_array()) else {
+                return Ok(None);
+            };
+            ensure!(rows.len() == 30, "tagger {field} must have 30 rows");
+            let mut mat = Vec::with_capacity(30);
+            for row in rows {
+                let arr = row
+                    .as_array()
+                    .with_context(|| format!("{field} row must be an array"))?;
+                ensure!(
+                    arr.len() == sf_rank,
+                    "{field} row must match sf_rank ({sf_rank})"
+                );
+                let mut vec_r = Vec::with_capacity(sf_rank);
+                for v in arr {
+                    let val = v
+                        .as_f64()
+                        .with_context(|| format!("{field} entry must be numeric"))?;
+                    let val32 = val as f32;
+                    ensure!(
+                        val.is_finite() && val32.is_finite(),
+                        "{field} entry must be finite f32"
+                    );
+                    vec_r.push(val32);
+                }
+                mat.push(vec_r);
+            }
+            Ok(Some(mat))
+        };
+        let sf_u = parse_sf_mat("sf_u")?;
+        let sf_v = parse_sf_mat("sf_v")?;
+        let sf_scale = if sf_rank > 0 {
+            let s = tagger_cfg
+                .get("sf_scale")
+                .and_then(|v| v.as_f64())
+                .unwrap_or(0.0);
+            ensure!(s.is_finite(), "sf_scale must be finite");
+            s
+        } else {
+            0.0
+        };
 
         let lm = model::session(&paths.lm.join("lm.int8.onnx"), paths.threads)?;
         let mut inputs = lm.inputs().iter().map(|i| i.name()).collect::<Vec<_>>();
@@ -382,6 +642,11 @@ impl Backend {
             .as_u64()
             .context("missing LM max_len")? as usize;
         ensure!(lm_max_len >= 2, "LM max_len must be at least two");
+        let lm_preserve_upper_az = lm_cfg
+            .get("data")
+            .and_then(|d| d.get("preserve_upper_az"))
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
         let mut lm_vocab = HashMap::new();
         for (i, tok) in ["<pad>", "<unk>", "<bos>", "<eos>", "<num>"]
             .into_iter()
@@ -529,10 +794,18 @@ impl Backend {
             boundary,
             tagger,
             transitions,
+            sf_rank,
+            upper_head,
+            batch_infer,
+            tag_out_dim,
+            sf_u,
+            sf_v,
+            sf_scale,
             lm,
             lm_vocab,
             lm_max_len,
             lm_mid_id,
+            lm_preserve_upper_az,
             collocations,
             lexicon,
             vn_non_strict,
@@ -547,6 +820,7 @@ impl Backend {
             synced_at: f64::NEG_INFINITY,
             weights,
             reranker,
+            reranker_epmi,
             reranker_enabled,
             history: paths.history.map(History::load).transpose()?,
         })
@@ -1157,27 +1431,105 @@ impl Backend {
             }
         }
 
-        // 2. Corpus-collocation 2-token `<stem> <d>` and vocabulary-agnostic repeated-stem parallel symmetry
+        // 2. Corpus-attested post-nominal designator `<stem> <d>` (standalone 2-token & multi-word tail) and repeated-stem symmetry
+        let has_attested_designator = |stem_low: &str, d_low: char| -> bool {
+            if stem_low.chars().count() < 2
+                || !d_low.is_ascii_lowercase()
+                || self.count(stem_low) < 150
+            {
+                return false;
+            }
+            let Some(colloc) = &self.collocations else {
+                return false;
+            };
+            if colloc.plain_designator_head(stem_low, 0.85).is_some() {
+                return true;
+            }
+            let ds = d_low.to_string();
+            colloc
+                .plain_candidates(stem_low, &ds)
+                .iter()
+                .any(|(_, _, pmi_v, _)| *pmi_v >= 2.5)
+        };
+
         let n_chars = raw_chars.len();
         if n_chars >= 3 {
             let stem_2: String = raw_low_chars[..n_chars - 1].iter().collect();
             let d_ch = raw_low_chars[n_chars - 1];
-            if (n_chars - 1) >= 2
-                && d_ch.is_ascii_lowercase()
-                && self.count(&stem_2) >= 200
-                && self.collocations.as_ref().is_some_and(|colloc| {
-                    colloc
-                        .plain_candidates(&stem_2, &d_ch.to_string())
-                        .iter()
-                        .any(|(_, _, pmi_v, _)| *pmi_v >= 2.8)
-                })
-            {
+            if has_attested_designator(&stem_2, d_ch) {
                 let left_p: String = raw_chars[..n_chars - 1].iter().collect();
                 let right_p: String = raw_chars[n_chars - 1..].iter().collect();
                 extra.push(Scored {
-                    score: s0 - 1.6,
+                    score: s0 - 1.2,
                     text: format!("{left_p} {right_p}"),
                 });
+            }
+
+            // Multi-word tail re-splitting (`di vao con ga` -> `di vao cong a`, `vao phongb` -> `vao phong b`)
+            for item_b in base_items.iter().take(2) {
+                let ws_b = text::words(&item_b.text);
+                if ws_b.len() >= 2 {
+                    let last_w = ws_b[ws_b.len() - 1];
+                    let last_chars: Vec<char> = last_w.chars().collect();
+                    let last_low = text::lower(last_w);
+                    let last_low_chars: Vec<char> = last_low.chars().collect();
+                    if last_low_chars.len() >= 3
+                        && last_low_chars.len() == last_chars.len()
+                        && last_low_chars.iter().all(|&c| text::alpha(c))
+                    {
+                        let st_tail: String =
+                            last_low_chars[..last_low_chars.len() - 1].iter().collect();
+                        let d_tail = last_low_chars[last_low_chars.len() - 1];
+                        if has_attested_designator(&st_tail, d_tail) {
+                            let h_raw: String =
+                                last_chars[..last_chars.len() - 1].iter().collect();
+                            let d_raw: String =
+                                last_chars[last_chars.len() - 1..].iter().collect();
+                            let mut parts: Vec<String> = ws_b[..ws_b.len() - 1]
+                                .iter()
+                                .map(|s| (*s).to_string())
+                                .collect();
+                            parts.push(h_raw);
+                            parts.push(d_raw);
+                            extra.push(Scored {
+                                score: (item_b.score - 1.1).max(s0 - 1.5),
+                                text: parts.join(" "),
+                            });
+                        }
+                    }
+                    if last_chars.len() >= 2 {
+                        let comb_raw = format!("{}{}", ws_b[ws_b.len() - 2], last_w);
+                        let comb_chars: Vec<char> = comb_raw.chars().collect();
+                        let comb_low = text::lower(&comb_raw);
+                        let comb_low_chars: Vec<char> = comb_low.chars().collect();
+                        if (3..=8).contains(&comb_low_chars.len())
+                            && comb_low_chars.len() == comb_chars.len()
+                            && comb_low_chars.iter().all(|&c| text::alpha(c))
+                        {
+                            let st_comb: String =
+                                comb_low_chars[..comb_low_chars.len() - 1].iter().collect();
+                            let d_comb = comb_low_chars[comb_low_chars.len() - 1];
+                            if text::strict_vn_ascii(&st_comb)
+                                && has_attested_designator(&st_comb, d_comb)
+                            {
+                                let h_raw: String =
+                                    comb_chars[..comb_chars.len() - 1].iter().collect();
+                                let d_raw: String =
+                                    comb_chars[comb_chars.len() - 1..].iter().collect();
+                                let mut parts: Vec<String> = ws_b[..ws_b.len() - 2]
+                                    .iter()
+                                    .map(|s| (*s).to_string())
+                                    .collect();
+                                parts.push(h_raw);
+                                parts.push(d_raw);
+                                extra.push(Scored {
+                                    score: (item_b.score - 1.1).max(s0 - 1.5),
+                                    text: parts.join(" "),
+                                });
+                            }
+                        }
+                    }
+                }
             }
 
             if (6..=48).contains(&n_chars) {
@@ -1346,14 +1698,15 @@ impl Backend {
             !ws.is_empty()
                 && ws.iter().all(|&w| {
                     let wlen = w.chars().count();
-                    (wlen == 1 && text::vowel(w))
+                    (ws.len() == 1 && wlen == 1 && text::vowel(w))
                         || self.foreign_lexicon.contains(w)
                         || (!text::is_onset_digraph(w)
                             && !text::has_vowel(w)
                             && (2..=6).contains(&wlen)
                             && text::is_vn_consonant_only(w)
                             && self.count(w) >= 100)
-                        || (text::has_vowel(w)
+                        || ((wlen >= 2 || ws.len() == 1)
+                            && text::has_vowel(w)
                             && (text::strict_vn_ascii(w) || self.vn_non_strict.contains(w))
                             && self.count(w) >= 150)
                 })
@@ -1398,8 +1751,8 @@ impl Backend {
         let s0 = items[0].score;
         let raw_len = raw.chars().count();
         let prune_gap = (4.2 + 0.08 * (raw_len.saturating_sub(10) as f64)).min(7.0);
-        let base_cap = if raw_len >= 24 { 2 } else { 4 };
-        let total_seg_cap = if raw_len >= 24 { 3 } else { 6 };
+        let base_cap = if raw_len >= 28 { 2 } else { 4 };
+        let total_seg_cap = if raw_len >= 28 { 4 } else { 6 };
         let mut kept = vec![items[0].clone()];
         let mut seen = HashSet::new();
         seen.insert(items[0].text.clone());
@@ -1426,28 +1779,45 @@ impl Backend {
         Ok(kept)
     }
 
-    fn tag_lp(&mut self, s: &str) -> Result<Vec<f32>> {
-        let mut lp = self.tagger.run(s, 30)?;
-        for (i, c) in s.chars().take(lp.len() / 30).enumerate() {
-            let valid = text::valid(c);
-            let maximum = valid
-                .iter()
-                .map(|&l| lp[i * 30 + l])
-                .fold(f32::NEG_INFINITY, f32::max);
-            let sum: f32 = valid
-                .iter()
-                .map(|&l| (lp[i * 30 + l] - maximum).exp())
-                .sum();
-            let denom = sum.ln();
-            for l in 0..30 {
-                lp[i * 30 + l] = if valid.contains(&l) {
-                    (lp[i * 30 + l] - maximum) - denom
-                } else {
-                    f32::NEG_INFINITY
-                };
+    fn tag_rich_batch(&mut self, texts: &[String]) -> Result<Vec<TagRichRow>> {
+        let out_dim = self.tag_out_dim;
+        let (raw_rows, _) = self.tagger.run_batch(texts, out_dim, self.batch_infer)?;
+        let r_dim = self.sf_rank;
+        let has_up = self.upper_head;
+        let mut out = Vec::with_capacity(texts.len());
+        for (idx, raw) in raw_rows.into_iter().enumerate() {
+            let l = raw.len() / out_dim;
+            let mut lp = vec![f32::NEG_INFINITY; l * 30];
+            let mut g_u = (r_dim > 0).then(|| vec![0.0_f32; l * r_dim]);
+            let mut g_v = (r_dim > 0).then(|| vec![0.0_f32; l * r_dim]);
+            let mut p_up = has_up.then(|| vec![0.0_f32; l]);
+            for (i, c) in texts[idx].chars().take(l).enumerate() {
+                let row = &raw[i * out_dim..(i + 1) * out_dim];
+                let valid = text::valid(c);
+                let maximum = valid
+                    .iter()
+                    .map(|&lab| row[lab])
+                    .fold(f32::NEG_INFINITY, f32::max);
+                let sum: f32 = valid.iter().map(|&lab| (row[lab] - maximum).exp()).sum();
+                let denom = sum.ln();
+                let lp_dst = &mut lp[i * 30..(i + 1) * 30];
+                for lab in valid {
+                    lp_dst[lab] = (row[lab] - maximum) - denom;
+                }
+                if let (Some(gu_dst), Some(gv_dst)) = (&mut g_u, &mut g_v) {
+                    gu_dst[i * r_dim..(i + 1) * r_dim]
+                        .copy_from_slice(&row[30..30 + r_dim]);
+                    gv_dst[i * r_dim..(i + 1) * r_dim]
+                        .copy_from_slice(&row[30 + r_dim..30 + 2 * r_dim]);
+                }
+                if let Some(pu_dst) = &mut p_up {
+                    let z = row[30 + 2 * r_dim].clamp(-30.0, 30.0);
+                    pu_dst[i] = 1.0 / (1.0 + (-z).exp());
+                }
             }
+            out.push(TagRichRow { lp, g_u, g_v, p_up });
         }
-        Ok(lp)
+        Ok(out)
     }
 
     fn crf_candidates(
@@ -1784,14 +2154,15 @@ impl Backend {
     fn decode(
         &self,
         seg: &str,
-        lp: &[f32],
+        rich: &TagRichRow,
         start: usize,
         budget: usize,
         per_word: usize,
+        prev_ctx_word: &str,
     ) -> Vec<Decoded> {
         let chars: Vec<char> = seg.chars().collect();
-        let n = (lp.len() / 30).saturating_sub(start).min(chars.len());
-        let beam_width = (2 * budget).max(16);
+        let n = (rich.lp.len() / 30).saturating_sub(start).min(chars.len());
+        let beam_width = (2 * budget).max(20);
 
         let mut pieces: Vec<(String, bool, usize, usize)> = Vec::new();
         let mut pos = 0;
@@ -1852,41 +2223,60 @@ impl Backend {
             }
         }
 
+        let r_dim = self.sf_rank;
+        let use_sf = r_dim > 0
+            && self.sf_u.is_some()
+            && self.sf_v.is_some()
+            && rich.g_u.is_some()
+            && rich.g_v.is_some()
+            && self.sf_scale.abs() > 1e-6;
+        let inv_r4 = if r_dim > 0 {
+            1.0 / (r_dim as f64).powf(0.25)
+        } else {
+            1.0
+        };
+        let prev_ctx_plain = text::strip(&text::lower(prev_ctx_word));
+
         #[derive(Clone)]
-        struct BeamHyp {
-            pr: f64,
-            sc: f64,
-            tmin: f64,
-            lw: String,
-            ph: String,
-            hw: bool,
-            txt: String,
+        struct RichWordOpt {
+            score: f64,
+            text: String,
+            u_vec: Option<Vec<f32>>,
+            v_vec: Option<Vec<f32>>,
         }
 
-        let mut beam = vec![BeamHyp {
-            pr: 0.0,
-            sc: 0.0,
-            tmin: 0.0,
-            lw: String::new(),
-            ph: String::new(),
-            hw: false,
-            txt: String::new(),
-        }];
-
+        // Pass 1: Build per-piece candidate lists & SF-CRF vectors
+        let mut piece_meta: Vec<(bool, bool, String, Vec<RichWordOpt>)> =
+            Vec::with_capacity(pieces.len());
         for (p_idx, (piece, is_alpha, p_start, p_end)) in pieces.iter().enumerate() {
             if !*is_alpha {
-                let sep_clean = piece.trim_matches(text::space).is_empty();
-                for item in &mut beam {
-                    if !sep_clean {
-                        item.lw.clear();
-                    }
-                    item.txt.push_str(piece);
-                }
+                piece_meta.push((false, false, piece.clone(), Vec::new()));
                 continue;
             }
             let p_low = text::lower(piece);
             let p_low_len = p_low.chars().count();
+            let plen = *p_end - *p_start;
             let ascii_locked = self.is_ascii_locked_token(&p_low);
+            let a_idx = alpha_pos_map[&p_idx];
+            let prev_plain: &str = if a_idx > 0
+                && pieces[alpha_indices[a_idx - 1] + 1..p_idx]
+                    .iter()
+                    .all(|x| x.0.trim_matches(text::space).is_empty())
+            {
+                &alpha_lows[a_idx - 1]
+            } else {
+                &prev_ctx_plain
+            };
+            let next_plain: &str = if a_idx + 1 < alpha_indices.len()
+                && pieces[p_idx + 1..alpha_indices[a_idx + 1]]
+                    .iter()
+                    .all(|x| x.0.trim_matches(text::space).is_empty())
+            {
+                &alpha_lows[a_idx + 1]
+            } else {
+                ""
+            };
+
             let word_opts = if ascii_locked {
                 vec![Scored {
                     score: -0.15,
@@ -1898,35 +2288,31 @@ impl Backend {
                     forced.insert(p_low.clone());
                 }
                 if let Some(colloc) = &self.collocations {
-                    let a_idx = alpha_pos_map[&p_idx];
-                    if a_idx + 1 < alpha_indices.len() {
-                        let next_p_idx = alpha_indices[a_idx + 1];
-                        let between_clean = pieces[p_idx + 1..next_p_idx]
-                            .iter()
-                            .all(|x| x.0.trim_matches(text::space).is_empty());
-                        if between_clean {
-                            let next_low = text::lower(&pieces[next_p_idx].0);
-                            for (u_f, _v_f, pmi_v, cnll_v) in
-                                colloc.plain_candidates(&p_low, &next_low)
+                    if !next_plain.is_empty() {
+                        for (u_f, v_f, pmi_v, cnll_v) in
+                            colloc.plain_candidates(&p_low, next_plain)
+                        {
+                            let ks = colloc.lookup_key_stats(u_f, v_f);
+                            if (*pmi_v >= 2.2 && *cnll_v <= 3.8)
+                                || ks.is_some_and(|(kp, kc)| kp >= 0.02 && kc >= 25.0)
                             {
-                                if *pmi_v >= 2.8 && *cnll_v <= 3.2 {
-                                    forced.insert(u_f.clone());
-                                }
+                                forced.insert(u_f.clone());
+                            }
+                        }
+                        if next_plain.len() == 1 && next_plain.as_bytes()[0].is_ascii_lowercase() {
+                            if let Some((dh_w, _)) = colloc.plain_designator_head(&p_low, 0.85) {
+                                forced.insert(dh_w.to_string());
                             }
                         }
                     }
-                    let mut prev_words = HashSet::new();
-                    for b_item in &beam {
-                        if !b_item.lw.is_empty() {
-                            prev_words.insert(b_item.lw.clone());
-                        }
-                    }
-                    for lw in prev_words {
-                        let lw_plain = text::strip(&lw);
+                    if !prev_plain.is_empty() {
                         for (u_f, v_f, pmi_v, _cnll_v) in
-                            colloc.plain_candidates(&lw_plain, &p_low)
+                            colloc.plain_candidates(prev_plain, &p_low)
                         {
-                            if *u_f == lw && *pmi_v >= 2.8 {
+                            let ks = colloc.lookup_key_stats(u_f, v_f);
+                            if *pmi_v >= 2.2
+                                || ks.is_some_and(|(kp, kc)| kp >= 0.02 && kc >= 25.0)
+                            {
                                 forced.insert(v_f.clone());
                             }
                         }
@@ -1934,7 +2320,7 @@ impl Backend {
                 }
                 let mut opts = self.word_candidates(
                     piece,
-                    &lp[(start + *p_start) * 30..(start + *p_end) * 30],
+                    &rich.lp[(start + *p_start) * 30..(start + *p_end) * 30],
                     per_word,
                     &forced,
                 );
@@ -1966,22 +2352,342 @@ impl Backend {
                     } else {
                         opts.into_iter().take(1).collect()
                     };
+                } else if p_low.len() == 1
+                    && p_low.as_bytes()[0].is_ascii_lowercase()
+                    && prev_plain.chars().count() >= 2
+                {
+                    let p_up_val = rich
+                        .p_up
+                        .as_ref()
+                        .and_then(|pu| pu.get(start + *p_start).copied())
+                        .unwrap_or(0.0) as f64;
+                    let has_desig_prev = self
+                        .collocations
+                        .as_ref()
+                        .is_some_and(|c| c.plain_designator_head(prev_plain, 0.85).is_some());
+                    if p_up_val >= 0.22 || has_desig_prev {
+                        let best_wsc = opts.first().map_or(0.0, |x| x.score);
+                        let desig_floor = best_wsc - 0.30 + 1.4 * p_up_val;
+                        let mut saw_plain = false;
+                        for item in &mut opts {
+                            if text::lower(&item.text) == p_low {
+                                item.score = item.score.max(desig_floor);
+                                saw_plain = true;
+                            }
+                        }
+                        if !saw_plain {
+                            opts.push(Scored {
+                                score: desig_floor,
+                                text: piece.clone(),
+                            });
+                        }
+                        opts.sort_by(|a, b| b.score.total_cmp(&a.score));
+                        opts.truncate(per_word.max(4));
+                    }
                 }
                 opts
             };
+            let finite_opts: Vec<Scored> = word_opts
+                .iter()
+                .filter(|wo| wo.score.is_finite())
+                .cloned()
+                .collect();
+            let word_opts = if !finite_opts.is_empty() {
+                finite_opts
+            } else if let Some(first) = word_opts.first() {
+                vec![Scored {
+                    score: -1.0e6,
+                    text: first.text.clone(),
+                }]
+            } else {
+                vec![Scored {
+                    score: -1.0e6,
+                    text: piece.clone(),
+                }]
+            };
 
-            let mut next_beam = Vec::with_capacity(beam.len() * word_opts.len());
+            let p_chars = &chars[*p_start..*p_end];
+            let t_offs: Vec<usize> = if use_sf && !ascii_locked {
+                p_chars
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(off, &c)| text::taggable(c).then_some(off))
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            let rich_opts = if !t_offs.is_empty() {
+                let sf_u = self.sf_u.as_ref().unwrap();
+                let sf_v = self.sf_v.as_ref().unwrap();
+                let gu_all = rich.g_u.as_ref().unwrap();
+                let gv_all = rich.g_v.as_ref().unwrap();
+                let scale_w = (inv_r4 / (t_offs.len() as f64)) as f32;
+                let mut gu_tanh = vec![0.0_f32; t_offs.len() * r_dim];
+                let mut gv_tanh = vec![0.0_f32; t_offs.len() * r_dim];
+                for (ti, &off) in t_offs.iter().enumerate() {
+                    let g_idx = (start + *p_start + off) * r_dim;
+                    for d in 0..r_dim {
+                        gu_tanh[ti * r_dim + d] = gu_all[g_idx + d].tanh();
+                        gv_tanh[ti * r_dim + d] = gv_all[g_idx + d].tanh();
+                    }
+                }
+                word_opts
+                    .into_iter()
+                    .map(|wo| {
+                        let w_chars: Vec<char> = wo.text.chars().collect();
+                        if w_chars.len() == plen {
+                            let mut u_vec = vec![0.0_f32; r_dim];
+                            let mut v_vec = vec![0.0_f32; r_dim];
+                            for (ti, &off) in t_offs.iter().enumerate() {
+                                let lab = text::label(w_chars[off]);
+                                let su = &sf_u[lab];
+                                let sv = &sf_v[lab];
+                                let g_base = ti * r_dim;
+                                for d in 0..r_dim {
+                                    u_vec[d] += gu_tanh[g_base + d] * su[d];
+                                    v_vec[d] += gv_tanh[g_base + d] * sv[d];
+                                }
+                            }
+                            for d in 0..r_dim {
+                                u_vec[d] *= scale_w;
+                                v_vec[d] *= scale_w;
+                            }
+                            RichWordOpt {
+                                score: wo.score,
+                                text: wo.text,
+                                u_vec: Some(u_vec),
+                                v_vec: Some(v_vec),
+                            }
+                        } else {
+                            RichWordOpt {
+                                score: wo.score,
+                                text: wo.text,
+                                u_vec: None,
+                                v_vec: None,
+                            }
+                        }
+                    })
+                    .collect()
+            } else {
+                word_opts
+                    .into_iter()
+                    .map(|wo| RichWordOpt {
+                        score: wo.score,
+                        text: wo.text,
+                        u_vec: None,
+                        v_vec: None,
+                    })
+                    .collect()
+            };
+            piece_meta.push((true, ascii_locked, p_low, rich_opts));
+        }
+
+        // Pass 2: Exact SF-CRF Forward-Backward across connected alphabetic words
+        let lse_1d = |arr: &[f64]| -> f64 {
+            let m = arr.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+            if !m.is_finite() {
+                return m;
+            }
+            let s: f64 = arr.iter().map(|&v| (v - m).exp()).sum();
+            m + s.max(1e-12).ln()
+        };
+        let mut delta_log_z_sf = 0.0_f64;
+        let alpha_p_indices: Vec<usize> = piece_meta
+            .iter()
+            .enumerate()
+            .filter_map(|(pi, pm)| (pm.0 && !pm.3.is_empty()).then_some(pi))
+            .collect();
+        let mut sf_marginals: HashMap<usize, Vec<f64>> = HashMap::new();
+        if use_sf && alpha_p_indices.len() >= 2 {
+            let w_n = alpha_p_indices.len();
+            let mut trans_mats: Vec<Option<(usize, usize, Vec<f64>)>> = vec![None; w_n];
+            for wi in 1..w_n {
+                let p_prev = alpha_p_indices[wi - 1];
+                let p_cur = alpha_p_indices[wi];
+                let between_clean = pieces[p_prev + 1..p_cur]
+                    .iter()
+                    .all(|x| x.0.trim_matches(text::space).is_empty());
+                let prev_opts = &piece_meta[p_prev].3;
+                let cur_opts = &piece_meta[p_cur].3;
+                if between_clean
+                    && prev_opts[0].u_vec.is_some()
+                    && cur_opts[0].v_vec.is_some()
+                {
+                    let rows = prev_opts.len();
+                    let cols = cur_opts.len();
+                    let mut mat = vec![0.0_f64; rows * cols];
+                    for (ri, po) in prev_opts.iter().enumerate() {
+                        if let Some(u) = &po.u_vec {
+                            for (ci, co) in cur_opts.iter().enumerate() {
+                                if let Some(v) = &co.v_vec {
+                                    let dot: f32 =
+                                        u.iter().zip(v).map(|(&a, &b)| a * b).sum();
+                                    mat[ri * cols + ci] = self.sf_scale * (dot as f64);
+                                }
+                            }
+                        }
+                    }
+                    trans_mats[wi] = Some((rows, cols, mat));
+                }
+            }
+            let unaries: Vec<Vec<f64>> = alpha_p_indices
+                .iter()
+                .map(|&pi| piece_meta[pi].3.iter().map(|o| o.score).collect())
+                .collect();
+            let log_z_unary: f64 = unaries.iter().map(|u| lse_1d(u)).sum();
+            let mut fwd: Vec<Vec<f64>> = unaries.iter().map(|u| vec![0.0; u.len()]).collect();
+            fwd[0].clone_from(&unaries[0]);
+            for wi in 1..w_n {
+                if let Some((rows, cols, mat)) = &trans_mats[wi] {
+                    for ci in 0..*cols {
+                        let mut m = f64::NEG_INFINITY;
+                        for ri in 0..*rows {
+                            m = m.max(fwd[wi - 1][ri] + mat[ri * *cols + ci]);
+                        }
+                        if !m.is_finite() {
+                            fwd[wi][ci] = unaries[wi][ci] + m;
+                        } else {
+                            let mut s = 0.0_f64;
+                            for ri in 0..*rows {
+                                s += (fwd[wi - 1][ri] + mat[ri * *cols + ci] - m).exp();
+                            }
+                            fwd[wi][ci] = unaries[wi][ci] + m + s.max(1e-12).ln();
+                        }
+                    }
+                } else {
+                    let z_prev = lse_1d(&fwd[wi - 1]);
+                    for (ci, &u_val) in unaries[wi].iter().enumerate() {
+                        fwd[wi][ci] = u_val + z_prev;
+                    }
+                }
+            }
+            let log_z_sf = lse_1d(&fwd[w_n - 1]);
+            delta_log_z_sf = if log_z_sf.is_finite() && log_z_unary.is_finite() {
+                log_z_sf - log_z_unary
+            } else {
+                0.0
+            };
+
+            let mut bwd: Vec<Vec<f64>> = unaries.iter().map(|u| vec![0.0; u.len()]).collect();
+            for wi in (0..w_n - 1).rev() {
+                let nxt_term: Vec<f64> = unaries[wi + 1]
+                    .iter()
+                    .zip(&bwd[wi + 1])
+                    .map(|(&u, &b)| u + b)
+                    .collect();
+                if let Some((rows, cols, mat)) = &trans_mats[wi + 1] {
+                    for ri in 0..*rows {
+                        let mut m = f64::NEG_INFINITY;
+                        for ci in 0..*cols {
+                            m = m.max(mat[ri * *cols + ci] + nxt_term[ci]);
+                        }
+                        if !m.is_finite() {
+                            bwd[wi][ri] = m;
+                        } else {
+                            let mut s = 0.0_f64;
+                            for ci in 0..*cols {
+                                s += (mat[ri * *cols + ci] + nxt_term[ci] - m).exp();
+                            }
+                            bwd[wi][ri] = m + s.max(1e-12).ln();
+                        }
+                    }
+                } else {
+                    let z_nxt = lse_1d(&nxt_term);
+                    bwd[wi].fill(z_nxt);
+                }
+            }
+            if log_z_sf.is_finite() {
+                for (wi, &pi) in alpha_p_indices.iter().enumerate() {
+                    let margs: Vec<f64> = fwd[wi]
+                        .iter()
+                        .zip(&bwd[wi])
+                        .enumerate()
+                        .map(|(ci, (&f, &b))| {
+                            let raw_m = f + b - log_z_sf;
+                            if raw_m.is_finite() {
+                                raw_m
+                            } else {
+                                unaries[wi][ci]
+                            }
+                        })
+                        .collect();
+                    sf_marginals.insert(pi, margs);
+                }
+            }
+        }
+
+        // Pass 3: Left-to-right beam search with SF-CRF transitions and 2-syllable tail-equivalence capping
+        #[derive(Clone)]
+        struct BeamHyp {
+            pr: f64,
+            sc: f64,
+            tmin: f64,
+            plw: String,
+            lw: String,
+            u_last: Option<Vec<f32>>,
+            ph: String,
+            hw: bool,
+            txt: String,
+        }
+
+        let mut beam = vec![BeamHyp {
+            pr: 0.0,
+            sc: 0.0,
+            tmin: 0.0,
+            plw: String::new(),
+            lw: String::new(),
+            u_last: None,
+            ph: String::new(),
+            hw: false,
+            txt: String::new(),
+        }];
+        let max_per_uni = (beam_width * 2 / 3).max(10);
+        let mut alpha_seen = 0usize;
+
+        for (p_idx, (is_alpha, ascii_locked, p_low, rich_opts)) in piece_meta.iter().enumerate() {
+            if !*is_alpha {
+                let sep_clean = p_low.trim_matches(text::space).is_empty();
+                for item in &mut beam {
+                    if !sep_clean {
+                        item.plw.clear();
+                        item.lw.clear();
+                        item.u_last = None;
+                    }
+                    item.txt.push_str(p_low);
+                }
+                continue;
+            }
+            let cur_a_idx = alpha_seen;
+            alpha_seen += 1;
+            let p_low_len = p_low.chars().count();
+            let margs = sf_marginals.get(&p_idx);
+            let mut next_beam = Vec::with_capacity(beam.len() * rich_opts.len());
             for prev in &beam {
-                for word in &word_opts {
+                for (m_idx, word) in rich_opts.iter().enumerate() {
                     let w_low = text::lower(&word.text);
+                    let psi = if use_sf {
+                        if let (Some(u), Some(v)) = (&prev.u_last, &word.v_vec) {
+                            let dot: f32 = u.iter().zip(v).map(|(&a, &b)| a * b).sum();
+                            self.sf_scale * (dot as f64)
+                        } else {
+                            0.0
+                        }
+                    } else {
+                        0.0
+                    };
                     let mut c_bonus = 0.0;
                     if !prev.lw.is_empty()
-                        && !ascii_locked
+                        && !*ascii_locked
                         && !parallel_head_p_indices.contains(&p_idx)
                     {
                         if let Some(colloc) = &self.collocations {
                             if let Some((pmi, _)) = colloc.lookup(&prev.lw, &w_low) {
                                 c_bonus += 0.30 * pmi.min(6.0);
+                            } else if w_low.len() == 1
+                                && w_low.as_bytes()[0].is_ascii_lowercase()
+                                && colloc.has_designator_head(&prev.lw, 0.85)
+                            {
+                                c_bonus += 1.4;
                             }
                         }
                     }
@@ -1991,24 +2697,37 @@ impl Backend {
                     {
                         c_bonus += 2.5;
                     }
+                    let marg_lookahead = if let Some(mg) = margs {
+                        let mv = mg[m_idx];
+                        if mv.is_finite() && word.score.is_finite() {
+                            0.30 * (mv - word.score)
+                        } else {
+                            0.0
+                        }
+                    } else {
+                        0.0
+                    };
                     let new_ph = if parallel_first_heads.contains(&p_idx) && prev.ph.is_empty() {
                         w_low.clone()
                     } else {
                         prev.ph.clone()
                     };
-                    let new_sc = prev.sc + word.score;
-                    let (new_tmin, new_hw) = if ascii_locked || p_low_len == 1 {
+                    let step_sc = word.score + psi;
+                    let new_sc = prev.sc + step_sc;
+                    let (new_tmin, new_hw) = if *ascii_locked || p_low_len == 1 {
                         (prev.tmin, prev.hw)
                     } else if !prev.hw {
-                        (word.score, true)
+                        (step_sc, true)
                     } else {
-                        (prev.tmin.min(word.score), true)
+                        (prev.tmin.min(step_sc), true)
                     };
                     next_beam.push(BeamHyp {
-                        pr: prev.pr + word.score + c_bonus,
+                        pr: prev.pr + step_sc + c_bonus + marg_lookahead,
                         sc: new_sc,
                         tmin: new_tmin,
+                        plw: prev.lw.clone(),
                         lw: w_low,
+                        u_last: word.u_vec.clone(),
                         ph: new_ph,
                         hw: new_hw,
                         txt: prev.txt.clone() + &word.text,
@@ -2016,15 +2735,55 @@ impl Backend {
                 }
             }
             next_beam.sort_by(|a, b| b.pr.total_cmp(&a.pr));
-            next_beam.truncate(beam_width);
-            beam = next_beam;
+            if alpha_indices.len() >= 5
+                && cur_a_idx >= 3
+                && next_beam.len() > beam_width
+                && rich_opts.len() >= 2
+                && !parallel_head_p_indices.contains(&p_idx)
+            {
+                let mut bi_cnt: HashMap<(char, String, String), usize> = HashMap::new();
+                let mut uni_cnt: HashMap<(char, String), usize> = HashMap::new();
+                let mut kept_b = Vec::with_capacity(beam_width);
+                let mut deferred_b = Vec::new();
+                for item in next_beam {
+                    let ch0 = text::lower(&item.txt)
+                        .chars()
+                        .next()
+                        .unwrap_or('\0');
+                    let d_branch = if matches!(ch0, 'd' | 'đ') { ch0 } else { '\0' };
+                    let bk = (d_branch, item.plw.clone(), item.lw.clone());
+                    let uk = (d_branch, item.lw.clone());
+                    if !item.plw.is_empty() && bi_cnt.get(&bk).copied().unwrap_or(0) >= 3 {
+                        deferred_b.push(item);
+                        continue;
+                    }
+                    if uni_cnt.get(&uk).copied().unwrap_or(0) >= max_per_uni {
+                        deferred_b.push(item);
+                        continue;
+                    }
+                    *bi_cnt.entry(bk).or_default() += 1;
+                    *uni_cnt.entry(uk).or_default() += 1;
+                    kept_b.push(item);
+                    if kept_b.len() >= beam_width {
+                        break;
+                    }
+                }
+                if kept_b.len() < beam_width && !deferred_b.is_empty() {
+                    let need = beam_width - kept_b.len();
+                    kept_b.extend(deferred_b.into_iter().take(need));
+                }
+                beam = kept_b;
+            } else {
+                next_beam.truncate(beam_width);
+                beam = next_beam;
+            }
         }
 
         let overflow: String = chars[n..].iter().collect();
         beam.into_iter()
             .take(budget)
             .map(|b| Decoded {
-                tag_sum: b.sc,
+                tag_sum: b.sc - delta_log_z_sf,
                 tag_min: b.tmin,
                 text: b.txt + &overflow,
             })
@@ -2046,9 +2805,9 @@ impl Backend {
             return (18, 5, 9, 24);
         }
         if n_words <= 7 {
-            return (14, 4, 7, 20);
+            return (16, 4, 8, 22);
         }
-        (10, 4, 6, 16)
+        (16, 4, 7, 22)
     }
 
     fn lm_id(&self, tok: &str) -> i64 {
@@ -2060,7 +2819,8 @@ impl Backend {
         context: &str,
         candidates: &[String],
     ) -> Result<Vec<(f64, f64, f64, bool, usize)>> {
-        let all_ctx = text::tokenize(context);
+        let keep_az = self.lm_preserve_upper_az;
+        let all_ctx = text::tokenize_opts(context, keep_az);
         let ctx_count = all_ctx.len();
         let ctx_empty = ctx_count == 0;
         let ctx_truncated = ctx_count > 12;
@@ -2089,9 +2849,9 @@ impl Backend {
 
         for (idx, cand) in candidates.iter().enumerate() {
             let raw_toks = if ctx_count > 0 {
-                text::tokenize(&format!("{context} {cand}"))
+                text::tokenize_opts(&format!("{context} {cand}"), keep_az)
             } else {
-                text::tokenize(cand)
+                text::tokenize_opts(cand, keep_az)
             };
             let mut cand_raw_toks = if ctx_count > 0 && raw_toks.len() >= ctx_count {
                 raw_toks[ctx_count..].to_vec()
@@ -2101,9 +2861,56 @@ impl Backend {
                 raw_toks
             };
             let mut toks = cand_raw_toks.clone();
+            if keep_az && !toks.is_empty() {
+                let mut par_let_idx: HashSet<usize> = HashSet::new();
+                if toks.len() >= 4 {
+                    for pi in 0..(toks.len() - 3) {
+                        if toks[pi].chars().count() >= 2
+                            && toks[pi].chars().all(text::alpha)
+                            && toks[pi + 1].len() == 1
+                            && toks[pi + 1].as_bytes()[0].is_ascii_alphabetic()
+                        {
+                            for pj in (pi + 2)..(toks.len() - 1) {
+                                if text::lower(&toks[pj]) == text::lower(&toks[pi])
+                                    && toks[pj + 1].len() == 1
+                                    && toks[pj + 1].as_bytes()[0].is_ascii_alphabetic()
+                                    && !toks[pj + 1].eq_ignore_ascii_case(&toks[pi + 1])
+                                {
+                                    par_let_idx.insert(pi + 1);
+                                    par_let_idx.insert(pj + 1);
+                                }
+                            }
+                        }
+                    }
+                }
+                for ti in 0..toks.len() {
+                    if toks[ti].len() == 1 && toks[ti].as_bytes()[0].is_ascii_lowercase() {
+                        let prev_tk = if ti > 0 {
+                            toks[ti - 1].clone()
+                        } else if let Some(c_last) = all_ctx.last() {
+                            c_last.clone()
+                        } else {
+                            String::new()
+                        };
+                        if prev_tk.chars().count() >= 2 && prev_tk.chars().all(text::alpha) {
+                            let up_tk = toks[ti].to_ascii_uppercase();
+                            if self.lm_vocab.contains_key(&up_tk) {
+                                let promote = par_let_idx.contains(&ti)
+                                    || self
+                                        .collocations
+                                        .as_ref()
+                                        .is_some_and(|c| c.prefers_upper_designator(&prev_tk, &toks[ti]));
+                                if promote {
+                                    toks[ti] = up_tk;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             let mut stub_pen = 0.0;
             if let Some(last) = toks.last() {
-                let p_last = text::strip(last);
+                let p_last = text::strip(&text::lower(last));
                 let prev_tok = if cand_raw_toks.len() >= 2 {
                     cand_raw_toks[cand_raw_toks.len() - 2].as_str()
                 } else if let Some(c_last) = all_ctx.last() {
@@ -2113,17 +2920,19 @@ impl Backend {
                 };
                 if p_last.chars().all(text::alpha) && !text::has_vowel(&p_last) {
                     let is_orphan_stub = if p_last.chars().count() >= 2 {
-                        !self.lm_vocab.contains_key(last)
+                        !self.lm_vocab.contains_key(&text::lower(last))
+                            && !self.lm_vocab.contains_key(last)
                     } else {
                         let has_colloc = !prev_tok.is_empty()
-                            && self
-                                .collocations
-                                .as_ref()
-                                .is_some_and(|c| c.lookup(prev_tok, last).is_some());
+                            && self.collocations.as_ref().is_some_and(|c| {
+                                c.lookup(prev_tok, last).is_some()
+                                    || c.has_designator_head(prev_tok, 0.85)
+                            });
+                        let prev_low = text::lower(prev_tok);
                         let has_parallel = !prev_tok.is_empty()
                             && cand_raw_toks.len() >= 4
                             && (0..cand_raw_toks.len() - 3).any(|i| {
-                                cand_raw_toks[i] == prev_tok
+                                text::lower(&cand_raw_toks[i]) == prev_low
                                     && cand_raw_toks[i + 1].chars().count() == 1
                                     && cand_raw_toks[i + 1].chars().all(text::alpha)
                             });
@@ -2131,10 +2940,24 @@ impl Backend {
                     };
                     if is_orphan_stub {
                         let was_two = cand_raw_toks.len() == 2;
+                        let is_coda_split = p_last.chars().count() == 1
+                            && !prev_tok.is_empty()
+                            && prev_tok.chars().all(text::alpha)
+                            && text::strict_vn_ascii(&format!(
+                                "{}{}",
+                                text::strip(&text::lower(prev_tok)),
+                                p_last
+                            ));
                         toks.pop();
                         cand_raw_toks.pop();
                         if !toks.is_empty() {
-                            stub_pen = if was_two { -5.8 } else { -2.8 };
+                            stub_pen = if is_coda_split {
+                                -9.5
+                            } else if was_two {
+                                -5.8
+                            } else {
+                                -2.8
+                            };
                         }
                     }
                 }
@@ -2414,6 +3237,11 @@ impl Backend {
             + self.weights[1] * c.tag
             + self.weights[2] * c.boundary
             + self.weights[3] * c.nwords;
+        let epmi_w = if self.reranker_enabled {
+            self.reranker_epmi
+        } else {
+            0.35
+        };
         if self.reranker_enabled {
             total += self.reranker[0] * c.lm_min
                 + 0.06 * c.lm_init
@@ -2421,7 +3249,7 @@ impl Backend {
                 + self.reranker[2] * c.prior
                 + self.reranker[3] * c.prior_min;
         }
-        total += c.parallel_bonus + 0.35 * c.epmi_mean;
+        total += c.parallel_bonus + epmi_w * c.epmi_mean;
         total
     }
 
@@ -2440,6 +3268,8 @@ impl Backend {
         let mut onset_tail_counts: HashMap<(char, String), usize> = HashMap::new();
         let mut global_tail_counts: HashMap<String, usize> = HashMap::new();
         let mut onset_counts: HashMap<char, usize> = HashMap::new();
+        let mut end2_counts: HashMap<String, usize> = HashMap::new();
+        let has_cohesive_alt = remaining.iter().skip(1).any(|r| r.cohesive_alt);
 
         while !remaining.is_empty() && chosen.len() < k {
             let pick_idx = if chosen.is_empty() {
@@ -2479,9 +3309,16 @@ impl Backend {
                         } else {
                             0
                         };
-                        if ex_otail > 0 || ex_gtail > 0 || ex_onset > 0 {
+                        let ex_end2 = if has_cohesive_alt && words.len() >= 3 && !row.cohesive_alt {
+                            let end2 = words[words.len() - 2..].join(" ");
+                            end2_counts.get(&end2).copied().unwrap_or(0)
+                        } else {
+                            0
+                        };
+                        if ex_otail > 0 || ex_gtail > 0 || ex_onset > 0 || ex_end2 > 0 {
                             sc -= penalty * (ex_gtail.max(ex_otail) as f64)
-                                + 2.0 * (ex_onset as f64);
+                                + 2.0 * (ex_onset as f64)
+                                + 3.2 * (ex_end2 as f64);
                         }
                     }
                     if sc > best_sc {
@@ -2502,6 +3339,10 @@ impl Backend {
                 *global_tail_counts.entry(tail).or_default() += 1;
                 if onset_cls != '\0' {
                     *onset_counts.entry(onset_cls).or_default() += 1;
+                }
+                if words.len() >= 3 {
+                    let end2 = words[words.len() - 2..].join(" ");
+                    *end2_counts.entry(end2).or_default() += 1;
                 }
             }
             chosen.push(picked);
@@ -2557,7 +3398,17 @@ impl Backend {
                 }
                 if row.history <= 0.0 {
                     if row.text.trim_matches(text::space).contains(' ') {
-                        if (s_full_best - self.base_score(&row)) > 5.5 {
+                        let r_low = text::lower(&row.text);
+                        let rw_sp = text::words(&r_low);
+                        let last_sp = rw_sp.last().map(|w| text::strip(w)).unwrap_or_default();
+                        let split_cap = if row.has_desig_pair {
+                            4.2
+                        } else if last_sp.chars().count() == 1 && !text::has_vowel(&last_sp) {
+                            2.5
+                        } else {
+                            5.5
+                        };
+                        if (s_full_best - self.base_score(&row)) > split_cap {
                             continue;
                         }
                     } else if (s_base_best - single_base(&row)) > 11.0 {
@@ -2585,7 +3436,7 @@ impl Backend {
             .copied()
             .fold(f64::NEG_INFINITY, f64::max);
         let l_words = n_top_words;
-        let (cap_n, delta_max, tau, min_share) = if l_words <= 2 {
+        let (cap_n, delta_max, tau, min_share): (usize, f64, f64, f64) = if l_words <= 2 {
             (max_k.min(12), 7.2, 1.8, 0.012)
         } else if l_words == 3 {
             (max_k.min(10), 6.2, 1.6, 0.015)
@@ -2605,8 +3456,26 @@ impl Backend {
         let top_low = text::lower(&top.text);
         let top_words: Vec<String> = text::words(&top_low).into_iter().map(str::to_string).collect();
         let top_plain: Vec<String> = top_words.iter().map(|w| text::strip(w)).collect();
+        let mut top_bi_set: HashSet<(String, String)> = HashSet::new();
+        for w in top_words.windows(2) {
+            top_bi_set.insert((w[0].clone(), w[1].clone()));
+        }
 
+        type KeptMeta = (
+            Vec<String>,
+            Vec<String>,
+            f64,
+            Option<Vec<(f64, f64, f64, bool)>>,
+        );
         let mut kept = vec![top.clone()];
+        let mut kept_meta: Vec<KeptMeta> = vec![(
+            top_words.clone(),
+            top_plain.clone(),
+            base_scores[0],
+            top.bi_stats.clone(),
+        )];
+        let mut seen_segs_kept: HashSet<Vec<String>> = HashSet::new();
+        seen_segs_kept.insert(top_plain.clone());
         let mut z_kept = ((base_scores[0] - s_best) / tau).max(-60.0).exp();
         let mut kept_diff_sets: Vec<(Vec<usize>, f64)> = Vec::new();
 
@@ -2620,10 +3489,107 @@ impl Backend {
             let r_words: Vec<String> = text::words(&r_low).into_iter().map(str::to_string).collect();
             let r_plain: Vec<String> = r_words.iter().map(|w| text::strip(w)).collect();
             let same_seg = r_plain == top_plain;
+            let mut is_cohesive_mode = false;
+            let mut cohesive_pmi = 0.0_f64;
 
             if !has_hist {
+                let mut is_chimera = false;
+                for (ref_words, ref_plain, ref_sc, ref_bi) in &kept_meta {
+                    if r_plain == *ref_plain
+                        && r_words.len() == ref_words.len()
+                        && r_words.len() >= 2
+                    {
+                        let d_pos: Vec<usize> = r_words
+                            .iter()
+                            .zip(ref_words)
+                            .enumerate()
+                            .filter_map(|(iw, (wa, wb))| (wa != wb).then_some(iw))
+                            .collect();
+                        if d_pos.len() == 1 && (*ref_sc - sc_base) > 0.75 {
+                            if let (Some(r_b), Some(rf_b)) = (&row.bi_stats, ref_bi) {
+                                let p_mut = d_pos[0];
+                                for b_i_opt in [p_mut.checked_sub(1), Some(p_mut)] {
+                                    if let Some(b_i) = b_i_opt {
+                                        if b_i < r_b.len() && b_i < rf_b.len() {
+                                            let (ref_pmi, ref_kp, ref_kc, has_disjoint_mode) =
+                                                rf_b[b_i];
+                                            let (r_pmi, r_kp, _, _) = r_b[b_i];
+                                            if has_disjoint_mode
+                                                && ((ref_kp >= 0.08 && ref_kc >= 50.0)
+                                                    || ref_pmi >= 3.0)
+                                                && r_kp < 0.006
+                                                && r_pmi < 1.6
+                                            {
+                                                is_chimera = true;
+                                                break;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if is_chimera {
+                            break;
+                        }
+                    }
+                }
+                if is_chimera {
+                    continue;
+                }
+
+                if same_seg && r_words.len() == top_words.len() {
+                    if let Some(r_b) = &row.bi_stats {
+                        let diff_set: HashSet<usize> = r_words
+                            .iter()
+                            .zip(&top_words)
+                            .enumerate()
+                            .filter_map(|(iw, (wa, wb))| (wa != wb).then_some(iw))
+                            .collect();
+                        if diff_set.len() >= 2 {
+                            for (b_i, &(r_pmi, r_kp, r_kc, _)) in r_b.iter().enumerate() {
+                                if diff_set.contains(&b_i)
+                                    && diff_set.contains(&(b_i + 1))
+                                    && ((r_kp >= 0.015 && r_kc >= 20.0) || r_pmi >= 2.3)
+                                {
+                                    is_cohesive_mode = true;
+                                    if r_kc >= 50.0 {
+                                        cohesive_pmi = cohesive_pmi.max(r_pmi);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if !same_seg && !seen_segs_kept.contains(&r_plain) {
+                    if row.has_desig_pair {
+                        is_cohesive_mode = true;
+                        cohesive_pmi = cohesive_pmi.max(2.5);
+                    } else if row.epmi_mean >= 0.45 {
+                        is_cohesive_mode = true;
+                        cohesive_pmi = cohesive_pmi.max(row.epmi_mean);
+                    }
+                    if let Some(r_b) = &row.bi_stats {
+                        for (b_i, pair_w) in r_words.windows(2).enumerate() {
+                            if !top_bi_set.contains(&(pair_w[0].clone(), pair_w[1].clone()))
+                                && b_i < r_b.len()
+                            {
+                                let (r_pmi, r_kp, r_kc, _) = r_b[b_i];
+                                if (r_kp >= 0.02 && r_kc >= 20.0) || r_pmi >= 2.2 {
+                                    is_cohesive_mode = true;
+                                    if r_kc >= 50.0 {
+                                        cohesive_pmi = cohesive_pmi.max(r_pmi);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 let mut eff_max = delta_max;
-                if !same_seg || row.epmi_mean >= 0.8 {
+                let mut eff_share = min_share;
+                if is_cohesive_mode {
+                    eff_max += 2.6 + (1.35 * (cohesive_pmi - 0.5).max(0.0)).min(5.5);
+                    eff_share = min_share.min(0.002);
+                } else if !same_seg || row.epmi_mean >= 0.8 {
                     eff_max += 1.0;
                 } else if l_words >= 4 {
                     eff_max -= 0.7;
@@ -2631,23 +3597,34 @@ impl Backend {
                 if gap > eff_max {
                     continue;
                 }
-                let w_i = (-gap / tau).max(-60.0).exp();
-                if (w_i / (z_kept + w_i)) < min_share {
+                let eff_tau = if is_cohesive_mode {
+                    tau.max(2.2 + 0.35 * cohesive_pmi.min(4.0))
+                } else {
+                    tau
+                };
+                let w_i = (-gap / eff_tau).max(-60.0).exp();
+                if (w_i / (z_kept + w_i)) < eff_share {
                     continue;
                 }
                 if row.unk > top_unk {
                     continue;
                 }
                 if row.has_trans && top_has_trans {
-                    let theta_abs = if l_words <= 3 { -8.8 } else { -8.2 };
-                    let delta_rel = if l_words <= 3 { 3.5 } else { 2.8 };
+                    let (theta_abs, delta_rel) = if is_cohesive_mode {
+                        (-10.4, 4.8)
+                    } else if l_words <= 3 {
+                        (-8.8, 3.5)
+                    } else {
+                        (-8.2, 2.8)
+                    };
                     if (row.lm_min < theta_abs && row.lm_min < top_tmin - delta_rel)
-                        || (row.lm_min < -10.8 && row.lm_min < top_tmin - 1.5)
+                        || (!is_cohesive_mode && row.lm_min < -10.8 && row.lm_min < top_tmin - 1.5)
                     {
                         continue;
                     }
                 }
-                if row.prior_min < -5.8
+                if !is_cohesive_mode
+                    && row.prior_min < -5.8
                     && row.prior_min < (top_pmin - 3.5)
                     && (!row.has_trans || row.lm_min < top_tmin - 2.5)
                 {
@@ -2660,7 +3637,7 @@ impl Backend {
                         .enumerate()
                         .filter_map(|(i, (a, b))| (a != b).then_some(i))
                         .collect();
-                    if diff_pos.len() >= 2 {
+                    if diff_pos.len() >= 2 && !is_cohesive_mode {
                         let non_adj = diff_pos.windows(2).all(|w| w[1] - w[0] >= 2);
                         if non_adj && gap > 1.8 {
                             let is_cartesian = (0..kept_diff_sets.len()).any(|ia| {
@@ -2686,7 +3663,11 @@ impl Backend {
                 }
                 z_kept += w_i;
             }
-            kept.push(row.clone());
+            let mut accepted = row.clone();
+            accepted.cohesive_alt = !has_hist && is_cohesive_mode;
+            kept.push(accepted);
+            kept_meta.push((r_words, r_plain.clone(), sc_base, row.bi_stats.clone()));
+            seen_segs_kept.insert(r_plain);
         }
         kept.truncate(cap_n);
         kept
@@ -2755,6 +3736,20 @@ impl Backend {
             text::strip(&near)
         };
         let start = tag_context.chars().count();
+        let prev_ctx_word = if near.ends_with(' ') {
+            let mut last_alpha = String::new();
+            let mut cur_alpha = String::new();
+            for ch in near.chars().chain(std::iter::once(' ')) {
+                if text::alpha(ch) {
+                    cur_alpha.push(ch);
+                } else if !cur_alpha.is_empty() {
+                    last_alpha = std::mem::take(&mut cur_alpha);
+                }
+            }
+            last_alpha
+        } else {
+            String::new()
+        };
         let n_words_est = segs
             .first()
             .map_or(1, |s| text::words(&s.text).len().max(1));
@@ -2795,11 +3790,17 @@ impl Backend {
 
         let seg_parallel: Vec<bool> = segs.iter().map(|s| has_parallel_labels(&s.text)).collect();
         if seg_parallel.iter().skip(1).any(|&b| b) {
-            total_cap = total_cap.max(26);
+            total_cap = total_cap.max(28);
         }
 
+        let tag_inputs: Vec<String> = segs
+            .iter()
+            .map(|seg| format!("{tag_context}{}", seg.text))
+            .collect();
+        let rich_rows = self.tag_rich_batch(&tag_inputs)?;
+
         let mut seg_decoded: Vec<Vec<(f64, f64, String, f64)>> = Vec::with_capacity(segs.len());
-        for (idx, seg) in segs.iter().enumerate() {
+        for ((idx, seg), rich_row) in segs.iter().enumerate().zip(&rich_rows) {
             let budget = if idx == 0 {
                 lead_budget
             } else if seg_parallel[idx] {
@@ -2807,8 +3808,7 @@ impl Backend {
             } else {
                 alt_budget
             };
-            let lp = self.tag_lp(&(tag_context.clone() + &seg.text))?;
-            let hyps = self.decode(&seg.text, &lp, start, budget, per_word);
+            let hyps = self.decode(&seg.text, rich_row, start, budget, per_word, &prev_ctx_word);
             seg_decoded.push(
                 hyps.into_iter()
                     .map(|h| (h.tag_sum, h.tag_min, h.text, seg.score))
@@ -2922,7 +3922,6 @@ impl Backend {
         if cand_texts.is_empty() {
             return Ok(Vec::new());
         }
-
         let v6_details = self.lm_scores_v6(&near, &cand_texts)?;
         let bonuses = if let Some(history) = &self.history {
             history.bonuses(context, &raw, &cand_texts)?
@@ -2948,10 +3947,10 @@ impl Backend {
                         let is_orphan = if p_last.chars().count() >= 2 {
                             !self.lm_vocab.contains_key(&w_last)
                         } else {
-                            let has_colloc = self
-                                .collocations
-                                .as_ref()
-                                .is_some_and(|c| c.lookup(&w_prev, &w_last).is_some());
+                            let has_colloc = self.collocations.as_ref().is_some_and(|c| {
+                                c.lookup(&w_prev, &w_last).is_some()
+                                    || c.has_designator_head(&w_prev, 0.85)
+                            });
                             let has_par = eff_nwords >= 4
                                 && (0..eff_nwords - 3).any(|k_i| {
                                     text::lower(c_words[k_i]) == w_prev
@@ -2963,6 +3962,69 @@ impl Backend {
                         if is_orphan {
                             eff_nwords -= 1;
                         }
+                    }
+                }
+                let mut bi_stats: Option<Vec<(f64, f64, f64, bool)>> = None;
+                let mut has_desig_pair = false;
+                if let Some(colloc) = &self.collocations {
+                    if c_words.len() >= 2 {
+                        let low_ws: Vec<String> =
+                            c_words.iter().map(|w| text::lower(w)).collect();
+                        let mut par_s: HashMap<&str, HashSet<&str>> = HashMap::new();
+                        for w_pair in low_ws.windows(2) {
+                            if w_pair[0].chars().count() >= 2
+                                && w_pair[1].len() == 1
+                                && w_pair[1].as_bytes()[0].is_ascii_lowercase()
+                            {
+                                par_s
+                                    .entry(w_pair[0].as_str())
+                                    .or_default()
+                                    .insert(w_pair[1].as_str());
+                            }
+                        }
+                        let par_heads: HashSet<&str> = par_s
+                            .into_iter()
+                            .filter_map(|(st, ls)| (ls.len() >= 2).then_some(st))
+                            .collect();
+                        let mut b_vec = Vec::with_capacity(low_ws.len() - 1);
+                        for b_i in 0..(low_ws.len() - 1) {
+                            let uw = &low_ws[b_i];
+                            let vw = &low_ws[b_i + 1];
+                            let pu = text::strip(uw);
+                            let pv = text::strip(vw);
+                            let crosses_par_np = b_i + 2 < low_ws.len()
+                                && par_heads.contains(low_ws[b_i + 1].as_str())
+                                && low_ws[b_i + 2].len() == 1
+                                && low_ws[b_i + 2].as_bytes()[0].is_ascii_lowercase();
+                            if crosses_par_np {
+                                b_vec.push((0.0, 0.0, 0.0, false));
+                                continue;
+                            }
+                            let mut pmi_b = colloc.lookup(uw, vw).map_or(0.0, |(p, _)| p);
+                            let (mut kp_b, kc_b) =
+                                if let Some((kp, kc)) = colloc.lookup_key_stats(uw, vw) {
+                                    (kp, kc)
+                                } else {
+                                    (0.0, colloc.plain_pair_count(&pu, &pv))
+                                };
+                            let has_disjoint = colloc
+                                .plain_candidates(&pu, &pv)
+                                .iter()
+                                .any(|(u_alt, v_alt, pmi_alt, _)| {
+                                    u_alt != uw && v_alt != vw && *pmi_alt >= 2.2
+                                });
+                            if uw.chars().count() >= 2
+                                && vw.len() == 1
+                                && vw.as_bytes()[0].is_ascii_lowercase()
+                                && colloc.has_designator_head(uw, 0.85)
+                            {
+                                has_desig_pair = true;
+                                pmi_b = pmi_b.max(2.5);
+                                kp_b = kp_b.max(0.05);
+                            }
+                            b_vec.push((pmi_b, kp_b, kc_b, has_disjoint));
+                        }
+                        bi_stats = Some(b_vec);
                     }
                 }
                 let nwords = eff_nwords as f64;
@@ -2984,6 +4046,9 @@ impl Backend {
                     unk: unk_cnt,
                     history: bonuses[i],
                     exact_ok: plausible_typing,
+                    bi_stats,
+                    has_desig_pair,
+                    cohesive_alt: false,
                 }
             })
             .collect();

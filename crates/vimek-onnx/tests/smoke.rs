@@ -13,7 +13,13 @@ use vimek_onnx::{Backend, Paths};
 #[test]
 fn real_models_segment_and_mark_unspaced_input() {
     let Some(runs) = std::env::var_os("VIMEK_MODEL_RUNS").map(PathBuf::from) else { return };
-    let (boundary_dir, tagger_dir, lm_dir) = if runs.join("ds-boundary-v3").is_dir()
+    let (boundary_dir, tagger_dir, lm_dir) = if runs.join("ds-boundary-v4").is_dir()
+        && runs.join("ds-tagger-v7-sfcrf").is_dir()
+        && runs.join("ds-syllable-lm-v7").is_dir()
+        && std::env::var_os("VIMEK_LEGACY_MODELS").is_none()
+    {
+        ("ds-boundary-v4", "ds-tagger-v7-sfcrf", "ds-syllable-lm-v7")
+    } else if runs.join("ds-boundary-v3").is_dir()
         && runs.join("ds-tagger-v3-crf").is_dir()
         && runs.join("ds-syllable-lm-v6").is_dir()
         && std::env::var_os("VIMEK_LEGACY_MODELS").is_none()
@@ -28,12 +34,13 @@ fn real_models_segment_and_mark_unspaced_input() {
     } else {
         ("ds-boundary-v2", "ds-tagger-large", "ds-syllable-lm")
     };
+    let weights_file = runs.join("weights.json");
     let mut backend = Backend::load(Paths {
         boundary: runs.join(boundary_dir),
         tagger: runs.join(tagger_dir),
         lm: runs.join(lm_dir),
         history: None,
-        weights: None,
+        weights: weights_file.is_file().then_some(weights_file),
         threads: 4,
     })
     .expect("native backend loads with the real models");

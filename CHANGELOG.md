@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.13.0 (2026-12-05)
+
+- Nâng cấp bộ gợi ý AI lên **OmniIME v7** (`suggest-models-6`: `ds-boundary-v4` F1 `99.50%`, `ds-tagger-v7-sfcrf` 12 tầng kết hợp trường ngẫu nhiên song tuyến cấp âm tiết `SF-CRF` `sf_rank=16` + đầu dự đoán viết hoa danh từ chỉ định đạt độ chính xác ký tự `98.13%`, và `ds-syllable-lm-v7` 6 tầng / `max_len=128` / 32k từ vựng giữ chữ cái chỉ định `[A-Z]` cùng bảng kết hợp từ nhị phân `collocations.bin` thế hệ `VMCL v2`, đóng gói lai INT8/FP16 ~85 MB) đồng bộ `1:1` trong lõi Rust `vimek-onnx` hoàn toàn không hardcode danh sách từ:
+  - Giải quyết đồng thời các tổ hợp đa nghĩa hai chế độ ngữ cảnh (`daden` → `đã đến` / `da đen`, `camonvidaden` → có `cảm ơn vì da đen`, `thanglon` / `chucmungthanglon` → giữ đầy đủ phương án hội thoại `thằng lồn` / `chúc mừng thằng lồn`, `cungco` → `củng cố`), tách và định danh chính xác chữ cái sau danh từ đơn lẫn song song (`conga` → `cổng a`, `divaoconga` → `đi vào cổng a`, `congacanhcongb` → `cổng a cạnh cổng b`), cùng khôi phục câu dài pha tiếng Anh hoặc nuốt phụ âm ranh giới (`vietiep` → `viết tiếp`, `captionayduocvietmakhongcantelexhayvni` → `caption này được viết mà không cần telex hay vni`).
+  - Đạt `EM@1 = 83.6%` (`elastic_recall = 92.4%`) trên cụm gõ theo ngữ cảnh, `EM@1 = 80.3%` (`elastic_recall = 91.7%`) trên cụm pha tiếng Anh & danh từ chỉ định, và `EM@1 = 68.22%` (`word_acc = 97.59%`, `CER = 0.86%`) trên toàn đoạn văn bản dài không khoảng trắng, đồng thời chạy suy luận batch đơn lần trong `vimek-onnx`.
+
 ## 1.12.1 (2026-12-05)
 
 - Sửa: cửa sổ Bảng điều khiển chỉ hiện một khung đen trên máy không có driver OpenGL dùng được (card màn hình chưa cài driver, máy ảo, Remote Desktop). Cửa sổ giờ vẽ bằng DirectX 12 (tự dùng bộ vẽ phần mềm của Windows khi không có GPU), lùi về OpenGL nếu DirectX 12 không chạy, và báo lỗi bằng hộp thoại thay vì thoát im lặng khi cả hai đều không được.

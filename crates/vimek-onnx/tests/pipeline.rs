@@ -14,6 +14,7 @@ struct Case {
     raw: String,
     k: usize,
     python: Vec<String>,
+    python_elastic: Option<Vec<String>>,
 }
 
 struct Models {
@@ -48,6 +49,11 @@ fn optional_models() -> Option<Models> {
                 .iter()
                 .map(|value| value.as_str().expect("candidate string").to_owned())
                 .collect(),
+            python_elastic: row.get("python_elastic").and_then(|v| v.as_array()).map(|arr| {
+                arr.iter()
+                    .map(|value| value.as_str().expect("elastic candidate string").to_owned())
+                    .collect()
+            }),
         })
         .collect();
     assert!(
@@ -58,7 +64,13 @@ fn optional_models() -> Option<Models> {
 }
 
 fn paths(models: &Models, history: Option<&Path>) -> Paths {
-    let (boundary_dir, tagger_dir, lm_dir) = if models.runs.join("ds-boundary-v3").is_dir()
+    let (boundary_dir, tagger_dir, lm_dir) = if models.runs.join("ds-boundary-v4").is_dir()
+        && models.runs.join("ds-tagger-v7-sfcrf").is_dir()
+        && models.runs.join("ds-syllable-lm-v7").is_dir()
+        && std::env::var_os("VIMEK_LEGACY_MODELS").is_none()
+    {
+        ("ds-boundary-v4", "ds-tagger-v7-sfcrf", "ds-syllable-lm-v7")
+    } else if models.runs.join("ds-boundary-v3").is_dir()
         && models.runs.join("ds-tagger-v3-crf").is_dir()
         && models.runs.join("ds-syllable-lm-v6").is_dir()
         && std::env::var_os("VIMEK_LEGACY_MODELS").is_none()
@@ -73,12 +85,13 @@ fn paths(models: &Models, history: Option<&Path>) -> Paths {
     } else {
         ("ds-boundary-v2", "ds-tagger-large", "ds-syllable-lm")
     };
+    let weights = std::env::var_os("VIMEK_MODEL_WEIGHTS").map(PathBuf::from);
     Paths {
         boundary: models.runs.join(boundary_dir),
         tagger: models.runs.join(tagger_dir),
         lm: models.runs.join(lm_dir),
         history: history.map(Path::to_path_buf),
-        weights: None,
+        weights,
         threads: 4,
     }
 }
@@ -130,6 +143,16 @@ fn model_candidates_match_python_golden_order_exactly() {
             case.screen,
             case.k
         );
+        if let Some(expected_elastic) = &case.python_elastic {
+            let rust_elastic = backend
+                .suggest_elastic(&case.context, &case.screen, &case.raw, 32)
+                .expect("model elastic suggestions");
+            assert_eq!(
+                &rust_elastic, expected_elastic,
+                "ELASTIC MISMATCH raw={:?}, context={:?}, screen={:?}",
+                case.raw, case.context, case.screen
+            );
+        }
     }
     // Revisit contexts after unrelated requests to detect stale state reuse.
     for case in models.cases.iter().rev() {
@@ -350,19 +373,25 @@ fn canonical_zero_eos_ignores_nonzero_or_invalid_legacy_alias() {
     let Some(models) = optional_models() else {
         return;
     };
+    let base_cfg = paths(&models, None);
+    let base_json: Value = if let Some(wp) = &base_cfg.weights {
+        let parsed: Value = serde_json::from_slice(&std::fs::read(wp).expect("read base weights"))
+            .expect("parse base weights");
+        if parsed.is_array() {
+            json!({ "weights": parsed })
+        } else {
+            parsed
+        }
+    } else {
+        json!({ "weights": [1.0, 0.5, 0.25, 1.8] })
+    };
     let temp = tempfile::tempdir().unwrap();
     let weights = temp.path().join("weights.json");
     for alias in [json!(0.5), json!("invalid"), Value::Null] {
-        std::fs::write(
-            &weights,
-            serde_json::to_vec(&json!({
-                "weights": [1.0, 0.5, 0.25, 1.8],
-                "eos_weight": 0.0,
-                "lm_eos_weight": alias,
-            }))
-            .unwrap(),
-        )
-        .unwrap();
+        let mut obj = base_json.clone();
+        obj["eos_weight"] = json!(0.0);
+        obj["lm_eos_weight"] = alias.clone();
+        std::fs::write(&weights, serde_json::to_vec(&obj).unwrap()).unwrap();
         let mut config = paths(&models, None);
         config.weights = Some(weights.clone());
         let mut backend = Backend::load(config)

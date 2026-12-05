@@ -5,9 +5,9 @@
 param(
     [Parameter(Mandatory)] [string]$Models,
     [string]$OutDir = 'dist/suggest',
-    [string]$BoundaryModel = 'ds-boundary-v3',
-    [string]$TaggerModel = 'ds-tagger-v3-crf',
-    [string]$LmModel = 'ds-syllable-lm-v6',
+    [string]$BoundaryModel = 'ds-boundary-v4',
+    [string]$TaggerModel = 'ds-tagger-v7-sfcrf',
+    [string]$LmModel = 'ds-syllable-lm-v7',
     [string]$Weights = ''
 )
 $ErrorActionPreference = 'Stop'
@@ -73,6 +73,8 @@ try {
     }
     if ($weightsFull) {
         Copy-Item -LiteralPath $weightsFull -Destination (Join-Path $outPath 'models/weights.json')
+    } elseif (Test-Path -LiteralPath (Join-Path $modelsFull 'weights.json')) {
+        Copy-Item -LiteralPath (Join-Path $modelsFull 'weights.json') -Destination (Join-Path $outPath 'models/weights.json')
     }
     New-Item -ItemType Directory -Force (Join-Path $outPath 'licenses') | Out-Null
     Copy-Item -LiteralPath $license -Destination (Join-Path $outPath 'licenses/vimek-models.txt')
