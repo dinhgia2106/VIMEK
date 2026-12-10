@@ -1,6 +1,6 @@
 # VIMEK
 
-> VIMEK is an all-in-one Vietnamese, Chinese and Japanese input app for Windows 10 and 11, with offline AI suggestions, Telex, VNI, English-safe spell checking and WASD-safe Game Mode.
+> VIMEK is an all-in-one Vietnamese, Japanese, Chinese and English input app for Windows 10 and 11, with offline AI suggestions, Telex, VNI, automatic English word restoration and WASD-safe Game Mode.
 
 Latest release: v2.0.2 (Stable)
 
@@ -12,7 +12,8 @@ Latest release: v2.0.2 (Stable)
 
 ## Highlights
 - Five input modes: AI (unaccented typing), Telex + AI, VNI + AI (F1-F5 selection), Telex, and VNI.
-- Type Latin letters: xinchao → xin chào, nihao → 你好, konnichiwa → こんにちは, watashiwa → 私は.
+- Type Latin letters: xinchao → xin chào, nihao → 你好, konichiha → こんにちは, watashiwa → 私は.
+- English with Telex: “word” may become “ưỏd” under Vietnamese typing rules; VIMEK recognizes the English word and restores “word” automatically. English is not an extra AI suggestion language to enable.
 - Chinese Pinyin with Simplified or Traditional Chinese (Taiwan / Hong Kong); Japanese Romaji with Japanese text suggestions.
 - On Windows x64 with Unicode, enable Chinese and/or Japanese in Multilingual AI suggestions. Only Vietnamese is enabled by default; several languages can be enabled together.
 - Suggestions run offline on your PC without an account and turn off in password fields and terminals. The x86 package has Telex/VNI and no AI suggestions.
