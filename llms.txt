@@ -2,7 +2,7 @@
 
 > VIMEK is an all-in-one Vietnamese, Japanese, Chinese and English input app for Windows 10 and 11, with offline AI suggestions, Telex, VNI, automatic English word restoration and WASD-safe Game Mode.
 
-Latest release: v2.0.2 (Stable)
+Latest release: v3.0.0 (Stable)
 
 ## Key Pages
 - Vietnamese Homepage: https://vimek.vn/
@@ -23,5 +23,5 @@ Latest release: v2.0.2 (Stable)
 ## Links
 - GitHub Repository: https://github.com/dinhgia2106/VIMEK
 - Releases: https://github.com/dinhgia2106/VIMEK/releases
-- Windows x64 Download: https://github.com/dinhgia2106/VIMEK/releases/download/v2.0.2/VIMEK-2.0.2-Windows-x64.zip
-- Windows x86 Download: https://github.com/dinhgia2106/VIMEK/releases/download/v2.0.2/VIMEK-2.0.2-Windows-x86.zip
+- Windows x64 Download: https://github.com/dinhgia2106/VIMEK/releases/download/v3.0.0/VIMEK-3.0.0-Windows-x64.zip
+- Windows x86 Download: https://github.com/dinhgia2106/VIMEK/releases/download/v3.0.0/VIMEK-3.0.0-Windows-x86.zip
