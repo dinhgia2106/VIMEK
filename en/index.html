@@ -4,13 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#fbfbfa" />
-    <meta name="description" content="Download VIMEK: a fast native Rust Vietnamese IME for Windows 10 and 11 with offline AI accent restoration, Telex, VNI, smart English spellcheck, and WASD-safe Game Mode." />
-    <meta name="keywords" content="VIMEK, Vietnamese keyboard, Vietnamese IME Windows 11, offline AI Vietnamese typing, Telex, VNI, Unikey alternative, Rust, WASD game mode" />
+    <meta name="description" content="VIMEK for Windows brings Vietnamese, Chinese and Japanese input together: offline AI suggestions, Telex, VNI, Simplified/Traditional Chinese and Game Mode." />
+    <meta name="keywords" content="VIMEK, all-in-one keyboard, multilingual input, Vietnamese keyboard, Chinese input, Japanese input, Pinyin, Romaji, Simplified Chinese, Traditional Chinese, offline AI, Telex, VNI, Windows" />
     <meta name="robots" content="index, follow" />
     <meta name="google-site-verification" content="Y8BIQxGxZ2ypUWrOMrLdJiuZjEOKHyQlCn7Zto7vdj4" />
     <meta property="og:site_name" content="VIMEK" />
-    <meta property="og:title" content="VIMEK — Vietnamese keyboard with lightweight AI for Windows" />
-    <meta property="og:description" content="Type without accents or spaces and get suggestions offline on a regular PC. Includes Telex, VNI, English-safe spellcheck, and WASD-safe Game Mode." />
+    <meta property="og:title" content="VIMEK — Vietnamese, Chinese &amp; Japanese in one keyboard" />
+    <meta property="og:description" content="Type Latin letters. Choose xin chào, 你好 or こんにちは. Offline multilingual suggestions, Telex, VNI and Game Mode in one Windows app." />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:locale:alternate" content="vi_VN" />
@@ -18,10 +18,10 @@
     <meta property="og:image" content="https://vimek.vn/assets/og-en.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="VIMEK demo showing offline AI Vietnamese diacritic and word-splitting suggestions" />
+    <meta property="og:image:alt" content="VIMEK: all-in-one Vietnamese, Chinese and Japanese input with offline suggestions" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="VIMEK — Vietnamese keyboard with lightweight AI for Windows" />
-    <meta name="twitter:description" content="Type without accents or spaces and get suggestions offline on a regular PC. Includes Telex, VNI, English-safe spellcheck, and WASD-safe Game Mode." />
+    <meta name="twitter:title" content="VIMEK — Vietnamese, Chinese &amp; Japanese in one keyboard" />
+    <meta name="twitter:description" content="Type Latin letters. Choose xin chào, 你好 or こんにちは. Offline multilingual suggestions, Telex, VNI and Game Mode in one Windows app." />
     <meta name="twitter:image" content="https://vimek.vn/assets/og-en.png" />
     <link rel="canonical" href="https://vimek.vn/en/" />
     <link rel="alternate" hreflang="vi" href="https://vimek.vn/" />
@@ -35,9 +35,9 @@
     <script src="../app.js" defer></script>
     <script src="../compat-core.js" defer></script>
     <script src="../compat-ui.js" defer></script>
-    <title>VIMEK — Vietnamese keyboard with lightweight offline AI for Windows</title>
-    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://vimek.vn/#website","name":"VIMEK","url":"https://vimek.vn/","inLanguage":["vi","en"],"publisher":{"@type":"Person","name":"GrazT","url":"https://github.com/dinhgia2106"}},{"@type":"SoftwareApplication","@id":"https://vimek.vn/en/#software","name":"VIMEK","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows 10, Windows 11","inLanguage":["vi","en"],"softwareVersion":"2.0.2","releaseNotes":"https://github.com/dinhgia2106/VIMEK/releases/tag/v2.0.2","downloadUrl":"https://github.com/dinhgia2106/VIMEK/releases/download/v2.0.2/VIMEK-2.0.2-Windows-x64.zip","screenshot":"https://vimek.vn/assets/og-en.png","license":"https://github.com/dinhgia2106/VIMEK/blob/main/LICENSE.md","isAccessibleForFree":true,"description":"Download VIMEK: a fast native Rust Vietnamese IME for Windows 10 and 11 with offline AI accent restoration, Telex, VNI, smart English spellcheck, and WASD-safe Game Mode.","author":{"@type":"Person","name":"GrazT","url":"https://github.com/dinhgia2106"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"FAQPage","@id":"https://vimek.vn/en/#faq","mainEntity":[{"@type":"Question","name":"How is VIMEK different from traditional Vietnamese keyboards like UniKey or EVKey?","acceptedAnswer":{"@type":"Answer","text":"Alongside full Telex, VNI, free tone placement, and legacy charsets, VIMEK is written independently in Rust with three major advantages: (1) built-in offline AI that adds accents and spaces from unaccented typing, (2) Game Mode that keeps W/A/S/D keys clean in games while letting you type Vietnamese in chat, and (3) English-aware spell checking."}},{"@type":"Question","name":"Does VIMEK send what I type to the internet for AI suggestions?","acceptedAnswer":{"@type":"Answer","text":"No. The AI suggestion engine runs 100% locally on your computer via ONNX Runtime, requiring no internet connection or account. Suggestions also disable automatically in password fields and terminals. Anonymous usage statistics are off by default and only enabled if you explicitly opt in."}},{"@type":"Question","name":"Do I need a dedicated GPU to use AI suggestions?","acceptedAnswer":{"@type":"Answer","text":"No. VIMEK's ONNX models are small and run directly on a regular 64-bit Windows CPU with tens-of-milliseconds latency."}},{"@type":"Question","name":"How does VIMEK prevent stuck or broken W/A/S/D keys in games?","acceptedAnswer":{"@type":"Answer","text":"Open Settings > Apps > Game mode. Popular titles are enabled automatically, and you can add any game .exe. While playing, letter keys go straight to the game for movement; pressing Enter or / to chat lets VIMEK compose Vietnamese normally."}},{"@type":"Question","name":"Why does Windows SmartScreen warn on first launch?","acceptedAnswer":{"@type":"Answer","text":"Because VIMEK is an independent alpha project without a commercial code-signing certificate yet, Windows SmartScreen warns on new executables. Always download from official GitHub Releases, verify SHA256SUMS.txt, or build directly from the public Rust source code."}}]}]}</script>
-    <script type="application/json" id="compat-i18n">{"status":{"waiting":"Waiting for Step 1","checking":"Checking…","running":"Running benchmark…","done":"Completed","skipped":"Skipped","stopped":"Stopped","pass":"Compatible","warn":"Note","fail":"Unsupported","error":"Unable to run"},"osNames":{"windows_11":"Windows 11","windows_10":"Windows 10","windows_10_11":"Windows 10 / 11","windows_8_1":"Windows 8.1","windows_8":"Windows 8","windows_7":"Windows 7","windows_legacy":"Older Windows","windows_unknown":"Windows","macos":"macOS","macos_version":"macOS {version}","linux":"Linux","chromeos":"ChromeOS","android":"Android","ios":"iOS / iPadOS","unknown":"Unknown"},"archNames":{"x64":"64-bit (x64)","x86":"32-bit (x86)","arm64":"ARM64 (64-bit)","arm64_mac":"Apple Silicon (ARM64)","x64_mac":"Intel (x64)","unknown":"Not exposed by browser"},"cpuValue":"{cores} logical threads","cpuUnknown":"Hidden by browser","ramCappedValue":"≥ {ram} GB (browser caps reported RAM at 8 GB)","ramValue":"{ram} GB","ramUnknown":"Not exposed by browser (≥ 4 GB recommended)","platformNotes":{"full_windows_x64":"Fully compatible with the official VIMEK Windows x64 package (includes ONNX Runtime and bundled local AI models).","windows_arm64":"Windows ARM64 can run VIMEK Windows x64 via Windows x64 emulation, with slightly higher AI latency than native x64.","windows_unknown_arch":"Detected Windows 10/11, though this browser hides 64-bit vs 32-bit details. Most modern Windows 10/11 PCs are 64-bit and run the x64 AI package.","windows_x86":"32-bit Windows supports VIMEK x86 (full Telex, VNI, and Game Mode), without bundled AI suggestions.","windows_legacy":"VIMEK requires Windows 10 or Windows 11. Windows 7, 8, and 8.1 are not officially supported.","macos_arm64":"VIMEK for Apple Silicon Macs (local AI requires macOS 14+) is being finished and has no download yet; this page currently publishes Windows packages.","macos_x64":"VIMEK for Intel Macs (Telex, VNI, Game Mode) is being finished and will not bundle AI because ONNX Runtime 1.24+ dropped macOS x64.","macos_legacy":"Local ONNX AI on Apple Silicon requires macOS 14 or newer. VIMEK for macOS has no download yet.","macos_unknown_arch":"This browser masks Apple Silicon vs Intel details on macOS. VIMEK for macOS has no download yet (AI will require Apple Silicon + macOS 14+).","unsupported_os":"VIMEK is a desktop keyboard for Windows (macOS is being finished) and does not currently support this operating system."},"progress":{"step1":"Inspecting operating system, architecture, and browser-exposed hardware…","initWorkers":"Initializing {workers} simulation workers and {mb} MB weight slabs…","singleThread":"Measuring single-thread compute throughput (INT8 neural network)…","baselineFrames":"Measuring idle browser frame cadence…","parallelBurst":"Running {workers}-thread simulated AI bursts & tracking UI smoothness ({done}/{total})…","fallbackRun":"Web Workers unavailable — running single-thread fallback simulation ({done}/{total})…"},"skippedNote":"This platform does not run the Windows x64 AI package, so the automatic benchmark was skipped. You can still run the CPU simulation manually below.","stoppedNote":"Benchmark stopped. You can click Run again or start the CPU simulation below anytime.","readyNote":"Step 1 environment inspection is ready. Click below whenever you want to start the simulated AI benchmark.","realtimeTiers":{"excellent":"Very smooth","good":"Smooth","borderline":"Workable","slow":"Slow"},"impactTiers":{"low":"Very light","moderate":"Moderate","high":"Heavy"},"metrics":{"latencyPrimary":"~{ms} ms","realtimeNotes":{"excellent":"Plenty of headroom for instant AI suggestions with virtually no noticeable delay.","good":"Responsive for everyday Vietnamese typing.","borderline":"Usable, with occasional slight pause on very long unspaced phrases.","slow":"A bit slow for realtime suggestions; core Telex/VNI mode is recommended."},"impactNotes":{"low":"Barely noticeable alongside browsers, office apps, or games.","moderate":"Smooth for everyday work; minor load only under heavy multitasking.","high":"May compete with other open apps; disabling AI for core typing is recommended."}},"verdicts":{"optimal":{"badge":"Smooth","title":"Your PC has plenty of headroom to run VIMEK with AI suggestions.","body":"Low latency with comfortable spare resources so you can type alongside other apps with virtually no difference."},"good_with_notes_win":{"badge":"Workable","title":"Your PC can run VIMEK with AI suggestions for everyday typing.","body":"If you ever want zero AI overhead during heavy gaming or multitasking, you can switch to Telex/VNI in one click from the tray."},"good_with_notes_arm64":{"badge":"Runs via x64 emulation","title":"Windows ARM64 can run VIMEK x64 under emulation with workable performance.","body":"Running the x64 package via Windows emulation adds some AI latency compared to native x64. You can switch to pure Telex or VNI anytime if you prefer instant zero-AI typing."},"good_with_notes_macos":{"badge":"macOS: download coming","title":"This Mac has plenty of headroom for VIMEK's realtime AI models.","body":"This page publishes Windows packages; VIMEK for macOS (local AI on Apple Silicon, macOS 14+) is being finished."},"typing_only_perf":{"badge":"Best with core typing (AI off)","title":"VIMEK's Rust Telex/VNI keyboard and Game Mode will run lightly, but AI is not recommended.","body":"Local AI inference would add noticeable delay or compete with other open apps on this CPU/RAM. You can still enjoy the full Rust keyboard (\u003c 30 MB RAM) by selecting Telex or VNI mode."},"typing_only_x86":{"badge":"Use Windows x86 build","title":"32-bit Windows runs VIMEK x86 with full Telex, VNI, and Game Mode.","body":"Bundled AI suggestions require 64-bit Windows and x64 ONNX Runtime. Download the lightweight Windows x86 package without AI models."},"typing_only_macos_intel":{"badge":"Intel macOS (core typing, coming)","title":"Intel Macs will run VIMEK's keyboard (without AI) once the macOS version ships.","body":"ONNX Runtime 1.24+ dropped macOS x64 support, so the Intel version will not bundle local AI. Telex, VNI, InputMethodKit, and Game Mode work fully."},"typing_only_macos_legacy":{"badge":"macOS older than 14 (core typing)","title":"This macOS version is below the macOS 14+ requirement for local AI suggestions.","body":"Local ONNX Runtime on Apple Silicon requires macOS 14 or newer. Once VIMEK for macOS ships, upgrade macOS for AI suggestions or use core typing (Telex, VNI, InputMethodKit, Game Mode)."},"unsupported_legacy_win":{"badge":"Older Windows not supported","title":"This Windows version is older than VIMEK's minimum requirement.","body":"VIMEK and ONNX Runtime 1.24 target Windows 10 and Windows 11. Upgrade to 64-bit Windows 10 or 11 for full support."},"unsupported_os":{"badge":"OS not supported","title":"This device's operating system is not currently supported by VIMEK releases.","body":"VIMEK currently ships packages for Windows 10/11 (macOS is being finished). Open this page on your Windows PC to test hardware and download."}},"cta":{"windows_x64":"Download Windows x64 (with AI)","windows_x64_no_ai":"Download Windows x64 (use Telex/VNI)","windows_x86":"Download Windows x86 (Telex/VNI)","macos_source":"See available downloads","none":"View download options"},"errorRun":"Could not finish the benchmark in this browser. Please try again or download directly below."}</script>
+    <title>VIMEK — All-in-one Vietnamese, Chinese &amp; Japanese input</title>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://vimek.vn/#website","name":"VIMEK","url":"https://vimek.vn/","inLanguage":["vi","en"],"publisher":{"@type":"Person","name":"GrazT","url":"https://github.com/dinhgia2106"}},{"@type":"SoftwareApplication","@id":"https://vimek.vn/en/#software","name":"VIMEK","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows 10, Windows 11","inLanguage":["vi","en"],"softwareVersion":"2.0.2","releaseNotes":"https://github.com/dinhgia2106/VIMEK/releases/tag/v2.0.2","downloadUrl":"https://github.com/dinhgia2106/VIMEK/releases/download/v2.0.2/VIMEK-2.0.2-Windows-x64.zip","screenshot":"https://vimek.vn/assets/og-en.png","license":"https://github.com/dinhgia2106/VIMEK/blob/main/LICENSE.md","isAccessibleForFree":true,"description":"VIMEK for Windows brings Vietnamese, Chinese and Japanese input together: offline AI suggestions, Telex, VNI, Simplified/Traditional Chinese and Game Mode.","featureList":["Vietnamese input","Chinese Pinyin input","Japanese Romaji input","Offline AI suggestions","Telex","VNI","Game Mode"],"author":{"@type":"Person","name":"GrazT","url":"https://github.com/dinhgia2106"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"FAQPage","@id":"https://vimek.vn/en/#faq","mainEntity":[{"@type":"Question","name":"How do I enable Chinese and Japanese?","acceptedAnswer":{"@type":"Answer","text":"Multilingual AI suggestions require Windows x64 and the Unicode charset. Choose AI, Telex + AI or VNI + AI mode. Open Multilingual AI suggestions (Gợi ý đa ngôn ngữ bằng AI) in the control panel and enable Chinese and/or Japanese. Only Vietnamese is enabled by default. Enabled languages are suggested together; choose AI mode to keep Latin letters unchanged while composing."}},{"@type":"Question","name":"Are Traditional Chinese and Japanese supported?","acceptedAnswer":{"@type":"Answer","text":"Yes. Type Chinese Pinyin, such as nihao → 你好, and choose Simplified or Traditional Chinese (Taiwan / Hong Kong). For Japanese, type Romaji such as konnichiwa → こんにちは or watashiwa → 私は. You can accept an opening phrase and continue without unwanted spaces after Han characters or Kana."}},{"@type":"Question","name":"Can I type Vietnamese, Chinese and Japanese with VIMEK?","acceptedAnswer":{"@type":"Answer","text":"Yes. VIMEK combines Vietnamese Telex/VNI with AI suggestions for Vietnamese, Chinese and Japanese from Latin letters. You can enable several languages together, choose Simplified or Traditional Chinese and type Japanese using Romaji, alongside Game Mode, charset conversion and text expansion."}},{"@type":"Question","name":"Does VIMEK send what I type to the internet for AI suggestions?","acceptedAnswer":{"@type":"Answer","text":"No. Vietnamese, Chinese and Japanese suggestions are processed offline on your PC without an account. Suggestions turn off in password fields and terminals. Anonymous data sharing is a separate option, off by default and enabled only with your consent."}},{"@type":"Question","name":"Do I need a dedicated GPU to use AI suggestions?","acceptedAnswer":{"@type":"Answer","text":"No dedicated GPU is needed. AI suggestions use the CPU on 64-bit Windows. Use the compatibility check on this page for an estimate of performance; Telex/VNI remain available with AI turned off."}},{"@type":"Question","name":"How does VIMEK prevent stuck or broken W/A/S/D keys in games?","acceptedAnswer":{"@type":"Answer","text":"Open Settings > Apps > Game mode. Popular titles are enabled automatically, and you can add any game .exe. While playing, letter keys go straight to the game for movement; pressing Enter or / to chat lets VIMEK compose Vietnamese normally."}},{"@type":"Question","name":"Why does Windows SmartScreen warn on first launch?","acceptedAnswer":{"@type":"Answer","text":"VIMEK packages are not code-signed yet, so Windows may warn when you first open them. Download from official GitHub Releases or the buttons on this page, and verify the package name and its SHA-256 hash in SHA256SUMS.txt before running."}}]}]}</script>
+    <script type="application/json" id="compat-i18n">{"status":{"waiting":"Waiting for Step 1","checking":"Checking…","running":"Running benchmark…","done":"Completed","skipped":"Skipped","stopped":"Stopped","pass":"Compatible","warn":"Note","fail":"Unsupported","error":"Unable to run"},"osNames":{"windows_11":"Windows 11","windows_10":"Windows 10","windows_10_11":"Windows 10 / 11","windows_8_1":"Windows 8.1","windows_8":"Windows 8","windows_7":"Windows 7","windows_legacy":"Older Windows","windows_unknown":"Windows","macos":"macOS","macos_version":"macOS {version}","linux":"Linux","chromeos":"ChromeOS","android":"Android","ios":"iOS / iPadOS","unknown":"Unknown"},"archNames":{"x64":"64-bit (x64)","x86":"32-bit (x86)","arm64":"ARM64 (64-bit)","arm64_mac":"Apple Silicon (ARM64)","x64_mac":"Intel (x64)","unknown":"Not exposed by browser"},"cpuValue":"{cores} logical threads","cpuUnknown":"Hidden by browser","ramCappedValue":"≥ {ram} GB (browser caps reported RAM at 8 GB)","ramValue":"{ram} GB","ramUnknown":"Not exposed by browser (≥ 4 GB recommended)","platformNotes":{"full_windows_x64":"Meets the OS requirements for VIMEK Windows x64, with offline Vietnamese, Chinese and Japanese AI suggestions.","windows_arm64":"Windows ARM64 can run VIMEK Windows x64 via Windows x64 emulation, with slightly higher AI latency than native x64.","windows_unknown_arch":"Detected Windows 10/11, though this browser hides 64-bit vs 32-bit details. Most modern Windows 10/11 PCs are 64-bit and run the x64 AI package.","windows_x86":"32-bit Windows supports VIMEK x86 (full Telex, VNI, and Game Mode), without bundled AI suggestions.","windows_legacy":"VIMEK requires Windows 10 or Windows 11. Windows 7, 8, and 8.1 are not officially supported.","macos_arm64":"VIMEK for Apple Silicon Macs (local AI requires macOS 14+) is being finished and has no download yet; this page currently publishes Windows packages.","macos_x64":"VIMEK for Intel Macs is being finished, has no download yet and will not include AI suggestions.","macos_legacy":"AI suggestions on Apple Silicon require macOS 14 or newer. VIMEK for macOS has no download yet.","macos_unknown_arch":"This browser masks Apple Silicon vs Intel details on macOS. VIMEK for macOS has no download yet (AI will require Apple Silicon + macOS 14+).","unsupported_os":"VIMEK is a desktop keyboard for Windows (macOS is being finished) and does not currently support this operating system."},"progress":{"step1":"Inspecting operating system, architecture, and browser-exposed hardware…","initWorkers":"Preparing {workers} test tasks and {mb} MB of simulation memory…","singleThread":"Measuring single-thread performance…","baselineFrames":"Measuring idle browser frame cadence…","parallelBurst":"Running {workers}-thread simulated AI bursts & tracking UI smoothness ({done}/{total})…","fallbackRun":"Web Workers unavailable — running single-thread fallback simulation ({done}/{total})…"},"skippedNote":"This platform does not run the Windows x64 AI package, so the automatic benchmark was skipped. You can still run the CPU simulation manually below.","stoppedNote":"Benchmark stopped. You can click Run again or start the CPU simulation below anytime.","readyNote":"Step 1 is complete. Use the button below to run the browser performance estimate.","realtimeTiers":{"excellent":"Very smooth","good":"Smooth","borderline":"Workable","slow":"Slow"},"impactTiers":{"low":"Very light","moderate":"Moderate","high":"Heavy"},"metrics":{"latencyPrimary":"~{ms} ms","realtimeNotes":{"excellent":"Plenty of headroom for instant AI suggestions with virtually no noticeable delay.","good":"Suitable for everyday typing with AI suggestions.","borderline":"Usable, with occasional slight pause on very long unspaced phrases.","slow":"A bit slow for realtime suggestions; core Telex/VNI mode is recommended."},"impactNotes":{"low":"Barely noticeable alongside browsers, office apps, or games.","moderate":"Smooth for everyday work; minor load only under heavy multitasking.","high":"May compete with other open apps; disabling AI for core typing is recommended."}},"verdicts":{"optimal":{"badge":"Smooth","title":"Your PC has plenty of headroom to run VIMEK with AI suggestions.","body":"Low latency with comfortable spare resources so you can type alongside other apps with virtually no difference."},"good_with_notes_win":{"badge":"Workable","title":"Your PC can run VIMEK with AI suggestions for everyday typing.","body":"If you ever want zero AI overhead during heavy gaming or multitasking, you can switch to Telex/VNI in one click from the tray."},"good_with_notes_arm64":{"badge":"Runs via x64 emulation","title":"Windows ARM64 can run VIMEK x64 under emulation with workable performance.","body":"Running the x64 package via Windows emulation adds some AI latency compared to native x64. You can switch to pure Telex or VNI anytime if you prefer instant zero-AI typing."},"good_with_notes_macos":{"badge":"macOS: download coming","title":"This Mac appears capable of running VIMEK AI suggestions.","body":"This page publishes Windows packages; VIMEK for macOS (local AI on Apple Silicon, macOS 14+) is being finished."},"typing_only_perf":{"badge":"Best with core typing (AI off)","title":"VIMEK's Rust Telex/VNI keyboard and Game Mode will run lightly, but AI is not recommended.","body":"AI suggestions may cause delays or affect other apps on this PC. Telex, VNI and the Vietnamese typing tools remain available with AI off."},"typing_only_x86":{"badge":"Use Windows x86 build","title":"32-bit Windows runs VIMEK x86 with full Telex, VNI, and Game Mode.","body":"Vietnamese, Chinese and Japanese AI suggestions require Windows x64. The x86 package includes Telex, VNI and Game Mode for 32-bit Windows, without AI suggestions."},"typing_only_macos_intel":{"badge":"Intel macOS (core typing, coming)","title":"Intel Macs will run VIMEK's keyboard (without AI) once the macOS version ships.","body":"The planned Intel Mac version includes Telex, VNI and Game Mode without AI suggestions. No macOS download is available yet."},"typing_only_macos_legacy":{"badge":"macOS older than 14 (core typing)","title":"This macOS version is below the macOS 14+ requirement for local AI suggestions.","body":"AI suggestions on Apple Silicon require macOS 14 or newer. No macOS download is available yet; core Telex, VNI and Game Mode are planned to work without AI."},"unsupported_legacy_win":{"badge":"Older Windows not supported","title":"This Windows version is older than VIMEK's minimum requirement.","body":"VIMEK requires Windows 10 or Windows 11. Use 64-bit Windows for Vietnamese, Chinese and Japanese AI suggestions."},"unsupported_os":{"badge":"OS not supported","title":"This device's operating system is not currently supported by VIMEK releases.","body":"VIMEK currently ships packages for Windows 10/11 (macOS is being finished). Open this page on your Windows PC to test hardware and download."}},"cta":{"windows_x64":"Download Windows x64 (with AI)","windows_x64_no_ai":"Download Windows x64 (use Telex/VNI)","windows_x86":"Download Windows x86 (Telex/VNI)","macos_source":"See available downloads","none":"View download options"},"errorRun":"Could not finish the benchmark in this browser. Please try again or download directly below."}</script>
   </head>
   <body data-release-channel="Stable">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -54,7 +54,7 @@
           >VIMEK</a
         >
         <nav aria-label="Main navigation">
-          <a href="#ai">AI suggestions</a>
+          <a href="#ai">Languages</a>
           <a href="#features">Features</a>
           <a href="#download">Download</a>
           <a href="#faq">FAQ</a>
@@ -86,8 +86,8 @@
           <p class="release-pill">
             <a href="https://github.com/dinhgia2106/VIMEK/releases/tag/v2.0.2">VIMEK 2.0.2</a>
           </p>
-          <h1>A Vietnamese keyboard with lightweight AI.</h1>
-          <p class="lead">Type without accents or spaces and get suggestions offline on a regular PC. Written in Rust for Windows 10 and 11 with Telex, VNI, English-safe spellcheck, and WASD-safe Game Mode.</p>
+          <h1>Vietnamese. Chinese. Japanese. One keyboard.</h1>
+          <p class="lead">From xin chào to 你好 and こんにちは, type Latin letters and choose suggestions beside your caret. Offline AI, familiar Telex and VNI, and Game Mode come together in one Windows app.</p>
           <div class="actions">
             <a class="button primary" data-download="windows-x64" href="https://github.com/dinhgia2106/VIMEK/releases/download/v2.0.2/VIMEK-2.0.2-Windows-x64.zip"
               ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5" /></svg
@@ -103,10 +103,10 @@
               hidden
             >Check if your PC can run it</button>
           </div>
-          <p class="fine">Windows 10 and 11 · Written in Rust · Free for noncommercial use</p>
+          <p class="fine">Windows 10 and 11 · Multilingual AI on x64 · Free for noncommercial use</p>
         </div>
 
-        <figure class="demo" aria-label="AI Vietnamese typing demo">
+        <figure class="demo" aria-label="Vietnamese, Chinese and Japanese suggestions from Latin letters">
           <div class="demo-window">
             <div class="demo-bar" aria-hidden="true">
               <span>Untitled — Notepad</span>
@@ -127,7 +127,7 @@
               >
             </div>
           </div>
-          <figcaption class="demo-keys"><kbd>1</kbd>–<kbd>5</kbd> pick a suggestion (AI / Telex + AI) or <kbd>F1</kbd>–<kbd>F5</kbd> (VNI + AI) · <kbd>Esc</kbd> keep what you typed · <kbd>Space</kbd> is just a space</figcaption>
+          <figcaption class="demo-keys"><kbd>1</kbd>–<kbd>5</kbd> choose (AI / Telex + AI), <kbd>F1</kbd>–<kbd>F5</kbd> (VNI + AI) · <kbd>PgUp</kbd>/<kbd>PgDn</kbd> change page · <kbd>Esc</kbd> keep your input</figcaption>
         </figure>
 
         <div
@@ -141,7 +141,7 @@
           <div class="compat-head">
             <div class="compat-head-text">
               <h2 id="compat-title">Check if your PC can run VIMEK</h2>
-              <p>Step 1 inspects your OS and browser-exposed hardware specs; Step 2 runs an in-browser simulated AI benchmark to estimate realtime speed and multitasking impact on other apps.</p>
+              <p>Step 1 checks your operating system and PC configuration. Step 2 runs a browser performance estimate for AI suggestions and their impact on other apps.</p>
             </div>
             <div class="compat-head-actions">
               <button class="button compat-small" type="button" id="compat-rerun" hidden>Run again</button>
@@ -179,7 +179,7 @@
 
             <section class="compat-stage" id="compat-stage-bench" aria-labelledby="compat-step2-heading">
               <div class="compat-stage-head">
-                <h3 id="compat-step2-heading">Step 2 · Simulated realtime AI benchmark</h3>
+                <h3 id="compat-step2-heading">Step 2 · Browser performance estimate</h3>
                 <span class="compat-pill" id="compat-bench-badge" data-tone="neutral">Waiting for Step 1</span>
               </div>
 
@@ -233,51 +233,51 @@
             </div>
           </div>
 
-          <p class="compat-footnote">Reference estimate from an in-browser simulated benchmark without downloading the model files.</p>
+          <p class="compat-footnote">This browser simulation does not run the VIMEK desktop app. Results are estimates for reference only.</p>
         </div>
       </section>
 
       <section class="ai" id="ai">
         <div class="wrap">
           <div class="section-head">
-            <h2>Type without accents. Pick the right words.</h2>
-            <p>Built-in AI adds Vietnamese accents and spaces to your suggestions as you type. Press a key to accept one.</p>
+            <h2>Latin letters in. Three languages at your fingertips.</h2>
+            <p>Type unaccented Vietnamese, Chinese Pinyin or Japanese Romaji. VIMEK suggests text in the languages you enable, right in the app you are using.</p>
           </div>
           <ol class="steps">
             <li>
-              <h3>Type without accents</h3>
-              <p>Type several Vietnamese words together like an English keyboard, without tone keys or spaces.</p>
-              <code class="sample">homnaytroidepqua</code>
+              <h3>Type Latin letters</h3>
+              <p>Try xinchao, nihao or konnichiwa without switching to a separate input app.</p>
+              <code class="sample">xinchao · nihao · konnichiwa</code>
             </li>
             <li>
-              <h3>See the suggestions</h3>
-              <p>VIMEK segments words and shows accented Vietnamese candidates right next to your caret.</p>
-              <code class="sample">hôm nay trời đẹp quá</code>
+              <h3>See multilingual suggestions</h3>
+              <p>Choose accented Vietnamese, Chinese characters or Japanese text next to your caret.</p>
+              <code class="sample">xin chào · 你好 · こんにちは</code>
             </li>
             <li>
               <h3>Press a key to choose</h3>
-              <p>Press 1–5 (AI or Telex + AI) or F1–F5 (VNI + AI). Esc keeps your raw text; Space inserts a space.</p>
+              <p>Use 1–5 in AI or Telex + AI, and F1–F5 in VNI + AI. PgUp/PgDn change pages; Esc keeps your input. You can accept an opening phrase and keep typing the rest.</p>
               <code class="sample"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd></code>
             </li>
           </ol>
 
           <div class="facts">
             <div>
-              <strong>Lightweight AI (Rust + ONNX)</strong>
-              <span>Runs in tens of milliseconds on a regular CPU. No dedicated graphics card needed.</span>
+              <strong>Chinese in your preferred script</strong>
+              <span>Type Pinyin and choose Simplified or Traditional Chinese (Taiwan / Hong Kong) in the control panel.</span>
             </div>
             <div>
-              <strong>Suggestions as you type</strong>
-              <span>Shows candidates directly inside browsers, chat apps, editors, or game chat without switching windows.</span>
+              <strong>Japanese from Romaji</strong>
+              <span>Type konnichiwa → こんにちは or watashiwa → 私は. Choose Japanese suggestions and continue a phrase without unwanted spaces after Han characters or Kana.</span>
             </div>
             <div>
               <strong>100% offline &amp; private</strong>
-              <span>Everything runs locally on your PC without a server or account, and automatically disables in password fields and terminals.</span>
+              <span>Suggestions run on your PC without an internet connection or account. They turn off automatically in password fields and terminals.</span>
             </div>
           </div>
           <div class="ai-setup">
-            <p>VIMEK offers five input modes in Settings &gt; General and the tray menu: AI (unaccented typing), Telex + AI, VNI + AI, Telex, and VNI (Windows x64 with Unicode). Under VNI + AI, F1–F5 select suggestions so number keys stay free for typing tones.</p>
-            <p>Switch between modes or turn off AI suggestions at any time from the control panel or the V/E system tray icon.</p>
+            <p>Multilingual AI suggestions require Windows x64 and the Unicode charset. Select AI, Telex + AI or VNI + AI. In the control panel, open Multilingual AI suggestions (Gợi ý đa ngôn ngữ bằng AI) and enable Chinese and/or Japanese. Only Vietnamese is enabled by default; you can enable several languages together.</p>
+            <p>Choose AI mode to keep the Latin letters unchanged while composing. Telex + AI and VNI + AI remain available, and you can return to regular Telex/VNI from the control panel or system tray at any time.</p>
           </div>
         </div>
       </section>
@@ -285,8 +285,8 @@
       <section class="features" id="features">
         <div class="wrap">
           <div class="section-head">
-            <h2>Complete Vietnamese input for work and gaming.</h2>
-            <p>Built from scratch in Rust from Vietnamese orthography rules, designed to stay fast and fix common pain points of legacy input methods.</p>
+            <h2>One keyboard for work, language learning and gaming.</h2>
+            <p>Vietnamese, Chinese and Japanese suggestions meet familiar Vietnamese tools: Telex, VNI, charset conversion, text expansion and per-app input memory. Built in Rust for Windows.</p>
           </div>
           <div class="feature-grid">
             <article class="feature-card">
@@ -295,7 +295,7 @@
             </article>
             <article class="feature-card">
               <h3>English-safe spell checking</h3>
-              <p>Recognizes valid Vietnamese syllable structure so English words and code identifiers like windows, what, or commit stay untouched while Vietnamese mode is active.</p>
+              <p>When using Telex/VNI, spell checking helps preserve English words such as windows, what and framework so you can mix languages more comfortably.</p>
             </article>
             <article class="feature-card">
               <h3>Flexible Telex, VNI &amp; tone rules</h3>
@@ -322,7 +322,7 @@
           <div class="section-head">
             <h2>Download VIMEK for Windows</h2>
             <p>
-              <span>Choose x64 for AI suggestions. Extract the entire ZIP folder and run VIMEK.exe.</span>
+              <span>Choose x64 for AI suggestions. Extract the entire ZIP and run VIMEK.exe. Check the release notes for the features included in each download.</span>
               <a href="https://github.com/dinhgia2106/VIMEK/releases/tag/v2.0.2">Release notes</a>
             </p>
           </div>
@@ -330,9 +330,9 @@
             <article class="download-card main">
               <div class="card-head">
                 <h3>Windows x64</h3>
-                <span class="badge">With AI suggestions</span>
+                <span class="badge">Offline AI suggestions</span>
               </div>
-              <p>For 64-bit Windows (Windows 10 / 11). Includes the bundled AI models, ONNX Runtime, and required Visual C++ runtime DLLs.</p>
+              <p>For 64-bit Windows 10 / 11. AI suggestions run on your PC, with the required components included and no account needed.</p>
               <a class="button primary" data-download="windows-x64" href="https://github.com/dinhgia2106/VIMEK/releases/download/v2.0.2/VIMEK-2.0.2-Windows-x64.zip"
                 ><span>Download x64</span></a
               >
@@ -343,7 +343,7 @@
                 <h3>Windows x86</h3>
                 <span class="badge muted">Without AI suggestions</span>
               </div>
-              <p>For 32-bit Windows. Full support for Telex, VNI, Game Mode, and traditional IME features without AI suggestions.</p>
+              <p>For 32-bit Windows. Includes Telex, VNI, Game Mode and Vietnamese typing tools; no Vietnamese, Chinese or Japanese AI suggestions.</p>
               <a class="button" data-download="windows-x86" href="https://github.com/dinhgia2106/VIMEK/releases/download/v2.0.2/VIMEK-2.0.2-Windows-x86.zip"
                 ><span>Download x86</span></a
               >
@@ -351,8 +351,8 @@
             </article>
           </div>
           <div class="download-notes">
-            <p>VIMEK alpha builds are not code-signed yet, so Windows SmartScreen may show a security prompt. Verify you are downloading from this site or GitHub Releases and check SHA-256 hashes before running.</p>
-            <p>Select the ENG Windows keyboard layout and turn off other Vietnamese input methods to avoid hook conflicts.</p>
+            <p>VIMEK packages are not code-signed yet, so Windows SmartScreen may show a warning. Download from this site or official GitHub Releases and verify SHA-256 before running.</p>
+            <p>Select the ENG Windows keyboard layout and turn off other input methods to avoid conflicts. Then enable the suggestion languages you want in VIMEK.</p>
             <p>
               <span>Anonymous data sharing is strictly optional and off by default.</span>
               <a href="privacy.html">Privacy policy</a>
@@ -369,20 +369,28 @@
         <div class="wrap">
           <div class="section-head">
             <h2>Frequently asked questions</h2>
-            <p>Quick answers about how VIMEK works on Windows.</p>
+            <p>Enable multilingual suggestions, choose a download and keep using familiar Telex/VNI.</p>
           </div>
           <div class="faq-list">
             <details class="faq-item">
-              <summary>How is VIMEK different from traditional Vietnamese keyboards like UniKey or EVKey?</summary>
-              <div class="faq-answer"><p>Alongside full Telex, VNI, free tone placement, and legacy charsets, VIMEK is written independently in Rust with three major advantages: (1) built-in offline AI that adds accents and spaces from unaccented typing, (2) Game Mode that keeps W/A/S/D keys clean in games while letting you type Vietnamese in chat, and (3) English-aware spell checking.</p></div>
+              <summary>How do I enable Chinese and Japanese?</summary>
+              <div class="faq-answer"><p>Multilingual AI suggestions require Windows x64 and the Unicode charset. Choose AI, Telex + AI or VNI + AI mode. Open Multilingual AI suggestions (Gợi ý đa ngôn ngữ bằng AI) in the control panel and enable Chinese and/or Japanese. Only Vietnamese is enabled by default. Enabled languages are suggested together; choose AI mode to keep Latin letters unchanged while composing.</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>Are Traditional Chinese and Japanese supported?</summary>
+              <div class="faq-answer"><p>Yes. Type Chinese Pinyin, such as nihao → 你好, and choose Simplified or Traditional Chinese (Taiwan / Hong Kong). For Japanese, type Romaji such as konnichiwa → こんにちは or watashiwa → 私は. You can accept an opening phrase and continue without unwanted spaces after Han characters or Kana.</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>Can I type Vietnamese, Chinese and Japanese with VIMEK?</summary>
+              <div class="faq-answer"><p>Yes. VIMEK combines Vietnamese Telex/VNI with AI suggestions for Vietnamese, Chinese and Japanese from Latin letters. You can enable several languages together, choose Simplified or Traditional Chinese and type Japanese using Romaji, alongside Game Mode, charset conversion and text expansion.</p></div>
             </details>
             <details class="faq-item">
               <summary>Does VIMEK send what I type to the internet for AI suggestions?</summary>
-              <div class="faq-answer"><p>No. The AI suggestion engine runs 100% locally on your computer via ONNX Runtime, requiring no internet connection or account. Suggestions also disable automatically in password fields and terminals. Anonymous usage statistics are off by default and only enabled if you explicitly opt in.</p></div>
+              <div class="faq-answer"><p>No. Vietnamese, Chinese and Japanese suggestions are processed offline on your PC without an account. Suggestions turn off in password fields and terminals. Anonymous data sharing is a separate option, off by default and enabled only with your consent.</p></div>
             </details>
             <details class="faq-item">
               <summary>Do I need a dedicated GPU to use AI suggestions?</summary>
-              <div class="faq-answer"><p>No. VIMEK&#39;s ONNX models are small and run directly on a regular 64-bit Windows CPU with tens-of-milliseconds latency.</p></div>
+              <div class="faq-answer"><p>No dedicated GPU is needed. AI suggestions use the CPU on 64-bit Windows. Use the compatibility check on this page for an estimate of performance; Telex/VNI remain available with AI turned off.</p></div>
             </details>
             <details class="faq-item">
               <summary>How does VIMEK prevent stuck or broken W/A/S/D keys in games?</summary>
@@ -390,7 +398,7 @@
             </details>
             <details class="faq-item">
               <summary>Why does Windows SmartScreen warn on first launch?</summary>
-              <div class="faq-answer"><p>Because VIMEK is an independent alpha project without a commercial code-signing certificate yet, Windows SmartScreen warns on new executables. Always download from official GitHub Releases, verify SHA256SUMS.txt, or build directly from the public Rust source code.</p></div>
+              <div class="faq-answer"><p>VIMEK packages are not code-signed yet, so Windows may warn when you first open them. Download from official GitHub Releases or the buttons on this page, and verify the package name and its SHA-256 hash in SHA256SUMS.txt before running.</p></div>
             </details>
           </div>
         </div>

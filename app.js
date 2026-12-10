@@ -81,8 +81,7 @@
   const popup = document.querySelector(".demo-popup");
   if (!before || !chunk || !popup) return;
 
-  // Real candidates from VIMEK's model for these inputs (k = 5), with proper nouns capitalised as
-  // VIMEK shows and types them.
+  // Illustrative typing examples; this page does not run the desktop input app.
   const examples = [
     { before: "", typed: "xinchao", candidates: ["xin chào", "xín chào", "xìn chào", "xin cha ở", "xin cháo"] },
     {
@@ -97,6 +96,9 @@
       ],
     },
     { before: "Tôi ", typed: "yeuVietNam", candidates: ["yêu Việt Nam", "yêu VietNam", "yếu Việt Nam", "yêu Viêt Nam", "yêu ViệtNam"] },
+    { before: "", typed: "nihao", candidates: ["你好"], suffix: "" },
+    { before: "", typed: "konnichiwa", candidates: ["こんにちは"], suffix: "" },
+    { before: "", typed: "watashiwa", candidates: ["私は"], suffix: "" },
   ];
 
   const still = params.has("still") || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -142,8 +144,7 @@
       await wait(450);
       popup.hidden = true;
       chunk.classList.remove("typed");
-      // VIMEK types a space after the chosen text.
-      chunk.textContent = example.candidates[0] + " ";
+      chunk.textContent = example.candidates[0] + (example.suffix ?? " ");
       await wait(2300);
     }
   }

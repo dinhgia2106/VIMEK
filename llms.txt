@@ -1,6 +1,6 @@
 # VIMEK
 
-> VIMEK is a fast, native Rust Vietnamese keyboard (IME) for Windows 10 and 11 with offline AI accent restoration, Telex, VNI, English-safe spell checking, and WASD-safe Game Mode.
+> VIMEK is an all-in-one Vietnamese, Chinese and Japanese input app for Windows 10 and 11, with offline AI suggestions, Telex, VNI, English-safe spell checking and WASD-safe Game Mode.
 
 Latest release: v2.0.2 (Stable)
 
@@ -12,7 +12,10 @@ Latest release: v2.0.2 (Stable)
 
 ## Highlights
 - Five input modes: AI (unaccented typing), Telex + AI, VNI + AI (F1-F5 selection), Telex, and VNI.
-- Local ONNX Runtime inference on x64 CPU: zero internet required, no account, auto-disabled in password fields and terminals.
+- Type Latin letters: xinchao → xin chào, nihao → 你好, konnichiwa → こんにちは, watashiwa → 私は.
+- Chinese Pinyin with Simplified or Traditional Chinese (Taiwan / Hong Kong); Japanese Romaji with Japanese text suggestions.
+- On Windows x64 with Unicode, enable Chinese and/or Japanese in Multilingual AI suggestions. Only Vietnamese is enabled by default; several languages can be enabled together.
+- Suggestions run offline on your PC without an account and turn off in password fields and terminals. The x86 package has Telex/VNI and no AI suggestions.
 - Game Mode: passes letter keys straight to games (League of Legends, Valorant, CS2, Dota 2, Roblox, etc.) so W/A/S/D never stick while in-game chat still types Vietnamese.
 - Supports Unicode, Unicode combining, CP1258, TCVN3 (ABC), VNI Windows, VIQR conversion, clipboard conversion hotkey, text expansion, and per-app input memory.
 
