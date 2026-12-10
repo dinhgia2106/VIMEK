@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#fbfbfa" />
+    <meta name="description" content="VIMEK privacy policy: opt-in anonymous typing statistics, what is never collected, local Windows DPAPI encryption, and your right to view or delete data." />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:site_name" content="VIMEK" />
+    <meta property="og:title" content="Privacy policy — VIMEK" />
+    <meta property="og:description" content="VIMEK privacy policy: opt-in anonymous typing statistics, what is never collected, local Windows DPAPI encryption, and your right to view or delete data." />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="vi_VN" />
+    <meta property="og:url" content="https://vimek.vn/en/privacy.html" />
+    <meta property="og:image" content="https://vimek.vn/assets/og-en.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="VIMEK demo showing offline AI Vietnamese diacritic and word-splitting suggestions" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Privacy policy — VIMEK" />
+    <meta name="twitter:description" content="VIMEK privacy policy: opt-in anonymous typing statistics, what is never collected, local Windows DPAPI encryption, and your right to view or delete data." />
+    <meta name="twitter:image" content="https://vimek.vn/assets/og-en.png" />
+    <link rel="canonical" href="https://vimek.vn/en/privacy.html" />
+    <link rel="alternate" hreflang="vi" href="https://vimek.vn/privacy.html" />
+    <link rel="alternate" hreflang="en" href="https://vimek.vn/en/privacy.html" />
+    <link rel="alternate" hreflang="x-default" href="https://vimek.vn/en/privacy.html" />
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href="../assets/favicon-48.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png" />
+    <link rel="manifest" href="../site.webmanifest" />
+    <link rel="stylesheet" href="../styles.css" />
+    <script src="../app.js" defer></script>
+    <style>
+      .policy { max-width: 760px; margin: 0 auto; padding: 40px 20px 64px; line-height: 1.65; }
+      .policy h1 { font-size: 30px; margin: 12px 0 6px; }
+      .policy h2 { font-size: 20px; margin: 32px 0 8px; }
+      .policy .muted { color: var(--muted); }
+      .policy p + p, .policy ul + p { margin-top: 12px; }
+      .policy li { margin: 4px 0; }
+      .policy code { font-family: var(--mono); font-size: 0.92em; }
+    </style>
+    <title>Privacy policy — VIMEK</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="header">
+      <div class="wrap header-row">
+        <a class="brand" href="./" aria-label="VIMEK"
+          ><span class="mark" aria-hidden="true"
+            ><svg viewBox="0 0 64 64">
+              <polygon
+                points="14,13 23,13 32,40 41,13 50,13 36,51 28,51"
+                transform="translate(32 32) scale(1.0442) translate(-32 -32)"
+              /></svg></span
+          >VIMEK</a
+        >
+        <div class="header-tools" style="margin-left: auto">
+          <div class="language" role="group" aria-label="Language">
+            <a href="../privacy.html" lang="vi" hreflang="vi">VI</a>
+            <a href="privacy.html" lang="en" hreflang="en" aria-current="page">EN</a>
+          </div>
+          <button
+            class="theme-button"
+            type="button"
+            aria-label="Switch to dark mode"
+            data-label-dark="Switch to dark mode"
+            data-label-light="Switch to light mode"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="policy">
+      <p><a href="./">← VIMEK Home</a></p>
+      <h1>Privacy policy</h1>
+      <p class="muted">Applies to VIMEK for Windows “Anonymous data sharing”, terms version 2.</p>
+
+      <h2>Summary</h2>
+      <ul>
+        <li>Data sharing is <strong>off until you explicitly agree</strong>. AI suggestions work identically whether you opt in or not.</li>
+        <li>VIMEK <strong>never sends running prose or sentences</strong>. It only counts individual words and short phrases up to three words.</li>
+        <li>AI suggestions run locally on your device; data sharing is separate and only used to improve models for future releases.</li>
+        <li>You can turn sharing off, inspect the next pending batch, or delete all uploaded data at any time under Settings &gt; General.</li>
+      </ul>
+
+      <h2>What is counted locally</h2>
+      <p>Only while Vietnamese input mode is active, VIMEK counts on your PC:</p>
+      <ul>
+        <li><strong>Vocabulary:</strong> single words, bigrams, and trigrams alongside broad app category (chat, browser, office, code, other).</li>
+        <li><strong>Corrections:</strong> “typed → corrected” pairs when you backspace and retype inside a word.</li>
+        <li><strong>AI suggestions:</strong> unaccented typed chunk (up to 48 letters), chosen suggestion, rank, up to two preceding words, dismissal counts, and explicit overrides/repairs when retyping via Telex/VNI or replacing an accepted suggestion.</li>
+        <li><strong>Typing habits:</strong> aggregate counts of words, keystrokes, backspaces, mid-word vs end-of-word tone placement, active typing seconds, and shown suggestions.</li>
+        <li><strong>Input settings:</strong> active input method, charset, tone style, spellcheck, Quick Telex, and whether AI suggestions are enabled.</li>
+      </ul>
+
+      <h2>Never collected</h2>
+      <ul>
+        <li>Anything typed inside password fields, password managers, remote desktop apps, Windows lock/login screens, terminal windows, or your excluded apps.</li>
+        <li>Strings containing digits, <code>@</code>, URLs, or longer than 24 characters (phone numbers, emails, OTP codes, or passwords typed outside password fields).</li>
+        <li>Application executable names, window titles, website URLs, machine names, or Windows account names.</li>
+        <li>Continuous prose: n-gram chains are broken at punctuation, Enter, Tab, mouse clicks, focus switches, and pauses over 30 seconds.</li>
+      </ul>
+
+      <h2>On your device</h2>
+      <ul>
+        <li>Pending counts are encrypted with Windows DPAPI for your local user account at <code>%LOCALAPPDATA%\VIMEK\insights</code>.</li>
+        <li>Before upload, only words and phrases counted at least 3 times are kept, capped at 3,000 n-grams per batch.</li>
+        <li>At most one batch is sent per day over HTTPS. Unsent batches older than 7 days are discarded.</li>
+        <li>Turning sharing off immediately deletes pending local data.</li>
+      </ul>
+
+      <h2>Install identity</h2>
+      <p>Each installation generates a random install ID and secret token on first upload. They contain nothing about you; the token only proves deletion requests come from the same installation. The server stores only a cryptographic hash of the token.</p>
+
+      <h2>On the server</h2>
+      <ul>
+        <li>Data is stored in Supabase (Asia-Pacific region), accessible only to the VIMEK developer.</li>
+        <li>Batches stay linked to your install ID for <strong>180 days</strong>. After that, the link is deleted and batches become anonymous training statistics.</li>
+        <li>Training only includes words and phrases seen across <strong>at least 5 distinct installations (effective diversity N_eff ≥ 3.5)</strong>, preventing nicknames, personal names, or unique phrases from entering training data.</li>
+        <li>Data is never sold or shared with third parties.</li>
+      </ul>
+
+      <h2>Your rights</h2>
+      <ul>
+        <li><strong>Inspect:</strong> “Xem dữ liệu sẽ gửi” displays the exact contents of the next pending batch.</li>
+        <li><strong>Delete:</strong> “Xoá dữ liệu đã gửi” deletes your install ID and all linked server batches along with local counts. Batches older than 180 days are already anonymous and cannot be matched.</li>
+        <li><strong>Withdraw consent:</strong> turn off data sharing at any time in Settings.</li>
+      </ul>
+
+      <h2>Update checks</h2>
+      <p>Separate from data sharing, VIMEK checks GitHub (api.github.com) once daily for new releases. This request contains nothing about you or what you type; GitHub only sees your IP address like any HTTPS request. Disable it anytime in Settings &gt; About.</p>
+
+      <h2>Verification</h2>
+      <p>The exact payload schema is documented in <a href="https://github.com/dinhgia2106/VIMEK/blob/main/docs/data-sharing.md">docs/data-sharing.md</a>.</p>
+
+      <h2>Policy updates</h2>
+      <p>If future versions change what is collected, VIMEK will ask for your consent again before sending new batches.</p>
+
+      <p class="muted">Contact: open an issue at <a href="https://github.com/dinhgia2106/VIMEK/issues">github.com/dinhgia2106/VIMEK</a>.</p>
+    </main>
+  </body>
+</html>

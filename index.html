@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#fbfbfa" />
+    <meta name="description" content="Tải VIMEK: bộ gõ tiếng Việt thế hệ mới viết bằng Rust cho Windows 10 và 11. Hỗ trợ AI gõ không dấu không cách offline, Telex, VNI, chế độ Game không lỗi W/A/S/D." />
+    <meta name="keywords" content="VIMEK, bộ gõ tiếng Việt, bộ gõ tiếng Việt AI, gõ tiếng Việt không dấu, bộ gõ tiếng Việt Windows 11, bộ gõ chơi game WASD, Telex, VNI, thay thế Unikey, Rust" />
+    <meta name="robots" content="index, follow" />
+    <meta name="google-site-verification" content="Y8BIQxGxZ2ypUWrOMrLdJiuZjEOKHyQlCn7Zto7vdj4" />
+    <meta property="og:site_name" content="VIMEK" />
+    <meta property="og:title" content="VIMEK — Bộ gõ tiếng Việt có AI gọn nhẹ cho Windows" />
+    <meta property="og:description" content="Gõ liền không dấu, nhận gợi ý ngay trên máy không cần mạng. Đầy đủ Telex, VNI, kiểm tra chính tả giữ từ tiếng Anh và chế độ Game an toàn W/A/S/D." />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="vi_VN" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:url" content="https://vimek.vn/" />
+    <meta property="og:image" content="https://vimek.vn/assets/og-vi.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Giao diện minh hoạ VIMEK gợi ý thêm dấu và tách từ tiếng Việt bằng AI" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="VIMEK — Bộ gõ tiếng Việt có AI gọn nhẹ cho Windows" />
+    <meta name="twitter:description" content="Gõ liền không dấu, nhận gợi ý ngay trên máy không cần mạng. Đầy đủ Telex, VNI, kiểm tra chính tả giữ từ tiếng Anh và chế độ Game an toàn W/A/S/D." />
+    <meta name="twitter:image" content="https://vimek.vn/assets/og-vi.png" />
+    <link rel="canonical" href="https://vimek.vn/" />
+    <link rel="alternate" hreflang="vi" href="https://vimek.vn/" />
+    <link rel="alternate" hreflang="en" href="https://vimek.vn/en/" />
+    <link rel="alternate" hreflang="x-default" href="https://vimek.vn/en/" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href="assets/favicon-48.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
+    <link rel="manifest" href="site.webmanifest" />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="app.js" defer></script>
+    <script src="compat-core.js" defer></script>
+    <script src="compat-ui.js" defer></script>
+    <title>VIMEK — Bộ gõ tiếng Việt có AI gọn nhẹ cho Windows</title>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://vimek.vn/#website","name":"VIMEK","url":"https://vimek.vn/","inLanguage":["vi","en"],"publisher":{"@type":"Person","name":"GrazT","url":"https://github.com/dinhgia2106"}},{"@type":"SoftwareApplication","@id":"https://vimek.vn/#software","name":"VIMEK","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows 10, Windows 11","inLanguage":["vi","en"],"softwareVersion":"2.0.2","releaseNotes":"https://github.com/dinhgia2106/VIMEK/releases/tag/v2.0.2","downloadUrl":"https://github.com/dinhgia2106/VIMEK/releases/download/v2.0.2/VIMEK-2.0.2-Windows-x64.zip","screenshot":"https://vimek.vn/assets/og-vi.png","license":"https://github.com/dinhgia2106/VIMEK/blob/main/LICENSE.md","isAccessibleForFree":true,"description":"Tải VIMEK: bộ gõ tiếng Việt thế hệ mới viết bằng Rust cho Windows 10 và 11. Hỗ trợ AI gõ không dấu không cách offline, Telex, VNI, chế độ Game không lỗi W/A/S/D.","author":{"@type":"Person","name":"GrazT","url":"https://github.com/dinhgia2106"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"FAQPage","@id":"https://vimek.vn/#faq","mainEntity":[{"@type":"Question","name":"VIMEK khác gì với các bộ gõ tiếng Việt truyền thống như UniKey hay EVKey?","acceptedAnswer":{"@type":"Answer","text":"Ngoài hỗ trợ đầy đủ Telex, VNI, bỏ dấu tự do và đa bảng mã như các bộ gõ quen thuộc, VIMEK được viết mới bằng Rust với 3 điểm khác biệt lớn: (1) có AI tích hợp gợi ý thêm dấu và tách từ khi gõ liền không dấu, (2) chế độ Game gửi thẳng phím vào game để không kẹt phím W/A/S/D, và (3) kiểm tra chính tả thông minh giúp gõ xen kẽ từ tiếng Anh tự nhiên hơn."}},{"@type":"Question","name":"Gợi ý AI của VIMEK có gửi nội dung tôi gõ lên mạng không?","acceptedAnswer":{"@type":"Answer","text":"Không. Toàn bộ model AI chạy 100% offline ngay trên máy tính của bạn thông qua ONNX Runtime, không cần kết nối Internet và không cần tài khoản. VIMEK cũng tự động vô hiệu hoá gợi ý trong các ô mật khẩu và cửa sổ terminal. Tính năng chia sẻ thống kê ẩn danh luôn tắt mặc định và chỉ hoạt động nếu bạn chủ động đồng ý."}},{"@type":"Question","name":"Máy tính không có card đồ hoạ rời có chạy được AI của VIMEK không?","acceptedAnswer":{"@type":"Answer","text":"Có. Model ngôn ngữ của VIMEK được tối ưu gọn nhẹ để chạy trực tiếp trên CPU máy tính Windows 64-bit phổ thông với độ trễ chỉ vài chục mili giây."}},{"@type":"Question","name":"Khi chơi game như Liên Minh, Valorant, CS2 hay Roblox bị lỗi phím W/A/S/D thì bật gì?","acceptedAnswer":{"@type":"Answer","text":"Bạn chỉ cần mở Cài đặt > Ứng dụng > Chế độ game. VIMEK đã bật sẵn cho các game phổ biến; nếu chơi tựa game khác, hãy thêm tên tệp .exe của game đó vào danh sách. Khi ở ngoài khung chat, phím chữ luôn đi thẳng vào game để di chuyển mượt mà; khi bấm Enter hoặc / để chat thì VIMEK vẫn gõ tiếng Việt bình thường."}},{"@type":"Question","name":"Tại sao Windows hiện cảnh báo SmartScreen khi mở VIMEK lần đầu?","acceptedAnswer":{"@type":"Answer","text":"Vì VIMEK là dự án độc lập đang ở giai đoạn alpha và chưa mua chứng chỉ ký số thương mại (Code Signing Certificate), Windows Defender SmartScreen sẽ hỏi xác nhận với tệp .exe mới. Bạn có thể tải trực tiếp từ GitHub Releases chính thức, kiểm tra mã SHA-256 trong tệp SHA256SUMS.txt hoặc tự build từ mã nguồn công khai."}}]}]}</script>
+    <script type="application/json" id="compat-i18n">{"status":{"waiting":"Chờ bước 1","checking":"Đang kiểm tra…","running":"Đang chạy benchmark…","done":"Hoàn tất","skipped":"Chưa cần chạy","stopped":"Đã dừng","pass":"Tương thích","warn":"Có lưu ý","fail":"Không hỗ trợ","error":"Không thể chạy"},"osNames":{"windows_11":"Windows 11","windows_10":"Windows 10","windows_10_11":"Windows 10 / 11","windows_8_1":"Windows 8.1","windows_8":"Windows 8","windows_7":"Windows 7","windows_legacy":"Windows đời cũ","windows_unknown":"Windows","macos":"macOS","macos_version":"macOS {version}","linux":"Linux","chromeos":"ChromeOS","android":"Android","ios":"iOS / iPadOS","unknown":"Chưa xác định"},"archNames":{"x64":"64-bit (x64)","x86":"32-bit (x86)","arm64":"ARM64 (64-bit)","arm64_mac":"Apple Silicon (ARM64)","x64_mac":"Intel (x64)","unknown":"Trình duyệt không cung cấp"},"cpuValue":"{cores} luồng logic","cpuUnknown":"Trình duyệt ẩn số luồng","ramCappedValue":"≥ {ram} GB (trình duyệt giới hạn báo cáo ở 8 GB)","ramValue":"{ram} GB","ramUnknown":"Trình duyệt không cung cấp (khuyến nghị ≥ 4 GB)","platformNotes":{"full_windows_x64":"Đáp ứng đầy đủ yêu cầu cho gói VIMEK Windows x64 (tích hợp sẵn ONNX Runtime và model AI cục bộ).","windows_arm64":"Windows ARM64 có thể chạy gói VIMEK Windows x64 qua lớp giả lập x64 của Windows; hiệu năng AI sẽ thấp hơn máy x64 gốc một chút.","windows_unknown_arch":"Nhận diện là Windows 10/11 nhưng trình duyệt ẩn thông tin 64-bit/32-bit. Hầu hết máy Windows 10/11 hiện nay là 64-bit và chạy được bản x64 kèm AI.","windows_x86":"Windows 32-bit chỉ chạy được bản VIMEK x86 (đầy đủ Telex, VNI, chế độ Game), không kèm gợi ý AI.","windows_legacy":"VIMEK yêu cầu Windows 10 hoặc Windows 11. Windows 7 / 8 / 8.1 không được hỗ trợ chính thức.","macos_arm64":"Bản VIMEK cho macOS Apple Silicon (gợi ý AI yêu cầu macOS 14+) đang được hoàn thiện và chưa có gói tải; hiện trang web này phát hành gói cài cho Windows.","macos_x64":"Bản VIMEK cho macOS Intel (Telex, VNI, chế độ Game) đang được hoàn thiện và sẽ không kèm gợi ý AI vì ONNX Runtime 1.24+ đã ngừng hỗ trợ macOS Intel.","macos_legacy":"Gợi ý AI nội bộ trên macOS Apple Silicon yêu cầu macOS 14 trở lên (ONNX Runtime 1.24). Bản macOS của VIMEK chưa có gói tải.","macos_unknown_arch":"Trình duyệt trên macOS đang ẩn thông tin chip Apple Silicon / Intel. Bản VIMEK cho macOS chưa có gói tải (gợi ý AI sẽ cần Apple Silicon + macOS 14+).","unsupported_os":"VIMEK là bộ gõ dành cho máy tính Windows (bản macOS đang được hoàn thiện), hiện chưa hỗ trợ hệ điều hành này."},"progress":{"step1":"Đang đọc thông tin hệ điều hành, kiến trúc và phần cứng trình duyệt cung cấp…","initWorkers":"Khởi tạo {workers} luồng mô phỏng và vùng nhớ trọng số {mb} MB…","singleThread":"Đo hiệu năng tính toán đơn luồng (INT8 neural network)…","baselineFrames":"Đo tốc độ khung hình chuẩn của trình duyệt khi rảnh…","parallelBurst":"Chạy mô phỏng {workers} luồng AI song song & đo độ mượt giao diện ({done}/{total})…","fallbackRun":"Trình duyệt hạn chế Web Worker — đang chạy mô phỏng 1 luồng dự phòng ({done}/{total})…"},"skippedNote":"Hệ điều hành hiện tại không chạy gói gợi ý AI Windows x64, nên bỏ qua bước benchmark tự động. Bạn vẫn có thể bấm nút bên dưới để đo thử sức mạnh CPU của máy này.","stoppedNote":"Đã dừng benchmark theo yêu cầu. Bạn có thể bấm Kiểm tra lại hoặc chạy tiếp benchmark bên dưới bất cứ lúc nào.","readyNote":"Đã hoàn tất kiểm tra môi trường ở bước 1. Bấm nút bên dưới khi bạn sẵn sàng chạy benchmark giả lập mô hình AI.","realtimeTiers":{"excellent":"Rất mượt","good":"Chạy mượt","borderline":"Chạy ổn","slow":"Hơi chậm"},"impactTiers":{"low":"Rất nhẹ","moderate":"Trung bình","high":"Khá nặng"},"metrics":{"latencyPrimary":"~{ms} ms","realtimeNotes":{"excellent":"Dư sức chạy gợi ý AI tức thì, gần như không cảm thấy độ trễ.","good":"Đáp ứng mượt khi gõ tiếng Việt hàng ngày.","borderline":"Chạy được, đôi lúc hơi khựng nhẹ với cụm rất dài.","slow":"Độ trễ hơi cao cho gợi ý thời gian thực; nên dùng Telex/VNI thường."},"impactNotes":{"low":"Hầu như không ảnh hưởng tới trình duyệt, văn phòng hay game đang mở.","moderate":"Ổn khi làm việc và nhắn tin; có thể hơi nhích tải khi mở nhiều ứng dụng nặng.","high":"Dễ tốn tài nguyên của ứng dụng khác; nên tắt AI và dùng bộ gõ thường."}},"verdicts":{"optimal":{"badge":"Chạy mượt","title":"Máy của bạn dư sức chạy VIMEK kèm gợi ý AI.","body":"Độ trễ thấp và đủ tài nguyên để dùng song song với các ứng dụng khác mà gần như không cảm thấy khác biệt."},"good_with_notes_win":{"badge":"Chạy ổn","title":"Máy chạy được VIMEK kèm gợi ý AI cho nhu cầu gõ hàng ngày.","body":"Nếu lúc nào cần tối ưu tối đa khi mở game hoặc phần mềm rất nặng, bạn có thể chuyển sang Telex/VNI ngay ở khay hệ thống."},"good_with_notes_arm64":{"badge":"Chạy được qua giả lập x64","title":"Windows ARM64 có thể chạy VIMEK x64 qua giả lập, hiệu năng ở mức đáp ứng được.","body":"Bản Windows x64 chạy qua lớp giả lập x64 của Windows nên độ trễ AI cao hơn máy x64 gốc. Nếu thấy trễ khi gõ nhanh, bạn có thể chuyển sang Telex/VNI thuần bất cứ lúc nào."},"good_with_notes_macos":{"badge":"macOS: sắp có gói tải","title":"Phần cứng máy Mac này đủ sức chạy mô hình AI thời gian thực của VIMEK.","body":"Trang web này hiện phát hành gói cài cho Windows; bản VIMEK cho macOS (gợi ý AI cục bộ trên Apple Silicon, macOS 14+) đang được hoàn thiện."},"typing_only_perf":{"badge":"Khuyên dùng bộ gõ thường (tắt AI)","title":"Máy chạy rất nhẹ bộ gõ Telex/VNI và chế độ Game, nhưng không nên bật gợi ý AI.","body":"Mô hình AI cục bộ cần nhiều năng lực CPU/RAM hơn mức máy đáp ứng thoải mái nên dễ gây trễ gợi ý hoặc làm chậm ứng dụng khác. Bạn vẫn dùng được đầy đủ bộ gõ Rust (\u003c 30 MB RAM) bằng cách chọn kiểu gõ Telex hoặc VNI."},"typing_only_x86":{"badge":"Dùng bản Windows x86","title":"Windows 32-bit chạy được đầy đủ VIMEK x86 (Telex, VNI, chế độ Game).","body":"Gợi ý AI cần hệ điều hành Windows 64-bit và ONNX Runtime x64. Bạn hãy tải bản VIMEK Windows x86 gọn nhẹ, không kèm model AI."},"typing_only_macos_intel":{"badge":"macOS Intel (bộ gõ thường, sắp có)","title":"macOS Intel sẽ dùng được bộ gõ của VIMEK (không kèm AI) khi bản macOS phát hành.","body":"ONNX Runtime 1.24+ đã ngừng hỗ trợ macOS x64 nên bản macOS Intel sẽ không kèm model AI cục bộ; Telex, VNI, InputMethodKit và chế độ Game vẫn hoạt động đầy đủ."},"typing_only_macos_legacy":{"badge":"macOS cũ hơn 14 (bộ gõ thường)","title":"Phiên bản macOS hiện tại chưa đáp ứng yêu cầu macOS 14+ cho gợi ý AI cục bộ.","body":"ONNX Runtime trên macOS Apple Silicon yêu cầu macOS 14 trở lên. Khi bản macOS phát hành, bạn có thể nâng cấp macOS để dùng AI, hoặc dùng bộ gõ thường (Telex, VNI, InputMethodKit, chế độ Game)."},"unsupported_legacy_win":{"badge":"Chưa hỗ trợ Windows đời cũ","title":"Hệ điều hành Windows hiện tại cũ hơn mức yêu cầu của VIMEK.","body":"VIMEK và ONNX Runtime 1.24 được xây dựng cho Windows 10 và Windows 11. Vui lòng nâng cấp lên Windows 10/11 64-bit để sử dụng đầy đủ tính năng."},"unsupported_os":{"badge":"Chưa hỗ trợ hệ điều hành này","title":"Thiết bị này hiện chưa nằm trong danh sách hệ điều hành được VIMEK phát hành.","body":"VIMEK hiện phát hành gói cài cho Windows 10/11 (bản macOS đang được hoàn thiện). Hãy mở trang này trên máy tính Windows của bạn để kiểm tra và tải về."}},"cta":{"windows_x64":"Tải bản Windows x64 (có AI)","windows_x64_no_ai":"Tải bản Windows x64 (dùng Telex/VNI)","windows_x86":"Tải bản Windows x86 (Telex/VNI)","macos_source":"Xem các gói tải hiện có","none":"Xem thông tin tải về"},"errorRun":"Không thể hoàn tất benchmark trên trình duyệt này. Vui lòng thử lại hoặc tải trực tiếp bên dưới."}</script>
+  </head>
+  <body data-release-channel="Bản ổn định">
+    <a class="skip-link" href="#main">Đi đến nội dung</a>
+
+    <header class="header">
+      <div class="wrap header-row">
+        <a class="brand" href="./" aria-label="VIMEK"
+          ><span class="mark" aria-hidden="true"
+            ><svg viewBox="0 0 64 64">
+              <polygon
+                points="14,13 23,13 32,40 41,13 50,13 36,51 28,51"
+                transform="translate(32 32) scale(1.0442) translate(-32 -32)"
+              /></svg></span
+          >VIMEK</a
+        >
+        <nav aria-label="Điều hướng chính">
+          <a href="#ai">Gợi ý AI</a>
+          <a href="#features">Tính năng</a>
+          <a href="#download">Tải về</a>
+          <a href="#faq">Hỏi đáp</a>
+          <a href="https://github.com/dinhgia2106/VIMEK">GitHub</a>
+        </nav>
+        <div class="header-tools">
+          <div class="language" role="group" aria-label="Ngôn ngữ">
+            <a href="./" lang="vi" hreflang="vi" aria-current="page">VI</a>
+            <a href="en/" lang="en" hreflang="en">EN</a>
+          </div>
+          <button
+            class="theme-button"
+            type="button"
+            aria-label="Chuyển sang giao diện tối"
+            data-label-dark="Chuyển sang giao diện tối"
+            data-label-light="Chuyển sang giao diện sáng"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero wrap">
+        <div class="hero-copy">
+          <p class="release-pill">
+            <a href="https://github.com/dinhgia2106/VIMEK/releases/tag/v2.0.2">VIMEK 2.0.2</a>
+          </p>
+          <h1>Bộ gõ tiếng Việt với AI gọn nhẹ cho Windows.</h1>
+          <p class="lead">Gõ liền không dấu, nhận gợi ý có dấu và tách từ ngay khi gõ — chạy hoàn toàn offline trên máy tính phổ thông. Đầy đủ Telex, VNI, kiểm tra chính tả thông minh và chế độ Game không lỗi W/A/S/D.</p>
+          <div class="actions">
+            <a class="button primary" data-download="windows-x64" href="https://github.com/dinhgia2106/VIMEK/releases/download/v2.0.2/VIMEK-2.0.2-Windows-x64.zip"
+              ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5" /></svg
+              ><span>Tải cho Windows</span></a
+            >
+            <a class="button" href="#ai">Xem ví dụ</a>
+            <button
+              class="button compat-trigger"
+              type="button"
+              id="compat-trigger"
+              aria-controls="compat-panel"
+              aria-expanded="false"
+              hidden
+            >Kiểm tra máy có chạy được không</button>
+          </div>
+          <p class="fine">Windows 10 và 11 · Viết bằng Rust · Miễn phí cho mục đích phi thương mại</p>
+        </div>
+
+        <figure class="demo" aria-label="Minh hoạ gõ tiếng Việt bằng AI">
+          <div class="demo-window">
+            <div class="demo-bar" aria-hidden="true">
+              <span>Không tên — Notepad</span>
+            </div>
+            <div class="demo-body">
+              <p class="demo-line" aria-live="off"
+                ><span class="demo-before"></span
+                ><span class="demo-chunk-wrap"
+                  ><span class="demo-chunk typed">homnaytroidepqua</span><span class="caret" aria-hidden="true"></span
+                  ><span class="demo-popup"
+                    ><span><b>1</b>hôm nay trời đẹp quá</span
+                    ><span><b>2</b>hôm nay trời đẹp qua</span
+                    ><span><b>3</b>hôm này trời đẹp quá</span
+                    ><span><b>4</b>hôm nay trôi đẹp quá</span
+                    ><span><b>5</b>hôm nay trời dẹp quá</span></span
+                  ></span
+                ></p
+              >
+            </div>
+          </div>
+          <figcaption class="demo-keys"><kbd>1</kbd>–<kbd>5</kbd> chọn gợi ý (Telex/AI) hoặc <kbd>F1</kbd>–<kbd>F5</kbd> (VNI + AI) · <kbd>Esc</kbd> giữ chữ đã gõ · <kbd>Space</kbd> vẫn là dấu cách</figcaption>
+        </figure>
+
+        <div
+          class="compat-panel"
+          id="compat-panel"
+          data-worker-src="compat-worker.js"
+          role="region"
+          aria-labelledby="compat-title"
+          hidden
+        >
+          <div class="compat-head">
+            <div class="compat-head-text">
+              <h2 id="compat-title">Kiểm tra máy có chạy được VIMEK không</h2>
+              <p>Bước 1 kiểm tra hệ điều hành và cấu hình môi trường; bước 2 chạy benchmark giả lập mô hình AI thời gian thực ngay trên trình duyệt để đánh giá tốc độ và mức ảnh hưởng tới các ứng dụng khác.</p>
+            </div>
+            <div class="compat-head-actions">
+              <button class="button compat-small" type="button" id="compat-rerun" hidden>Kiểm tra lại</button>
+              <button class="button compat-small" type="button" id="compat-stop" hidden>Dừng</button>
+              <button class="button compat-small" type="button" id="compat-close">Đóng</button>
+            </div>
+          </div>
+
+          <div class="compat-stages">
+            <section class="compat-stage" id="compat-stage-env" aria-labelledby="compat-step1-heading">
+              <div class="compat-stage-head">
+                <h3 id="compat-step1-heading">Bước 1 · Môi trường &amp; hệ điều hành</h3>
+                <span class="compat-pill" id="compat-env-badge" data-tone="neutral">Chờ bước 1</span>
+              </div>
+              <dl class="compat-spec-grid">
+                <div>
+                  <dt>Hệ điều hành</dt>
+                  <dd id="compat-spec-os">—</dd>
+                </div>
+                <div>
+                  <dt>Kiến trúc CPU</dt>
+                  <dd id="compat-spec-arch">—</dd>
+                </div>
+                <div>
+                  <dt>Luồng CPU</dt>
+                  <dd id="compat-spec-cpu">—</dd>
+                </div>
+                <div>
+                  <dt>Bộ nhớ RAM</dt>
+                  <dd id="compat-spec-ram">—</dd>
+                </div>
+              </dl>
+              <p class="compat-stage-note" id="compat-env-note"></p>
+            </section>
+
+            <section class="compat-stage" id="compat-stage-bench" aria-labelledby="compat-step2-heading">
+              <div class="compat-stage-head">
+                <h3 id="compat-step2-heading">Bước 2 · Benchmark giả lập mô hình AI thời gian thực</h3>
+                <span class="compat-pill" id="compat-bench-badge" data-tone="neutral">Chờ bước 1</span>
+              </div>
+
+              <div class="compat-progress-wrap" id="compat-progress-wrap" hidden>
+                <div
+                  class="compat-progress-track"
+                  role="progressbar"
+                  id="compat-progress-bar"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  aria-valuenow="0"
+                >
+                  <div class="compat-progress-fill" id="compat-progress-fill"></div>
+                </div>
+                <p class="compat-progress-label" id="compat-progress-label" aria-live="polite"></p>
+              </div>
+
+              <div class="compat-skipped" id="compat-skipped" hidden>
+                <p id="compat-skipped-note"></p>
+                <button class="button compat-small" type="button" id="compat-run-anyway">Vẫn chạy benchmark CPU</button>
+              </div>
+
+              <div class="compat-metrics" id="compat-metrics" hidden>
+                <article class="compat-metric-card" id="compat-realtime-card" data-tone="neutral">
+                  <div class="compat-metric-head">
+                    <h4>Độ trễ gợi ý AI</h4>
+                    <span class="compat-pill" id="compat-realtime-badge" data-tone="neutral"></span>
+                  </div>
+                  <p class="compat-metric-value" id="compat-realtime-primary"></p>
+                  <p class="compat-metric-note" id="compat-realtime-note"></p>
+                </article>
+                <article class="compat-metric-card" id="compat-impact-card" data-tone="neutral">
+                  <div class="compat-metric-head">
+                    <h4>Ảnh hưởng ứng dụng khác</h4>
+                    <span class="compat-pill" id="compat-impact-badge" data-tone="neutral"></span>
+                  </div>
+                  <p class="compat-metric-note" id="compat-impact-note"></p>
+                </article>
+              </div>
+            </section>
+          </div>
+
+          <div class="compat-verdict" id="compat-verdict" data-tone="neutral" aria-live="polite" hidden>
+            <div class="compat-verdict-copy">
+              <span class="compat-pill" id="compat-verdict-badge" data-tone="neutral"></span>
+              <h3 id="compat-verdict-title"></h3>
+              <p id="compat-verdict-body"></p>
+            </div>
+            <div class="compat-verdict-action">
+              <a class="button primary" id="compat-verdict-cta" href="#download"></a>
+            </div>
+          </div>
+
+          <p class="compat-footnote">Kết quả là ước lượng tham khảo từ bài đo giả lập trên trình duyệt, không cần tải file model.</p>
+        </div>
+      </section>
+
+      <section class="ai" id="ai">
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Gõ không dấu, chọn câu có dấu.</h2>
+            <p>Model AI tích hợp sẵn tự động thêm dấu và tách từ trong lúc bạn gõ. Chỉ cần bấm phím số để chọn phương án đúng.</p>
+          </div>
+          <ol class="steps">
+            <li>
+              <h3>Gõ không dấu</h3>
+              <p>Bạn có thể gõ liền nhiều từ như bàn phím tiếng Anh, không cần đặt dấu hay dấu cách.</p>
+              <code class="sample">homnaytroidepqua</code>
+            </li>
+            <li>
+              <h3>Xem gợi ý có dấu</h3>
+              <p>VIMEK tách từ và hiển thị các cách viết có dấu tiếng Việt ngay cạnh con trỏ.</p>
+              <code class="sample">hôm nay trời đẹp quá</code>
+            </li>
+            <li>
+              <h3>Bấm phím để chọn</h3>
+              <p>Dùng phím 1–5 (chế độ AI, Telex + AI) hoặc F1–F5 (VNI + AI). Esc giữ chữ gốc, Space gõ dấu cách.</p>
+              <code class="sample"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd></code>
+            </li>
+          </ol>
+
+          <div class="facts">
+            <div>
+              <strong>Model AI gọn nhẹ (Rust + ONNX)</strong>
+              <span>Chạy mượt trên CPU máy tính phổ thông trong vài chục mili giây, không cần card đồ hoạ rời.</span>
+            </div>
+            <div>
+              <strong>Gợi ý ngay khi đang gõ</strong>
+              <span>Hiện danh sách gợi ý trực tiếp trong trình duyệt, chat, Word hay khung chat game mà không cần chuyển cửa sổ.</span>
+            </div>
+            <div>
+              <strong>100% offline &amp; bảo mật</strong>
+              <span>Model chạy ngay trên máy bạn, không cần mạng hay tài khoản; tự động tắt gợi ý ở ô mật khẩu và terminal.</span>
+            </div>
+          </div>
+          <div class="ai-setup">
+            <p>VIMEK cung cấp 5 kiểu gõ: AI (gõ không dấu hoàn toàn), Telex + AI, VNI + AI, Telex và VNI (bản Windows x64, bảng mã Unicode). Khi dùng VNI + AI, các phím F1–F5 dùng để chọn gợi ý để phím số 1–9 vẫn gõ dấu bình thường.</p>
+            <p>Có thể chuyển đổi nhanh giữa 5 kiểu gõ hoặc tắt gợi ý AI bất cứ lúc nào từ Bảng điều khiển hoặc biểu tượng V/E ở khay hệ thống.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="features" id="features">
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Bộ gõ tiếng Việt đầy đủ cho công việc và chơi game.</h2>
+            <p>Được viết mới hoàn toàn bằng Rust dựa trên quy tắc chính tả tiếng Việt, nhẹ tài nguyên và khắc phục các lỗi khó chịu của bộ gõ truyền thống.</p>
+          </div>
+          <div class="feature-grid">
+            <article class="feature-card">
+              <h3>Chế độ Game an toàn W/A/S/D</h3>
+              <p>Bật sẵn cho các game phổ biến như League of Legends, Valorant, CS2, Dota 2, PUBG, Fortnite, Genshin Impact, Roblox và cho phép thêm file .exe tuỳ chọn. Phím chữ đi thẳng vào game để W/A/S/D di chuyển bình thường mà không bị kẹt phím, còn khung chat vẫn gõ tiếng Việt.</p>
+            </article>
+            <article class="feature-card">
+              <h3>Kiểm tra chính tả giữ nguyên tiếng Anh</h3>
+              <p>Tự nhận diện cấu trúc âm tiết tiếng Việt để không làm hỏng các từ tiếng Anh hoặc mã lệnh như windows, what, framework khi đang bật chế độ gõ tiếng Việt.</p>
+            </article>
+            <article class="feature-card">
+              <h3>Telex, VNI và bỏ dấu linh hoạt</h3>
+              <p>Bỏ dấu ở bất kỳ vị trí nào trong từ, hỗ trợ đặt dấu kiểu cũ hoặc kiểu mới (hòa / hoà), Quick Telex, gõ nhanh phụ âm đầu/cuối, tự viết hoa đầu câu và bấm Esc để khôi phục phím gốc.</p>
+            </article>
+            <article class="feature-card">
+              <h3>Đa bảng mã và chuyển mã clipboard</h3>
+              <p>Hỗ trợ Unicode dựng sẵn, Unicode tổ hợp, CP1258, TCVN3 (ABC) và VNI Windows; kèm công cụ chuyển mã văn bản (gồm VIQR), đổi chữ hoa/thường, bỏ dấu và phím tắt chuyển mã nhanh trên clipboard.</p>
+            </article>
+            <article class="feature-card">
+              <h3>Gõ tắt và nhớ chế độ theo ứng dụng</h3>
+              <p>Quản lý bảng gõ tắt (nhập/xuất tệp), tự nhớ trạng thái Việt/Anh riêng cho từng ứng dụng, danh sách ứng dụng luôn gõ tiếng Anh và phím chuyển nhanh Ctrl+Alt, Ctrl+Shift hoặc tự chọn.</p>
+            </article>
+            <article class="feature-card">
+              <h3>Gọn nhẹ, tự theo sáng/tối &amp; cập nhật SHA-256</h3>
+              <p>Giao diện bảng điều khiển sắc nét trên màn hình DPI cao, tự đổi theo chế độ sáng/tối của Windows, tích hợp tuỳ chọn IME (TSF) và tự kiểm tra cập nhật hàng ngày có xác thực mã băm SHA-256.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="download" id="download">
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Tải VIMEK cho Windows</h2>
+            <p>
+              <span>Chọn bản x64 nếu muốn dùng gợi ý AI. Giải nén toàn bộ thư mục rồi chạy VIMEK.exe.</span>
+              <a href="https://github.com/dinhgia2106/VIMEK/releases/tag/v2.0.2">Ghi chú phát hành</a>
+            </p>
+          </div>
+          <div class="download-grid">
+            <article class="download-card main">
+              <div class="card-head">
+                <h3>Windows x64</h3>
+                <span class="badge">Có gợi ý AI</span>
+              </div>
+              <p>Dành cho Windows 64-bit (Windows 10 / 11). Đã đóng gói sẵn model AI, ONNX Runtime và thư viện Visual C++ cần thiết.</p>
+              <a class="button primary" data-download="windows-x64" href="https://github.com/dinhgia2106/VIMEK/releases/download/v2.0.2/VIMEK-2.0.2-Windows-x64.zip"
+                ><span>Tải bản x64</span></a
+              >
+              <span class="size">191.9 MB · ZIP</span>
+            </article>
+            <article class="download-card">
+              <div class="card-head">
+                <h3>Windows x86</h3>
+                <span class="badge muted">Không có gợi ý AI</span>
+              </div>
+              <p>Dành cho Windows 32-bit. Hỗ trợ đầy đủ Telex, VNI, chế độ Game và các tính năng bộ gõ truyền thống (không kèm AI).</p>
+              <a class="button" data-download="windows-x86" href="https://github.com/dinhgia2106/VIMEK/releases/download/v2.0.2/VIMEK-2.0.2-Windows-x86.zip"
+                ><span>Tải bản x86</span></a
+              >
+              <span class="size">4.6 MB · ZIP</span>
+            </article>
+          </div>
+          <div class="download-notes">
+            <p>Bản thử nghiệm VIMEK chưa có chữ ký số nên Windows SmartScreen có thể hiện cảnh báo. Hãy kiểm tra đúng liên kết từ trang này hoặc kho GitHub chính thức và đối chiếu SHA-256 trước khi chạy.</p>
+            <p>Để tránh xung đột phím, hãy chọn bàn phím ENG (English) trên Windows và tắt các bộ gõ tiếng Việt khác trước khi sử dụng.</p>
+            <p>
+              <span>Chia sẻ dữ liệu ẩn danh là tuỳ chọn (mặc định tắt hoàn toàn).</span>
+              <a href="privacy.html">Chính sách quyền riêng tư</a>
+            </p>
+            <p class="links">
+              <span>2.0.2 · <span>Bản ổn định</span></span>
+              <a href="https://github.com/dinhgia2106/VIMEK/releases/download/v2.0.2/SHA256SUMS.txt">Mã kiểm tra SHA-256</a>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="faq" id="faq">
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Câu hỏi thường gặp về VIMEK</h2>
+            <p>Giải đáp nhanh những thắc mắc phổ biến khi chuyển sang dùng VIMEK trên Windows.</p>
+          </div>
+          <div class="faq-list">
+            <details class="faq-item">
+              <summary>VIMEK khác gì với các bộ gõ tiếng Việt truyền thống như UniKey hay EVKey?</summary>
+              <div class="faq-answer"><p>Ngoài hỗ trợ đầy đủ Telex, VNI, bỏ dấu tự do và đa bảng mã như các bộ gõ quen thuộc, VIMEK được viết mới bằng Rust với 3 điểm khác biệt lớn: (1) có AI tích hợp gợi ý thêm dấu và tách từ khi gõ liền không dấu, (2) chế độ Game gửi thẳng phím vào game để không kẹt phím W/A/S/D, và (3) kiểm tra chính tả thông minh giúp gõ xen kẽ từ tiếng Anh tự nhiên hơn.</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>Gợi ý AI của VIMEK có gửi nội dung tôi gõ lên mạng không?</summary>
+              <div class="faq-answer"><p>Không. Toàn bộ model AI chạy 100% offline ngay trên máy tính của bạn thông qua ONNX Runtime, không cần kết nối Internet và không cần tài khoản. VIMEK cũng tự động vô hiệu hoá gợi ý trong các ô mật khẩu và cửa sổ terminal. Tính năng chia sẻ thống kê ẩn danh luôn tắt mặc định và chỉ hoạt động nếu bạn chủ động đồng ý.</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>Máy tính không có card đồ hoạ rời có chạy được AI của VIMEK không?</summary>
+              <div class="faq-answer"><p>Có. Model ngôn ngữ của VIMEK được tối ưu gọn nhẹ để chạy trực tiếp trên CPU máy tính Windows 64-bit phổ thông với độ trễ chỉ vài chục mili giây.</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>Khi chơi game như Liên Minh, Valorant, CS2 hay Roblox bị lỗi phím W/A/S/D thì bật gì?</summary>
+              <div class="faq-answer"><p>Bạn chỉ cần mở Cài đặt &gt; Ứng dụng &gt; Chế độ game. VIMEK đã bật sẵn cho các game phổ biến; nếu chơi tựa game khác, hãy thêm tên tệp .exe của game đó vào danh sách. Khi ở ngoài khung chat, phím chữ luôn đi thẳng vào game để di chuyển mượt mà; khi bấm Enter hoặc / để chat thì VIMEK vẫn gõ tiếng Việt bình thường.</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>Tại sao Windows hiện cảnh báo SmartScreen khi mở VIMEK lần đầu?</summary>
+              <div class="faq-answer"><p>Vì VIMEK là dự án độc lập đang ở giai đoạn alpha và chưa mua chứng chỉ ký số thương mại (Code Signing Certificate), Windows Defender SmartScreen sẽ hỏi xác nhận với tệp .exe mới. Bạn có thể tải trực tiếp từ GitHub Releases chính thức, kiểm tra mã SHA-256 trong tệp SHA256SUMS.txt hoặc tự build từ mã nguồn công khai.</p></div>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap footer-row">
+        <span
+          ><span>Phát triển bởi</span>
+          <a href="https://github.com/dinhgia2106">GrazT</a></span
+        >
+        <span class="footer-links">
+          <button class="support-trigger" type="button" popovertarget="support">Mời mình một ổ bánh mì</button>
+          <a href="privacy.html">Quyền riêng tư</a>
+          <a href="https://github.com/dinhgia2106/VIMEK/blob/main/LICENSE.md">PolyForm Noncommercial</a>
+          <a href="https://github.com/dinhgia2106/VIMEK/blob/main/NOTICE.md">Ghi nhận</a>
+          <a href="https://github.com/dinhgia2106/VIMEK/issues">Báo lỗi</a>
+        </span>
+      </div>
+    </footer>
+    <div class="support-panel" id="support" popover role="group" aria-label="Mời mình một ổ bánh mì">
+      <img
+        class="support-qr"
+        src="assets/support-techcombank.png"
+        width="490"
+        height="490"
+        alt="Mã QR chuyển khoản Techcombank, số tài khoản 11122233344401"
+      />
+      <span>Techcombank</span>
+      <code>11122233344401</code>
+      <a href="assets/support-techcombank.png" download="VIMEK-Techcombank-QR.png">Lưu mã QR</a>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,23 @@
+# VIMEK
+
+> VIMEK is a fast, native Rust Vietnamese keyboard (IME) for Windows 10 and 11 with offline AI accent restoration, Telex, VNI, English-safe spell checking, and WASD-safe Game Mode.
+
+Latest release: v2.0.2 (Stable)
+
+## Key Pages
+- Vietnamese Homepage: https://vimek.vn/
+- English Homepage: https://vimek.vn/en/
+- Vietnamese Privacy Policy: https://vimek.vn/privacy.html
+- English Privacy Policy: https://vimek.vn/en/privacy.html
+
+## Highlights
+- Five input modes: AI (unaccented typing), Telex + AI, VNI + AI (F1-F5 selection), Telex, and VNI.
+- Local ONNX Runtime inference on x64 CPU: zero internet required, no account, auto-disabled in password fields and terminals.
+- Game Mode: passes letter keys straight to games (League of Legends, Valorant, CS2, Dota 2, Roblox, etc.) so W/A/S/D never stick while in-game chat still types Vietnamese.
+- Supports Unicode, Unicode combining, CP1258, TCVN3 (ABC), VNI Windows, VIQR conversion, clipboard conversion hotkey, text expansion, and per-app input memory.
+
+## Links
+- GitHub Repository: https://github.com/dinhgia2106/VIMEK
+- Releases: https://github.com/dinhgia2106/VIMEK/releases
+- Windows x64 Download: https://github.com/dinhgia2106/VIMEK/releases/download/v2.0.2/VIMEK-2.0.2-Windows-x64.zip
+- Windows x86 Download: https://github.com/dinhgia2106/VIMEK/releases/download/v2.0.2/VIMEK-2.0.2-Windows-x86.zip

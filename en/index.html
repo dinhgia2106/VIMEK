@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#fbfbfa" />
+    <meta name="description" content="Download VIMEK: a fast native Rust Vietnamese IME for Windows 10 and 11 with offline AI accent restoration, Telex, VNI, smart English spellcheck, and WASD-safe Game Mode." />
+    <meta name="keywords" content="VIMEK, Vietnamese keyboard, Vietnamese IME Windows 11, offline AI Vietnamese typing, Telex, VNI, Unikey alternative, Rust, WASD game mode" />
+    <meta name="robots" content="index, follow" />
+    <meta name="google-site-verification" content="Y8BIQxGxZ2ypUWrOMrLdJiuZjEOKHyQlCn7Zto7vdj4" />
+    <meta property="og:site_name" content="VIMEK" />
+    <meta property="og:title" content="VIMEK — Vietnamese keyboard with lightweight AI for Windows" />
+    <meta property="og:description" content="Type without accents or spaces and get suggestions offline on a regular PC. Includes Telex, VNI, English-safe spellcheck, and WASD-safe Game Mode." />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="vi_VN" />
+    <meta property="og:url" content="https://vimek.vn/en/" />
+    <meta property="og:image" content="https://vimek.vn/assets/og-en.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="VIMEK demo showing offline AI Vietnamese diacritic and word-splitting suggestions" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="VIMEK — Vietnamese keyboard with lightweight AI for Windows" />
+    <meta name="twitter:description" content="Type without accents or spaces and get suggestions offline on a regular PC. Includes Telex, VNI, English-safe spellcheck, and WASD-safe Game Mode." />
+    <meta name="twitter:image" content="https://vimek.vn/assets/og-en.png" />
+    <link rel="canonical" href="https://vimek.vn/en/" />
+    <link rel="alternate" hreflang="vi" href="https://vimek.vn/" />
+    <link rel="alternate" hreflang="en" href="https://vimek.vn/en/" />
+    <link rel="alternate" hreflang="x-default" href="https://vimek.vn/en/" />
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href="../assets/favicon-48.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png" />
+    <link rel="manifest" href="../site.webmanifest" />
+    <link rel="stylesheet" href="../styles.css" />
+    <script src="../app.js" defer></script>
+    <script src="../compat-core.js" defer></script>
+    <script src="../compat-ui.js" defer></script>
+    <title>VIMEK — Vietnamese keyboard with lightweight offline AI for Windows</title>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://vimek.vn/#website","name":"VIMEK","url":"https://vimek.vn/","inLanguage":["vi","en"],"publisher":{"@type":"Person","name":"GrazT","url":"https://github.com/dinhgia2106"}},{"@type":"SoftwareApplication","@id":"https://vimek.vn/en/#software","name":"VIMEK","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows 10, Windows 11","inLanguage":["vi","en"],"softwareVersion":"2.0.2","releaseNotes":"https://github.com/dinhgia2106/VIMEK/releases/tag/v2.0.2","downloadUrl":"https://github.com/dinhgia2106/VIMEK/releases/download/v2.0.2/VIMEK-2.0.2-Windows-x64.zip","screenshot":"https://vimek.vn/assets/og-en.png","license":"https://github.com/dinhgia2106/VIMEK/blob/main/LICENSE.md","isAccessibleForFree":true,"description":"Download VIMEK: a fast native Rust Vietnamese IME for Windows 10 and 11 with offline AI accent restoration, Telex, VNI, smart English spellcheck, and WASD-safe Game Mode.","author":{"@type":"Person","name":"GrazT","url":"https://github.com/dinhgia2106"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"FAQPage","@id":"https://vimek.vn/en/#faq","mainEntity":[{"@type":"Question","name":"How is VIMEK different from traditional Vietnamese keyboards like UniKey or EVKey?","acceptedAnswer":{"@type":"Answer","text":"Alongside full Telex, VNI, free tone placement, and legacy charsets, VIMEK is written independently in Rust with three major advantages: (1) built-in offline AI that adds accents and spaces from unaccented typing, (2) Game Mode that keeps W/A/S/D keys clean in games while letting you type Vietnamese in chat, and (3) English-aware spell checking."}},{"@type":"Question","name":"Does VIMEK send what I type to the internet for AI suggestions?","acceptedAnswer":{"@type":"Answer","text":"No. The AI suggestion engine runs 100% locally on your computer via ONNX Runtime, requiring no internet connection or account. Suggestions also disable automatically in password fields and terminals. Anonymous usage statistics are off by default and only enabled if you explicitly opt in."}},{"@type":"Question","name":"Do I need a dedicated GPU to use AI suggestions?","acceptedAnswer":{"@type":"Answer","text":"No. VIMEK's ONNX models are small and run directly on a regular 64-bit Windows CPU with tens-of-milliseconds latency."}},{"@type":"Question","name":"How does VIMEK prevent stuck or broken W/A/S/D keys in games?","acceptedAnswer":{"@type":"Answer","text":"Open Settings > Apps > Game mode. Popular titles are enabled automatically, and you can add any game .exe. While playing, letter keys go straight to the game for movement; pressing Enter or / to chat lets VIMEK compose Vietnamese normally."}},{"@type":"Question","name":"Why does Windows SmartScreen warn on first launch?","acceptedAnswer":{"@type":"Answer","text":"Because VIMEK is an independent alpha project without a commercial code-signing certificate yet, Windows SmartScreen warns on new executables. Always download from official GitHub Releases, verify SHA256SUMS.txt, or build directly from the public Rust source code."}}]}]}</script>
+    <script type="application/json" id="compat-i18n">{"status":{"waiting":"Waiting for Step 1","checking":"Checking…","running":"Running benchmark…","done":"Completed","skipped":"Skipped","stopped":"Stopped","pass":"Compatible","warn":"Note","fail":"Unsupported","error":"Unable to run"},"osNames":{"windows_11":"Windows 11","windows_10":"Windows 10","windows_10_11":"Windows 10 / 11","windows_8_1":"Windows 8.1","windows_8":"Windows 8","windows_7":"Windows 7","windows_legacy":"Older Windows","windows_unknown":"Windows","macos":"macOS","macos_version":"macOS {version}","linux":"Linux","chromeos":"ChromeOS","android":"Android","ios":"iOS / iPadOS","unknown":"Unknown"},"archNames":{"x64":"64-bit (x64)","x86":"32-bit (x86)","arm64":"ARM64 (64-bit)","arm64_mac":"Apple Silicon (ARM64)","x64_mac":"Intel (x64)","unknown":"Not exposed by browser"},"cpuValue":"{cores} logical threads","cpuUnknown":"Hidden by browser","ramCappedValue":"≥ {ram} GB (browser caps reported RAM at 8 GB)","ramValue":"{ram} GB","ramUnknown":"Not exposed by browser (≥ 4 GB recommended)","platformNotes":{"full_windows_x64":"Fully compatible with the official VIMEK Windows x64 package (includes ONNX Runtime and bundled local AI models).","windows_arm64":"Windows ARM64 can run VIMEK Windows x64 via Windows x64 emulation, with slightly higher AI latency than native x64.","windows_unknown_arch":"Detected Windows 10/11, though this browser hides 64-bit vs 32-bit details. Most modern Windows 10/11 PCs are 64-bit and run the x64 AI package.","windows_x86":"32-bit Windows supports VIMEK x86 (full Telex, VNI, and Game Mode), without bundled AI suggestions.","windows_legacy":"VIMEK requires Windows 10 or Windows 11. Windows 7, 8, and 8.1 are not officially supported.","macos_arm64":"VIMEK for Apple Silicon Macs (local AI requires macOS 14+) is being finished and has no download yet; this page currently publishes Windows packages.","macos_x64":"VIMEK for Intel Macs (Telex, VNI, Game Mode) is being finished and will not bundle AI because ONNX Runtime 1.24+ dropped macOS x64.","macos_legacy":"Local ONNX AI on Apple Silicon requires macOS 14 or newer. VIMEK for macOS has no download yet.","macos_unknown_arch":"This browser masks Apple Silicon vs Intel details on macOS. VIMEK for macOS has no download yet (AI will require Apple Silicon + macOS 14+).","unsupported_os":"VIMEK is a desktop keyboard for Windows (macOS is being finished) and does not currently support this operating system."},"progress":{"step1":"Inspecting operating system, architecture, and browser-exposed hardware…","initWorkers":"Initializing {workers} simulation workers and {mb} MB weight slabs…","singleThread":"Measuring single-thread compute throughput (INT8 neural network)…","baselineFrames":"Measuring idle browser frame cadence…","parallelBurst":"Running {workers}-thread simulated AI bursts & tracking UI smoothness ({done}/{total})…","fallbackRun":"Web Workers unavailable — running single-thread fallback simulation ({done}/{total})…"},"skippedNote":"This platform does not run the Windows x64 AI package, so the automatic benchmark was skipped. You can still run the CPU simulation manually below.","stoppedNote":"Benchmark stopped. You can click Run again or start the CPU simulation below anytime.","readyNote":"Step 1 environment inspection is ready. Click below whenever you want to start the simulated AI benchmark.","realtimeTiers":{"excellent":"Very smooth","good":"Smooth","borderline":"Workable","slow":"Slow"},"impactTiers":{"low":"Very light","moderate":"Moderate","high":"Heavy"},"metrics":{"latencyPrimary":"~{ms} ms","realtimeNotes":{"excellent":"Plenty of headroom for instant AI suggestions with virtually no noticeable delay.","good":"Responsive for everyday Vietnamese typing.","borderline":"Usable, with occasional slight pause on very long unspaced phrases.","slow":"A bit slow for realtime suggestions; core Telex/VNI mode is recommended."},"impactNotes":{"low":"Barely noticeable alongside browsers, office apps, or games.","moderate":"Smooth for everyday work; minor load only under heavy multitasking.","high":"May compete with other open apps; disabling AI for core typing is recommended."}},"verdicts":{"optimal":{"badge":"Smooth","title":"Your PC has plenty of headroom to run VIMEK with AI suggestions.","body":"Low latency with comfortable spare resources so you can type alongside other apps with virtually no difference."},"good_with_notes_win":{"badge":"Workable","title":"Your PC can run VIMEK with AI suggestions for everyday typing.","body":"If you ever want zero AI overhead during heavy gaming or multitasking, you can switch to Telex/VNI in one click from the tray."},"good_with_notes_arm64":{"badge":"Runs via x64 emulation","title":"Windows ARM64 can run VIMEK x64 under emulation with workable performance.","body":"Running the x64 package via Windows emulation adds some AI latency compared to native x64. You can switch to pure Telex or VNI anytime if you prefer instant zero-AI typing."},"good_with_notes_macos":{"badge":"macOS: download coming","title":"This Mac has plenty of headroom for VIMEK's realtime AI models.","body":"This page publishes Windows packages; VIMEK for macOS (local AI on Apple Silicon, macOS 14+) is being finished."},"typing_only_perf":{"badge":"Best with core typing (AI off)","title":"VIMEK's Rust Telex/VNI keyboard and Game Mode will run lightly, but AI is not recommended.","body":"Local AI inference would add noticeable delay or compete with other open apps on this CPU/RAM. You can still enjoy the full Rust keyboard (\u003c 30 MB RAM) by selecting Telex or VNI mode."},"typing_only_x86":{"badge":"Use Windows x86 build","title":"32-bit Windows runs VIMEK x86 with full Telex, VNI, and Game Mode.","body":"Bundled AI suggestions require 64-bit Windows and x64 ONNX Runtime. Download the lightweight Windows x86 package without AI models."},"typing_only_macos_intel":{"badge":"Intel macOS (core typing, coming)","title":"Intel Macs will run VIMEK's keyboard (without AI) once the macOS version ships.","body":"ONNX Runtime 1.24+ dropped macOS x64 support, so the Intel version will not bundle local AI. Telex, VNI, InputMethodKit, and Game Mode work fully."},"typing_only_macos_legacy":{"badge":"macOS older than 14 (core typing)","title":"This macOS version is below the macOS 14+ requirement for local AI suggestions.","body":"Local ONNX Runtime on Apple Silicon requires macOS 14 or newer. Once VIMEK for macOS ships, upgrade macOS for AI suggestions or use core typing (Telex, VNI, InputMethodKit, Game Mode)."},"unsupported_legacy_win":{"badge":"Older Windows not supported","title":"This Windows version is older than VIMEK's minimum requirement.","body":"VIMEK and ONNX Runtime 1.24 target Windows 10 and Windows 11. Upgrade to 64-bit Windows 10 or 11 for full support."},"unsupported_os":{"badge":"OS not supported","title":"This device's operating system is not currently supported by VIMEK releases.","body":"VIMEK currently ships packages for Windows 10/11 (macOS is being finished). Open this page on your Windows PC to test hardware and download."}},"cta":{"windows_x64":"Download Windows x64 (with AI)","windows_x64_no_ai":"Download Windows x64 (use Telex/VNI)","windows_x86":"Download Windows x86 (Telex/VNI)","macos_source":"See available downloads","none":"View download options"},"errorRun":"Could not finish the benchmark in this browser. Please try again or download directly below."}</script>
+  </head>
+  <body data-release-channel="Stable">
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="header">
+      <div class="wrap header-row">
+        <a class="brand" href="./" aria-label="VIMEK"
+          ><span class="mark" aria-hidden="true"
+            ><svg viewBox="0 0 64 64">
+              <polygon
+                points="14,13 23,13 32,40 41,13 50,13 36,51 28,51"
+                transform="translate(32 32) scale(1.0442) translate(-32 -32)"
+              /></svg></span
+          >VIMEK</a
+        >
+        <nav aria-label="Main navigation">
+          <a href="#ai">AI suggestions</a>
+          <a href="#features">Features</a>
+          <a href="#download">Download</a>
+          <a href="#faq">FAQ</a>
+          <a href="https://github.com/dinhgia2106/VIMEK">GitHub</a>
+        </nav>
+        <div class="header-tools">
+          <div class="language" role="group" aria-label="Language">
+            <a href="../" lang="vi" hreflang="vi">VI</a>
+            <a href="./" lang="en" hreflang="en" aria-current="page">EN</a>
+          </div>
+          <button
+            class="theme-button"
+            type="button"
+            aria-label="Switch to dark mode"
+            data-label-dark="Switch to dark mode"
+            data-label-light="Switch to light mode"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero wrap">
+        <div class="hero-copy">
+          <p class="release-pill">
+            <a href="https://github.com/dinhgia2106/VIMEK/releases/tag/v2.0.2">VIMEK 2.0.2</a>
+          </p>
+          <h1>A Vietnamese keyboard with lightweight AI.</h1>
+          <p class="lead">Type without accents or spaces and get suggestions offline on a regular PC. Written in Rust for Windows 10 and 11 with Telex, VNI, English-safe spellcheck, and WASD-safe Game Mode.</p>
+          <div class="actions">
+            <a class="button primary" data-download="windows-x64" href="https://github.com/dinhgia2106/VIMEK/releases/download/v2.0.2/VIMEK-2.0.2-Windows-x64.zip"
+              ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5" /></svg
+              ><span>Download for Windows</span></a
+            >
+            <a class="button" href="#ai">See an example</a>
+            <button
+              class="button compat-trigger"
+              type="button"
+              id="compat-trigger"
+              aria-controls="compat-panel"
+              aria-expanded="false"
+              hidden
+            >Check if your PC can run it</button>
+          </div>
+          <p class="fine">Windows 10 and 11 · Written in Rust · Free for noncommercial use</p>
+        </div>
+
+        <figure class="demo" aria-label="AI Vietnamese typing demo">
+          <div class="demo-window">
+            <div class="demo-bar" aria-hidden="true">
+              <span>Untitled — Notepad</span>
+            </div>
+            <div class="demo-body">
+              <p class="demo-line" aria-live="off"
+                ><span class="demo-before"></span
+                ><span class="demo-chunk-wrap"
+                  ><span class="demo-chunk typed">homnaytroidepqua</span><span class="caret" aria-hidden="true"></span
+                  ><span class="demo-popup"
+                    ><span><b>1</b>hôm nay trời đẹp quá</span
+                    ><span><b>2</b>hôm nay trời đẹp qua</span
+                    ><span><b>3</b>hôm này trời đẹp quá</span
+                    ><span><b>4</b>hôm nay trôi đẹp quá</span
+                    ><span><b>5</b>hôm nay trời dẹp quá</span></span
+                  ></span
+                ></p
+              >
+            </div>
+          </div>
+          <figcaption class="demo-keys"><kbd>1</kbd>–<kbd>5</kbd> pick a suggestion (AI / Telex + AI) or <kbd>F1</kbd>–<kbd>F5</kbd> (VNI + AI) · <kbd>Esc</kbd> keep what you typed · <kbd>Space</kbd> is just a space</figcaption>
+        </figure>
+
+        <div
+          class="compat-panel"
+          id="compat-panel"
+          data-worker-src="../compat-worker.js"
+          role="region"
+          aria-labelledby="compat-title"
+          hidden
+        >
+          <div class="compat-head">
+            <div class="compat-head-text">
+              <h2 id="compat-title">Check if your PC can run VIMEK</h2>
+              <p>Step 1 inspects your OS and browser-exposed hardware specs; Step 2 runs an in-browser simulated AI benchmark to estimate realtime speed and multitasking impact on other apps.</p>
+            </div>
+            <div class="compat-head-actions">
+              <button class="button compat-small" type="button" id="compat-rerun" hidden>Run again</button>
+              <button class="button compat-small" type="button" id="compat-stop" hidden>Stop</button>
+              <button class="button compat-small" type="button" id="compat-close">Close</button>
+            </div>
+          </div>
+
+          <div class="compat-stages">
+            <section class="compat-stage" id="compat-stage-env" aria-labelledby="compat-step1-heading">
+              <div class="compat-stage-head">
+                <h3 id="compat-step1-heading">Step 1 · Environment &amp; OS</h3>
+                <span class="compat-pill" id="compat-env-badge" data-tone="neutral">Waiting for Step 1</span>
+              </div>
+              <dl class="compat-spec-grid">
+                <div>
+                  <dt>Operating system</dt>
+                  <dd id="compat-spec-os">—</dd>
+                </div>
+                <div>
+                  <dt>CPU architecture</dt>
+                  <dd id="compat-spec-arch">—</dd>
+                </div>
+                <div>
+                  <dt>CPU threads</dt>
+                  <dd id="compat-spec-cpu">—</dd>
+                </div>
+                <div>
+                  <dt>Memory (RAM)</dt>
+                  <dd id="compat-spec-ram">—</dd>
+                </div>
+              </dl>
+              <p class="compat-stage-note" id="compat-env-note"></p>
+            </section>
+
+            <section class="compat-stage" id="compat-stage-bench" aria-labelledby="compat-step2-heading">
+              <div class="compat-stage-head">
+                <h3 id="compat-step2-heading">Step 2 · Simulated realtime AI benchmark</h3>
+                <span class="compat-pill" id="compat-bench-badge" data-tone="neutral">Waiting for Step 1</span>
+              </div>
+
+              <div class="compat-progress-wrap" id="compat-progress-wrap" hidden>
+                <div
+                  class="compat-progress-track"
+                  role="progressbar"
+                  id="compat-progress-bar"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  aria-valuenow="0"
+                >
+                  <div class="compat-progress-fill" id="compat-progress-fill"></div>
+                </div>
+                <p class="compat-progress-label" id="compat-progress-label" aria-live="polite"></p>
+              </div>
+
+              <div class="compat-skipped" id="compat-skipped" hidden>
+                <p id="compat-skipped-note"></p>
+                <button class="button compat-small" type="button" id="compat-run-anyway">Run CPU benchmark anyway</button>
+              </div>
+
+              <div class="compat-metrics" id="compat-metrics" hidden>
+                <article class="compat-metric-card" id="compat-realtime-card" data-tone="neutral">
+                  <div class="compat-metric-head">
+                    <h4>AI suggestion latency</h4>
+                    <span class="compat-pill" id="compat-realtime-badge" data-tone="neutral"></span>
+                  </div>
+                  <p class="compat-metric-value" id="compat-realtime-primary"></p>
+                  <p class="compat-metric-note" id="compat-realtime-note"></p>
+                </article>
+                <article class="compat-metric-card" id="compat-impact-card" data-tone="neutral">
+                  <div class="compat-metric-head">
+                    <h4>Impact on other apps</h4>
+                    <span class="compat-pill" id="compat-impact-badge" data-tone="neutral"></span>
+                  </div>
+                  <p class="compat-metric-note" id="compat-impact-note"></p>
+                </article>
+              </div>
+            </section>
+          </div>
+
+          <div class="compat-verdict" id="compat-verdict" data-tone="neutral" aria-live="polite" hidden>
+            <div class="compat-verdict-copy">
+              <span class="compat-pill" id="compat-verdict-badge" data-tone="neutral"></span>
+              <h3 id="compat-verdict-title"></h3>
+              <p id="compat-verdict-body"></p>
+            </div>
+            <div class="compat-verdict-action">
+              <a class="button primary" id="compat-verdict-cta" href="#download"></a>
+            </div>
+          </div>
+
+          <p class="compat-footnote">Reference estimate from an in-browser simulated benchmark without downloading the model files.</p>
+        </div>
+      </section>
+
+      <section class="ai" id="ai">
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Type without accents. Pick the right words.</h2>
+            <p>Built-in AI adds Vietnamese accents and spaces to your suggestions as you type. Press a key to accept one.</p>
+          </div>
+          <ol class="steps">
+            <li>
+              <h3>Type without accents</h3>
+              <p>Type several Vietnamese words together like an English keyboard, without tone keys or spaces.</p>
+              <code class="sample">homnaytroidepqua</code>
+            </li>
+            <li>
+              <h3>See the suggestions</h3>
+              <p>VIMEK segments words and shows accented Vietnamese candidates right next to your caret.</p>
+              <code class="sample">hôm nay trời đẹp quá</code>
+            </li>
+            <li>
+              <h3>Press a key to choose</h3>
+              <p>Press 1–5 (AI or Telex + AI) or F1–F5 (VNI + AI). Esc keeps your raw text; Space inserts a space.</p>
+              <code class="sample"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd></code>
+            </li>
+          </ol>
+
+          <div class="facts">
+            <div>
+              <strong>Lightweight AI (Rust + ONNX)</strong>
+              <span>Runs in tens of milliseconds on a regular CPU. No dedicated graphics card needed.</span>
+            </div>
+            <div>
+              <strong>Suggestions as you type</strong>
+              <span>Shows candidates directly inside browsers, chat apps, editors, or game chat without switching windows.</span>
+            </div>
+            <div>
+              <strong>100% offline &amp; private</strong>
+              <span>Everything runs locally on your PC without a server or account, and automatically disables in password fields and terminals.</span>
+            </div>
+          </div>
+          <div class="ai-setup">
+            <p>VIMEK offers five input modes in Settings &gt; General and the tray menu: AI (unaccented typing), Telex + AI, VNI + AI, Telex, and VNI (Windows x64 with Unicode). Under VNI + AI, F1–F5 select suggestions so number keys stay free for typing tones.</p>
+            <p>Switch between modes or turn off AI suggestions at any time from the control panel or the V/E system tray icon.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="features" id="features">
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Complete Vietnamese input for work and gaming.</h2>
+            <p>Built from scratch in Rust from Vietnamese orthography rules, designed to stay fast and fix common pain points of legacy input methods.</p>
+          </div>
+          <div class="feature-grid">
+            <article class="feature-card">
+              <h3>WASD-safe Game Mode</h3>
+              <p>Enabled out of the box for League of Legends, Valorant, CS2, Dota 2, PUBG, Fortnite, Genshin Impact, Roblox, and any .exe you add. Letter keys pass straight to the game so W/A/S/D never stick, while in-game chat still types Vietnamese.</p>
+            </article>
+            <article class="feature-card">
+              <h3>English-safe spell checking</h3>
+              <p>Recognizes valid Vietnamese syllable structure so English words and code identifiers like windows, what, or commit stay untouched while Vietnamese mode is active.</p>
+            </article>
+            <article class="feature-card">
+              <h3>Flexible Telex, VNI &amp; tone rules</h3>
+              <p>Place tones anywhere in a word, choose old or modern tone placement (hòa / hoà), use Quick Telex, quick initial/final consonants, automatic sentence capitalization, and Esc key restoration.</p>
+            </article>
+            <article class="feature-card">
+              <h3>Multiple charsets &amp; clipboard converter</h3>
+              <p>Supports Unicode, Unicode combining, CP1258, TCVN3 (ABC), and VNI Windows, plus text conversion (including VIQR), case changes, diacritic stripping, and a clipboard conversion shortcut.</p>
+            </article>
+            <article class="feature-card">
+              <h3>Text expansion &amp; per-app memory</h3>
+              <p>Import and export text expansion snippets, remember Vietnamese/English state per application, exclude English-only apps, and toggle with Ctrl+Alt, Ctrl+Shift, or a custom shortcut.</p>
+            </article>
+            <article class="feature-card">
+              <h3>Compact Rust binary &amp; SHA-256 updates</h3>
+              <p>High-DPI control panel that follows Windows light/dark mode, optional TSF IME integration for inline caret tracking, and daily updates verified with SHA-256 checksums.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="download" id="download">
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Download VIMEK for Windows</h2>
+            <p>
+              <span>Choose x64 for AI suggestions. Extract the entire ZIP folder and run VIMEK.exe.</span>
+              <a href="https://github.com/dinhgia2106/VIMEK/releases/tag/v2.0.2">Release notes</a>
+            </p>
+          </div>
+          <div class="download-grid">
+            <article class="download-card main">
+              <div class="card-head">
+                <h3>Windows x64</h3>
+                <span class="badge">With AI suggestions</span>
+              </div>
+              <p>For 64-bit Windows (Windows 10 / 11). Includes the bundled AI models, ONNX Runtime, and required Visual C++ runtime DLLs.</p>
+              <a class="button primary" data-download="windows-x64" href="https://github.com/dinhgia2106/VIMEK/releases/download/v2.0.2/VIMEK-2.0.2-Windows-x64.zip"
+                ><span>Download x64</span></a
+              >
+              <span class="size">191.9 MB · ZIP</span>
+            </article>
+            <article class="download-card">
+              <div class="card-head">
+                <h3>Windows x86</h3>
+                <span class="badge muted">Without AI suggestions</span>
+              </div>
+              <p>For 32-bit Windows. Full support for Telex, VNI, Game Mode, and traditional IME features without AI suggestions.</p>
+              <a class="button" data-download="windows-x86" href="https://github.com/dinhgia2106/VIMEK/releases/download/v2.0.2/VIMEK-2.0.2-Windows-x86.zip"
+                ><span>Download x86</span></a
+              >
+              <span class="size">4.6 MB · ZIP</span>
+            </article>
+          </div>
+          <div class="download-notes">
+            <p>VIMEK alpha builds are not code-signed yet, so Windows SmartScreen may show a security prompt. Verify you are downloading from this site or GitHub Releases and check SHA-256 hashes before running.</p>
+            <p>Select the ENG Windows keyboard layout and turn off other Vietnamese input methods to avoid hook conflicts.</p>
+            <p>
+              <span>Anonymous data sharing is strictly optional and off by default.</span>
+              <a href="privacy.html">Privacy policy</a>
+            </p>
+            <p class="links">
+              <span>2.0.2 · <span>Stable</span></span>
+              <a href="https://github.com/dinhgia2106/VIMEK/releases/download/v2.0.2/SHA256SUMS.txt">SHA-256 checksums</a>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="faq" id="faq">
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Frequently asked questions</h2>
+            <p>Quick answers about how VIMEK works on Windows.</p>
+          </div>
+          <div class="faq-list">
+            <details class="faq-item">
+              <summary>How is VIMEK different from traditional Vietnamese keyboards like UniKey or EVKey?</summary>
+              <div class="faq-answer"><p>Alongside full Telex, VNI, free tone placement, and legacy charsets, VIMEK is written independently in Rust with three major advantages: (1) built-in offline AI that adds accents and spaces from unaccented typing, (2) Game Mode that keeps W/A/S/D keys clean in games while letting you type Vietnamese in chat, and (3) English-aware spell checking.</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>Does VIMEK send what I type to the internet for AI suggestions?</summary>
+              <div class="faq-answer"><p>No. The AI suggestion engine runs 100% locally on your computer via ONNX Runtime, requiring no internet connection or account. Suggestions also disable automatically in password fields and terminals. Anonymous usage statistics are off by default and only enabled if you explicitly opt in.</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>Do I need a dedicated GPU to use AI suggestions?</summary>
+              <div class="faq-answer"><p>No. VIMEK&#39;s ONNX models are small and run directly on a regular 64-bit Windows CPU with tens-of-milliseconds latency.</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>How does VIMEK prevent stuck or broken W/A/S/D keys in games?</summary>
+              <div class="faq-answer"><p>Open Settings &gt; Apps &gt; Game mode. Popular titles are enabled automatically, and you can add any game .exe. While playing, letter keys go straight to the game for movement; pressing Enter or / to chat lets VIMEK compose Vietnamese normally.</p></div>
+            </details>
+            <details class="faq-item">
+              <summary>Why does Windows SmartScreen warn on first launch?</summary>
+              <div class="faq-answer"><p>Because VIMEK is an independent alpha project without a commercial code-signing certificate yet, Windows SmartScreen warns on new executables. Always download from official GitHub Releases, verify SHA256SUMS.txt, or build directly from the public Rust source code.</p></div>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap footer-row">
+        <span
+          ><span>Made by</span>
+          <a href="https://github.com/dinhgia2106">GrazT</a></span
+        >
+        <span class="footer-links">
+          <button class="support-trigger" type="button" popovertarget="support">Buy me a banh mi</button>
+          <a href="privacy.html">Privacy policy</a>
+          <a href="https://github.com/dinhgia2106/VIMEK/blob/main/LICENSE.md">PolyForm Noncommercial</a>
+          <a href="https://github.com/dinhgia2106/VIMEK/blob/main/NOTICE.md">Credits</a>
+          <a href="https://github.com/dinhgia2106/VIMEK/issues">Report an issue</a>
+        </span>
+      </div>
+    </footer>
+    <div class="support-panel" id="support" popover role="group" aria-label="Buy me a banh mi">
+      <img
+        class="support-qr"
+        src="../assets/support-techcombank.png"
+        width="490"
+        height="490"
+        alt="Transfer QR code for Techcombank account 11122233344401"
+      />
+      <span>Techcombank</span>
+      <code>11122233344401</code>
+      <a href="../assets/support-techcombank.png" download="VIMEK-Techcombank-QR.png">Save QR code</a>
+    </div>
+  </body>
+</html>
