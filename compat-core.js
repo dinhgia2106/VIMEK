@@ -1,4 +1,4 @@
-// Copyright (C) 2026 GrazT. SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (C) 2026 GrazT. All rights reserved.
 // Pure environment detection, simulated INT8 neural-network workload, and scoring logic
 // for the VIMEK browser compatibility checker. Works in browsers, Web Workers, and Node.js.
 (function (root, factory) {

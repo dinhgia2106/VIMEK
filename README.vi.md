@@ -56,8 +56,10 @@ Báo lỗi và đề xuất tính năng xin gửi qua
 
 ## Tác giả và giấy phép
 
-VIMEK được phát triển và duy trì bởi **GrazT**. Đây là phần mềm độc lập, dùng giấy phép
-[PolyForm Noncommercial 1.0.0](LICENSE.md): được dùng và chia sẻ cho mọi mục đích phi thương mại.
-Mã nguồn không được công bố. Model gợi ý AI dùng Giấy phép Model VIMEK (trong gói cài,
+VIMEK được phát triển và duy trì bởi **GrazT**. Đây là phần mềm độc quyền, dùng
+[Giấy phép Phần mềm VIMEK 1.0](LICENSE.md): miễn phí cho cá nhân (phi thương mại) và giáo dục,
+nghiên cứu phi lợi nhuận; nghiêm cấm dịch ngược, giải mã hay trích xuất thành phần; mã nguồn không
+được công bố. Doanh nghiệp và mục đích thương mại cần liên hệ **grazt@vimek.vn** để được cấp phép.
+Model gợi ý AI đồng thời tuân theo **Giấy phép Model VIMEK 2.0** (trong gói cài,
 `suggest/licenses/vimek-models.txt`).
 Ghi nhận thành phần bên thứ ba tại [NOTICE.md](NOTICE.md).

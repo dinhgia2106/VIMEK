@@ -1,75 +1,73 @@
-Required Notice: Copyright (C) 2026 GrazT (https://github.com/dinhgia2106/VIMEK)
+Required Notice: Copyright (C) 2026 GrazT (https://vimek.vn)
 
-# PolyForm Noncommercial License 1.0.0
+# VIMEK Software License 1.0
 
-<https://polyformproject.org/licenses/noncommercial/1.0.0>
+Copyright (C) 2026 GrazT (<https://vimek.vn>). All rights reserved.
 
-## Acceptance
+By downloading, installing, copying, or using VIMEK, you agree to these terms as strict conditions of your license.
 
-In order to get any license under these terms, you must agree to them as both strict obligations and conditions to all your licenses.
+## 1. Scope
 
-## Copyright License
+This license governs the VIMEK software distributed by GrazT, including executable applications, dynamic libraries, installers, user documentation, and any accompanying files (together, the **"Software"**).
 
-The licensor grants you a copyright license for the software to do everything you might do with the software that would otherwise infringe the licensor's copyright in it for any permitted purpose.  However, you may only distribute the software according to [Distribution License](#distribution-license) and make changes or new works based on the software according to [Changes and New Works License](#changes-and-new-works-license).
+VIMEK is proprietary software; its source code is not published. The bundled AI suggestion data and weights inside `suggest/models` are also governed by the **VIMEK Model License 2.0** (`suggest/licenses/vimek-models.txt`). If any conflict arises between the two documents regarding those AI assets, the stricter term controls.
 
-## Distribution License
+## 2. Permitted Free Use
 
-The licensor grants you an additional copyright license to distribute copies of the software.  Your license to distribute covers distributing the software with changes and new works permitted by [Changes and New Works License](#changes-and-new-works-license).
+Subject to compliance with all terms of this license, GrazT grants you a non-exclusive, non-transferable, revocable license to install and run unmodified official VIMEK packages free of charge solely for:
 
-## Notices
+1. **Personal Non-Commercial Use:** Your own private, personal, hobby, or household typing and text conversion on devices you own or personally control, with no commercial purpose or business benefit; and
+2. **Non-Profit Educational and Academic Research Use:** Non-commercial teaching, classroom study, student learning, or non-commercial public academic research at an accredited school, university, or non-profit public research institution, provided it is not funded by or performed on behalf of a commercial enterprise and does not produce or support a commercial product or service.
 
-You must ensure that anyone who gets a copy of any part of the software from you also gets a copy of these terms or the URL for them above, as well as copies of any plain-text lines beginning with `Required Notice:` that the licensor provided with the software.  For example:
+## 3. Commercial and Enterprise Use Requires a Separate License
 
-> Required Notice: Copyright Yoyodyne, Inc. (http://example.com)
+Any use not expressly permitted in Section 2 is excluded from this free license and requires a separate written commercial or enterprise license from GrazT. In particular, you may **not** use the Software free of charge:
 
-## Changes and New Works License
+- within or on behalf of any company, sole proprietorship, partnership, corporation, agency, freelancer practice, or for-profit organization;
+- on any employer-issued or company-managed workstation, virtual machine, or shared fleet;
+- for revenue-generating activities, commercial software development, customer support, paid content/service delivery, or internal business operations; or
+- bundled with, pre-installed on, or distributed alongside any commercial hardware, software, or paid service.
 
-The licensor grants you an additional copyright license to make changes and new works based on the software for any permitted purpose.
+To obtain a commercial or enterprise license, contact **grazt@vimek.vn**.
 
-## Patent License
+## 4. Redistribution
 
-The licensor grants you a patent license for the software that covers patent claims the licensor can license, or becomes able to license, that you would infringe by using the software.
+You may share unmodified official VIMEK distribution archives solely for non-commercial purposes permitted under Section 2, provided that every copy preserves `LICENSE.md`, `NOTICE.md`, `suggest/licenses/`, `native-licenses/`, and all copyright notices intact. You may not sell, rent, lease, sublicense, host as a paid service, or redistribute modified builds.
 
-## Noncommercial Purposes
+## 5. Restrictions
 
-Any noncommercial purpose is a permitted purpose.
+Except strictly to the extent mandatory applicable law forbids such restriction, you may not, and may not assist, authorize, or encourage anyone else to:
 
-## Personal Uses
+1. reverse engineer, decompile, disassemble, decrypt, decode, trace, or otherwise attempt to derive source code, internal data formats, cryptographic keys, weights, parameters, or proprietary logic from the Software;
+2. extract, isolate, load, or run the AI suggestion assets or internal components outside an unmodified official VIMEK package;
+3. use the Software or its suggestion outputs to train, fine-tune, distill, benchmark, or evaluate another input method or machine learning system;
+4. remove, obscure, or bypass any technical protection, integrity check, license notice, or attribution; or
+5. publish or disclose internal structural details, parameters, or internals obtained in violation of this Section.
 
-Personal use for research, experiment, and testing for the benefit of public knowledge, personal study, private entertainment, hobby projects, amateur pursuits, or religious observance, without any anticipated commercial application, is use for a permitted purpose.
+## 6. Earlier Copies
 
-## Noncommercial Organizations
+Copies of VIMEK released up to version 2.0.2 remain governed by the license under which they were originally distributed (PolyForm Noncommercial License 1.0.0 for versions 0.3.0 through 2.0.2; GNU General Public License v3.0 for versions up to 0.2.0).
 
-Use by any charitable organization, educational institution, public research organization, public safety or health organization, environmental protection organization, or government institution is use for a permitted purpose regardless of the source of funding or obligations resulting from the funding.
+## 7. Third-Party Components
 
-## Fair Use
+Third-party software, fonts, runtime libraries, and lexical acknowledgments included with VIMEK are listed in `NOTICE.md`, `native-licenses/`, and `suggest/licenses/`, and remain governed by their respective licenses.
 
-You may have "fair use" rights for the software under the law. These terms do not limit them.
+## 8. Termination
 
-## No Other Rights
+All rights granted to you under this license terminate automatically if you fail to comply with any term herein. Upon termination, you must immediately stop using the Software and destroy or delete all copies in your possession or control.
 
-These terms do not allow you to sublicense or transfer any of your licenses to anyone else, or prevent the licensor from granting licenses to anyone else.  These terms do not imply any other licenses.
+## 9. No Warranty and Limitation of Liability
 
-## Patent Defense
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS, IMPLIED, OR STATUTORY, INCLUDING ANY IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL GRAZT BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES ARISING FROM OR RELATED TO THE USE OF OR INABILITY TO USE THE SOFTWARE.
 
-If you make any written claim that the software infringes or contributes to infringement of any patent, your patent license for the software granted under these terms ends immediately. If your company makes such a claim, your patent license ends immediately for work on behalf of your company.
+## 10. Reservation of Rights and Contact
 
-## Violations
+All rights not expressly granted by this license are reserved by GrazT. For commercial or enterprise licensing inquiries, contact **grazt@vimek.vn**.
 
-The first time you are notified in writing that you have violated any of these terms, or done anything with the software not covered by your licenses, your licenses can nonetheless continue if you come into full compliance with these terms, and take practical steps to correct past violations, within 32 days of receiving notice.  Otherwise, all your licenses end immediately.
+---
 
-## No Liability
+**Tóm tắt (bản tiếng Anh ở trên là bản có hiệu lực pháp lý):**
 
-***As far as the law allows, the software comes as is, without any warranty or condition, and the licensor will not be liable to you for any damages arising out of these terms or the use or nature of the software, under any kind of legal claim.***
-
-## Definitions
-
-The **licensor** is the individual or entity offering these terms, and the **software** is the software the licensor makes available under these terms.
-
-**You** refers to the individual or entity agreeing to these terms.
-
-**Your company** is any legal entity, sole proprietorship, or other kind of organization that you work for, plus all organizations that have control over, are under the control of, or are under common control with that organization.  **Control** means ownership of substantially all the assets of an entity, or the power to direct its management and policies by vote, contract, or otherwise.  Control can be direct or indirect.
-
-**Your licenses** are all the licenses granted to you for the software under these terms.
-
-**Use** means anything you do with the software requiring one of your licenses.
+- **Miễn phí** sử dụng gói VIMEK chính thức nguyên bản cho **cá nhân** (mục đích phi thương mại) và cho **giáo dục, nghiên cứu học thuật phi lợi nhuận** (nhà trường, giảng viên, sinh viên, viện nghiên cứu công lập/phi lợi nhuận không phục vụ mục đích thương mại).
+- **Mục đích thương mại và doanh nghiệp cần liên hệ:** Mọi doanh nghiệp, công ty, hộ kinh doanh, tổ chức thương mại, thiết bị do công ty cấp/quản lý hoặc hoạt động tạo doanh thu đều phải xin cấp phép riêng — vui lòng liên hệ **grazt@vimek.vn**.
+- **Nghiêm cấm:** dịch ngược, giải mã, trích xuất mã nguồn hay thành phần/model bên trong khỏi gói VIMEK chính thức; cấm dùng đầu ra của VIMEK để huấn luyện, chưng cất hay đánh giá hệ thống khác; cấm sửa đổi hay xoá thông báo bản quyền. Các phiên bản từ 2.0.2 trở về trước vẫn giữ nguyên giấy phép cũ lúc phát hành.

@@ -1,4 +1,4 @@
-// Copyright (C) 2026 GrazT. SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (C) 2026 GrazT. All rights reserved.
 // Browser UI controller and runner for the VIMEK compatibility & simulated AI benchmark.
 (() => {
   "use strict";

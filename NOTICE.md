@@ -10,10 +10,13 @@ specification. Versions up to 0.2.0 were based on OpenKey and licensed under the
 Public License v3.0; their corresponding source code is available on request for at least three
 years after their last distribution: open an issue at https://github.com/dinhgia2106/VIMEK/issues.
 
-VIMEK is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE.md): you may use and
-share it for any noncommercial purpose. Its source code is not published.
+VIMEK is proprietary software licensed under the [VIMEK Software License 1.0](LICENSE.md): you may
+use it free of charge for personal non-commercial use and non-profit educational or academic
+research, and share unmodified official packages for those non-commercial purposes. Any commercial
+or enterprise use requires a separate written license (contact grazt@vimek.vn). Reverse engineering,
+decompilation, decryption, and extraction are prohibited. VIMEK's source code is not published.
 
-Required Notice: Copyright (C) 2026 GrazT (https://github.com/dinhgia2106/VIMEK)
+Required Notice: Copyright (C) 2026 GrazT (https://vimek.vn)
 
 ## Third-party components
 
@@ -22,10 +25,12 @@ licenses, which allow this use. The control panel uses the Segoe UI
 font installed with Windows; it is not distributed with VIMEK.
 
 The Windows x64 package includes the AI suggestion models in `suggest/models/` by GrazT,
-licensed under the VIMEK Model License 1.0 (the text is in `suggest/licenses/vimek-models.txt`):
-they may be used only inside an unmodified official VIMEK package, for non-commercial purposes,
-and may not be decrypted, extracted or reverse engineered. Copies received with earlier releases
-remain under the license they came with (PolyForm Noncommercial 1.0.0, or MIT before that). The
+licensed under the **VIMEK Model License 2.0** (the text is in `suggest/licenses/vimek-models.txt`):
+they may be used only inside an unmodified official VIMEK package, for personal non-commercial or
+non-profit educational/research use, and may not be decrypted, extracted, or reverse engineered.
+Commercial and enterprise use requires a separate license (contact grazt@vimek.vn). Copies received
+with earlier releases up to 2.0.2 remain under the license they came with (VIMEK Model License 1.0,
+PolyForm Noncommercial 1.0.0, or MIT before that). The
 package also includes ONNX Runtime (MIT; see `native-licenses/`). The models were trained on data
 derived from [WanJuan-Vietnamese](https://huggingface.co/datasets/opendatalab/WanJuan-Vietnamese),
 the Vietnamese subset of WanJuan3.0 by OpenDataLab (Shanghai AI Laboratory), licensed under

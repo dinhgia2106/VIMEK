@@ -1,14 +1,15 @@
 # Changelog
 
-## Chưa phát hành
+## 3.0.0 (2026-12-10)
 
-- Mã nguồn VIMEK không còn được công bố: kho GitHub chỉ còn gói cài, trang web và tài liệu cho người dùng. Giấy phép, cách cài đặt và tự cập nhật không đổi.
+- Cập nhật giấy phép phát hành sang **Giấy phép Phần mềm VIMEK 1.0** (`LICENSE.md`) và **Giấy phép Model VIMEK 2.0** (`suggest/licenses/vimek-models.txt`): miễn phí cho cá nhân (phi thương mại) và giáo dục, nghiên cứu phi lợi nhuận; doanh nghiệp và mục đích thương mại cần liên hệ `grazt@vimek.vn`; nghiêm cấm dịch ngược, giải mã hay trích xuất phần mềm và model (các bản phát hành từ 2.0.2 trở về trước vẫn giữ giấy phép cũ).
+- Mã nguồn VIMEK không còn được công bố: kho GitHub chỉ còn gói cài, trang web và tài liệu cho người dùng. Cách cài đặt và tự cập nhật không đổi.
 - Cập nhật liên kết trang chủ và chính sách quyền riêng tư trong ứng dụng sang tên miền https://vimek.vn.
 - Thêm **gợi ý đa ngôn ngữ Việt · Trung · Nhật** trực tiếp từ phím gõ Latin khi bật gợi ý AI (ví dụ: `xinchao` → `xin chào`, `nihao` → `你好`, `konichiha` / `konnichiwa` → `こんにちは`, `watashiwa` → `私は`), vẫn hoạt động ổn định cả khi đang bật Telex/VNI mà không bị biến dạng phím gốc.
 - Thêm tuỳ chọn bật/tắt từng ngôn ngữ gợi ý (Tiếng Việt, Tiếng Trung, Tiếng Nhật) và chế độ chữ Trung (**Giản thể**, **Phồn thể (Đài Loan)**, **Phồn thể (Hồng Kông)**) trong mục Gợi ý đa ngôn ngữ bằng AI (mặc định chỉ bật Tiếng Việt để giữ nguyên cách gõ hiện có); tự nhớ dạng chữ bạn hay chọn trên máy qua từng ngữ cảnh.
 - Hỗ trợ chọn nhanh cụm từ đầu đối với chuỗi tiếng Trung hoặc tiếng Nhật dài để gõ nối phần còn lại, tự động không chèn dấu cách thừa sau chữ Hán/Kana, và nâng cỡ chữ popup cùng phông dự phòng hiển thị chữ Trung/Nhật.
 - Mục Gợi ý đa ngôn ngữ bằng AI trong Bảng điều khiển không còn ghi "thử nghiệm".
-- Gõ số liền sau chữ khi đang có gợi ý AI (như `dinhgia2106`) không còn bị phím số chọn mất gợi ý: nếu ngay sau phím số vừa chọn gợi ý bạn gõ tiếp một chữ số, VIMEK hoàn tác lựa chọn, trả lại đúng chữ đã gõ kèm cả hai chữ số, và các chữ số tiếp theo trong cụm đó được gõ như chữ thường cho tới khi gặp dấu cách hoặc dấu câu.
+- Gõ số liền sau chữ khi đang có gợi ý AI (như `dinhgia2106`) không còn bị phím số chọn mất gợi ý: nếu ngay sau phím số vừa chọn gợi ý bạn gõ tiếp một chữ số (không giới hạn thời gian chờ), VIMEK hoàn tác lựa chọn, trả lại đúng chữ đã gõ kèm cả hai chữ số và gõ số bình thường trong cụm đó; còn nếu bấm nhầm một phím số, bấm `Backspace` ngay sau đó để lấy lại chữ vừa gõ cùng danh sách gợi ý để chọn lại.
 - Sửa: bấm đúp biểu tượng VIMEK trên khay hệ thống giờ mở Bảng điều khiển (bấm một lần vẫn đổi Việt/Anh).
 - Sửa: đổi ngôn ngữ không phát âm thanh trên nhiều máy vì VIMEK dùng âm "beep" của Windows, vốn hay bị tắt. Giờ VIMEK phát âm riêng: tiếng cao khi sang Tiếng Việt, tiếng trầm khi sang English.
 - Sửa: trong Bảng điều khiển, các nút và ô chọn rộng (như chọn ngôn ngữ gợi ý, trạng thái IME) bị vẽ đè lên dòng mô tả. Giờ phần mô tả tự chừa đủ chỗ, và khi cửa sổ hẹp thì nút chuyển xuống dòng dưới. Các ô chọn ngôn ngữ gợi ý cũng hiện đúng thứ tự Tiếng Việt, Tiếng Trung, Tiếng Nhật.

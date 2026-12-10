@@ -1,7 +1,7 @@
-// Copyright (C) 2026 GrazT. SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright (C) 2026 GrazT. All rights reserved.
 // Dedicated Web Worker for the VIMEK compatibility benchmark.
-// Executes quantized INT8 linear projections, attention softmax, and a Viterbi decode
-// off the main thread so the page can measure both throughput and UI responsiveness.
+// Executes synthetic CPU compute workload kernels off the main thread
+// so the page can measure both throughput and UI responsiveness.
 "use strict";
 
 importScripts("./compat-core.js");

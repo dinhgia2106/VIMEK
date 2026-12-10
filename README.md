@@ -58,8 +58,10 @@ Bug reports and feature suggestions are welcome:
 
 ## Author and license
 
-VIMEK is developed and maintained by **GrazT**. It is independent software, licensed under the
-[PolyForm Noncommercial License 1.0.0](LICENSE.md): you may use and share it for any
-noncommercial purpose. Its source code is not published. The AI suggestion models are under the
-VIMEK Model License (in the package, `suggest/licenses/vimek-models.txt`).
+VIMEK is developed and maintained by **GrazT**. It is proprietary software, licensed under the
+[VIMEK Software License 1.0](LICENSE.md): free for personal non-commercial use and non-profit
+educational or academic research; reverse engineering, decompiling, decrypting, or extracting
+components is prohibited. Its source code is not published. Commercial and enterprise users must
+contact **grazt@vimek.vn** for a license. The AI suggestion models are also governed by the
+**VIMEK Model License 2.0** (in the package, `suggest/licenses/vimek-models.txt`).
 See [NOTICE.md](NOTICE.md) for third-party acknowledgments.
