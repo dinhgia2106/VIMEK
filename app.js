@@ -97,7 +97,7 @@
     },
     { before: "Tôi ", typed: "yeuVietNam", candidates: ["yêu Việt Nam", "yêu VietNam", "yếu Việt Nam", "yêu Viêt Nam", "yêu ViệtNam"] },
     { before: "", typed: "nihao", candidates: ["你好"], suffix: "" },
-    { before: "", typed: "konichiha", candidates: ["こんにちは"], suffix: "" },
+    { before: "", typed: "konichiwa", candidates: ["こんにちは"], suffix: "" },
     { before: "", typed: "watashiwa", candidates: ["私は"], suffix: "" },
   ];
 

@@ -12,7 +12,7 @@ Latest release: v2.0.2 (Stable)
 
 ## Highlights
 - Five input modes: AI (unaccented typing), Telex + AI, VNI + AI (F1-F5 selection), Telex, and VNI.
-- Type Latin letters: xinchao → xin chào, nihao → 你好, konichiha → こんにちは, watashiwa → 私は.
+- Type Latin letters: xinchao → xin chào, nihao → 你好, konichiwa → こんにちは, watashiwa → 私は.
 - English with Telex: “word” may become “ưỏd” under Vietnamese typing rules; VIMEK recognizes the English word and restores “word” automatically. English is not an extra AI suggestion language to enable.
 - Chinese Pinyin with Simplified or Traditional Chinese (Taiwan / Hong Kong); Japanese Romaji with Japanese text suggestions.
 - On Windows x64 with Unicode, enable Chinese and/or Japanese in Multilingual AI suggestions. Only Vietnamese is enabled by default; several languages can be enabled together.
