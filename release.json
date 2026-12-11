@@ -1,23 +1,28 @@
 {
-  "tag": "v3.0.0",
+  "tag": "v3.1.0",
   "prerelease": false,
-  "url": "https://github.com/dinhgia2106/VIMEK/releases/tag/v3.0.0",
-  "publishedAt": "2026-12-10T13:08:29Z",
+  "url": "https://github.com/dinhgia2106/VIMEK/releases/tag/v3.1.0",
+  "publishedAt": "2026-12-11T20:34:19Z",
   "assets": [
     {
-      "name": "VIMEK-3.0.0-Windows-x64.zip",
-      "size": 198576443,
-      "url": "https://github.com/dinhgia2106/VIMEK/releases/download/v3.0.0/VIMEK-3.0.0-Windows-x64.zip"
+      "name": "VIMEK-3.1.0-Windows-x64.zip",
+      "size": 198576291,
+      "url": "https://github.com/dinhgia2106/VIMEK/releases/download/v3.1.0/VIMEK-3.1.0-Windows-x64.zip"
     },
     {
-      "name": "VIMEK-3.0.0-Windows-x86.zip",
-      "size": 4861271,
-      "url": "https://github.com/dinhgia2106/VIMEK/releases/download/v3.0.0/VIMEK-3.0.0-Windows-x86.zip"
+      "name": "VIMEK-3.1.0-Windows-x86.zip",
+      "size": 4861304,
+      "url": "https://github.com/dinhgia2106/VIMEK/releases/download/v3.1.0/VIMEK-3.1.0-Windows-x86.zip"
+    },
+    {
+      "name": "VIMEK-3.1.0-Android.apk",
+      "size": 24760112,
+      "url": "https://github.com/dinhgia2106/VIMEK/releases/download/v3.1.0/VIMEK-3.1.0-Android.apk"
     },
     {
       "name": "SHA256SUMS.txt",
-      "size": 188,
-      "url": "https://github.com/dinhgia2106/VIMEK/releases/download/v3.0.0/SHA256SUMS.txt"
+      "size": 369,
+      "url": "https://github.com/dinhgia2106/VIMEK/releases/download/v3.1.0/SHA256SUMS.txt"
     }
   ]
 }
