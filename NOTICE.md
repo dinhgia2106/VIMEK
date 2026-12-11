@@ -20,6 +20,11 @@ Required Notice: Copyright (C) 2026 GrazT (https://vimek.vn)
 
 ## Third-party components
 
+The Android app includes ONNX Runtime (MIT), AndroidX and Material Components for Android (Apache
+License 2.0), and icons from [Material Symbols](https://github.com/google/material-design-icons) by
+Google (Apache License 2.0). The AI suggestion package it downloads is the same as the one in the
+Windows x64 package and comes under the same VIMEK Model License 2.0, with its license text inside.
+
 The Rust crates VIMEK is built with are under MIT, Apache-2.0, BSD, Zlib and similar permissive
 licenses, which allow this use. The control panel uses the Segoe UI
 font installed with Windows; it is not distributed with VIMEK.

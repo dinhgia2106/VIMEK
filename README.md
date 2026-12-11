@@ -2,7 +2,7 @@
 
 **English** | [Tiếng Việt](README.vi.md)
 
-A Vietnamese input method for Windows and macOS, developed by [GrazT](https://github.com/dinhgia2106).
+A Vietnamese input method for Windows, macOS and Android, developed by [GrazT](https://github.com/dinhgia2106).
 VIMEK is a single small program written in Rust. It has a compact control panel that follows
 your system's light or dark appearance, and makes switching between Vietnamese and English easy.
 
@@ -26,6 +26,9 @@ your system's light or dark appearance, and makes switching between Vietnamese a
 - AI suggestions for text typed without accents or spaces (`xinchao` → `xin chào`), running
   inside VIMEK on your computer (Windows x64 and macOS Apple Silicon).
 - Optional native OS IME integration: Windows TSF and macOS InputMethodKit.
+- An Android keyboard (Android 8.0 or newer) with the same Telex, VNI, spell checking, shortcuts and
+  on-device AI suggestions shown on the suggestion bar, plus emoji, clipboard history and text
+  selection tools.
 - High-DPI / Retina and light/dark support.
 
 ## Download
@@ -33,6 +36,10 @@ your system's light or dark appearance, and makes switching between Vietnamese a
 Download VIMEK from the [VIMEK website](https://vimek.vn/en/)
 or [GitHub Releases](https://github.com/dinhgia2106/VIMEK/releases): choose x64 or x86,
 extract the whole ZIP, and run VIMEK. Alpha builds are not code-signed yet.
+
+For Android, download the `Android.apk` file from the same release, install it (allow installing
+from your browser or file manager if Android asks), open VIMEK and follow the two setup steps.
+The AI suggestion package (about 190 MB) downloads the first time you turn suggestions on.
 
 ## Usage
 

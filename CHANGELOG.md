@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.1.0 (2026-12-11)
+
+- Thêm **VIMEK cho Android** (Android 8.0 trở lên): bàn phím gõ Telex, VNI, Simple Telex với kiểm tra chính tả, gõ tắt (nhập được tệp gõ tắt từ EVKey, UniKey, OpenKey…) và gợi ý AI Việt · Trung · Nhật trên thanh gợi ý (`xinchao` → `xin chào`, `nihao` → `你好`). Gợi ý chạy ngay trên máy, không gửi gì ra ngoài; bộ gợi ý AI (~190 MB) được tải về khi bạn bật lần đầu hoặc cài từ tệp. Có hàng số, phóng to phím khi chạm, rung và tiếng gõ chỉnh được, chỉnh chiều cao bàn phím; ô mật khẩu không được gợi ý hay ghi nhớ.
+- Sửa (Windows, tích hợp IME): sau khi chọn gợi ý bằng phím số, nếu phím tiếp theo đi sang cửa sổ khác, ô không gõ được hoặc lúc đã tắt tiếng Việt, VIMEK không còn có thể xoá nhầm chữ ở lần gõ sau.
+
 ## 3.0.0 (2026-12-10)
 
 - Cập nhật giấy phép phát hành sang **Giấy phép Phần mềm VIMEK 1.0** (`LICENSE.md`) và **Giấy phép Model VIMEK 2.0** (`suggest/licenses/vimek-models.txt`): miễn phí cho cá nhân (phi thương mại) và giáo dục, nghiên cứu phi lợi nhuận; doanh nghiệp và mục đích thương mại cần liên hệ `grazt@vimek.vn`; nghiêm cấm dịch ngược, giải mã hay trích xuất phần mềm và model (các bản phát hành từ 2.0.2 trở về trước vẫn giữ giấy phép cũ).

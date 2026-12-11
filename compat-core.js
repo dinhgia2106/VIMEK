@@ -251,6 +251,8 @@
       else if (macTooOldForAi) platformSupport = "macos_legacy";
       else if (arch === "arm64") platformSupport = "macos_arm64";
       else platformSupport = "macos_unknown_arch";
+    } else if (osFamily === "android") {
+      platformSupport = "android";
     }
 
     const canRunAiOnPlatform =
@@ -624,6 +626,8 @@
       platformSupport === "macos_unknown_arch"
     ) {
       recommendation = "macos_source";
+    } else if (platformSupport === "android") {
+      recommendation = "android";
     }
 
     const stabilityRatio = Number((parallelP95Ms / parallelBurstMs).toFixed(2));
@@ -675,6 +679,9 @@
     ) {
       overallStatus = "good_with_notes";
       recommendation = "macos_source";
+    } else if (e.platformSupport === "android") {
+      overallStatus = "good_with_notes";
+      recommendation = "android";
     }
     return { overallStatus, recommendation };
   }

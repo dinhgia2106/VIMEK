@@ -781,9 +781,9 @@ h1 {
 }
 .download-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 20px;
-  max-width: 880px;
+  max-width: 1080px;
 }
 .download-card {
   display: flex;
