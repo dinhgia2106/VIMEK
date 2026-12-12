@@ -9,15 +9,15 @@
   // Only honor an explicit legacy ?lang= query parameter; never redirect on navigator.language
   // or localStorage so search engine crawlers always index each static URL cleanly.
   if ((requestedLang === "vi" || requestedLang === "en") && !params.has("still")) {
-    const isPrivacy = /(?:^|\/)privacy\.html$/i.test(location.pathname);
+    const privacyPage = location.pathname.match(/(?:^|\/)(privacy(?:-ios)?\.html)$/i)?.[1]?.toLowerCase();
     if (requestedLang !== currentLang) {
       const targetPath =
         requestedLang === "en"
-          ? isPrivacy
-            ? "en/privacy.html"
+          ? privacyPage
+            ? `en/${privacyPage}`
             : "en/"
-          : isPrivacy
-            ? "../privacy.html"
+          : privacyPage
+            ? `../${privacyPage}`
             : "../";
       const target = new URL(targetPath, location.href);
       target.hash = location.hash;

@@ -2,6 +2,7 @@
 
 ## Chưa phát hành
 
+- Sửa (iOS): liên kết quyền riêng tư mở chính sách riêng cho iOS/iPadOS, tránh nhầm với chính sách chia sẻ dữ liệu tuỳ chọn của Windows.
 - Sửa (iOS): giữ chế độ VI/EN trong phiên bàn phím khi tắt Truy cập đầy đủ; các bảng chức năng giữ màu chữ dễ đọc khi đổi giao diện Sáng/Tối.
 - Cải thiện (iOS): VoiceOver có thể đọc và kích hoạt các phím gõ, cùng các nút công cụ có nhãn rõ ràng.
 - Sửa (iOS): nút cài đặt trên bàn phím hiển thị hướng dẫn ngay trong bàn phím; các bảng chức năng đều có nút chuyển sang bàn phím tiếp theo và quay lại gõ.

@@ -10,6 +10,8 @@ Latest release: v3.2.1 (Stable)
 - English Homepage: https://vimek.vn/en/
 - Vietnamese Privacy Policy: https://vimek.vn/privacy.html
 - English Privacy Policy: https://vimek.vn/en/privacy.html
+- Vietnamese iOS Privacy Policy: https://vimek.vn/privacy-ios.html
+- English iOS Privacy Policy: https://vimek.vn/en/privacy-ios.html
 
 ## Highlights
 - Windows input modes: AI (unaccented typing), Telex + AI, VNI + AI (F1-F5 selection), Telex, and VNI.
