@@ -1,7 +1,7 @@
 {
   "name": "VIMEK — Bộ gõ Việt · Nhật · Trung · Anh",
   "short_name": "VIMEK",
-  "description": "Bộ gõ Việt · Nhật · Trung · Anh cho Windows, Android, macOS (Apple Silicon), macOS (Intel). Gợi ý AI offline, Telex và VNI; tính năng bổ sung tuỳ nền tảng.",
+  "description": "Bộ gõ Việt · Nhật · Trung · Anh cho Windows, Android. Gợi ý AI offline, Telex và VNI; tính năng bổ sung tuỳ nền tảng.",
   "start_url": "./",
   "display": "browser",
   "background_color": "#fbfbfa",
