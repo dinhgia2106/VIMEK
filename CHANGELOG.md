@@ -3,6 +3,7 @@
 ## Chưa phát hành
 
 - Ngừng phát hành gói Windows x86 (32-bit); VIMEK trên Windows chỉ còn gói 64-bit (x64).
+- Sửa (Windows): bấm Backspace lùi về chữ vừa gõ thì bảng gợi ý AI phải chờ một lúc mới hiện lại. Giờ VIMEK nhớ gợi ý của những bước vừa gõ trong cùng ô, nên lùi về là hiện ngay.
 
 ## 3.2.0 (2026-12-12)
 
