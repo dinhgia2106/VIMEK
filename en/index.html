@@ -32,7 +32,7 @@
     <link rel="icon" type="image/png" sizes="48x48" href="../assets/favicon-48.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png" />
     <link rel="manifest" href="../site.webmanifest" />
-    <link rel="stylesheet" href="../styles.css" />
+    <link rel="stylesheet" href="../styles.css?v=f18cf6f721ba" />
     <script src="../app.js" defer></script>
     <script src="../compat-core.js" defer></script>
     <script src="../compat-ui.js" defer></script>
@@ -88,11 +88,11 @@
             <a href="https://github.com/dinhgia2106/VIMEK/releases/tag/v3.1.0">VIMEK 3.1.0</a>
           </p>
           <h1>Vietnamese. Japanese. Chinese. English. One keyboard.</h1>
-          <p class="lead">Type xinchao → xin chào, nihao → 你好 or konichiwa → こんにちは. For English, VIMEK recognizes and restores words such as “word” while you use Telex. Offline AI, Telex, VNI and Game Mode come together in one Windows app.</p>
+          <p class="lead">Type xinchao → xin chào, nihao → 你好 or konichiwa → こんにちは. For English, VIMEK recognizes and restores words such as “word” while you use Telex. Available for Windows and Android with offline AI, Telex and VNI, plus Game Mode on Windows.</p>
           <div class="actions">
-            <a class="button primary" data-download="windows-x64" href="https://github.com/dinhgia2106/VIMEK/releases/download/v3.1.0/VIMEK-3.1.0-Windows-x64.zip"
+            <a class="button primary" href="#download"
               ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5" /></svg
-              ><span>Download for Windows</span></a
+              ><span>Download VIMEK</span></a
             >
             <a class="button" href="#ai">See an example</a>
             <button
@@ -104,7 +104,7 @@
               hidden
             >Check if your PC can run it</button>
           </div>
-          <p class="fine">Windows 10 and 11 · Multilingual AI on x64 · Free for personal non-commercial &amp; non-profit educational use</p>
+          <p class="fine">Windows 10 / 11 · Android 8.0+ · Free for personal non-commercial &amp; non-profit educational use</p>
         </div>
 
         <figure class="demo" aria-label="Vietnamese, Japanese and Chinese suggestions from Latin letters">
@@ -328,37 +328,33 @@
             </p>
           </div>
           <div class="download-grid">
-            <article class="download-card main">
+            <article class="download-card">
               <div class="platform-head">
-                <span class="platform-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 5.5 11 4.4v7.1H3Zm9-1.3L21 3v8.5h-9ZM3 12.5h8v7.1l-8-1.1Zm9 0h9V21l-9-1.2Z" /></svg></span>
+                <span class="platform-icon" aria-hidden="true"><svg width="24" height="24" fill="currentColor" viewBox="0 0 24 24"><path d="M3 5.5 11 4.4v7.1H3Zm9-1.3L21 3v8.5h-9ZM3 12.5h8v7.1l-8-1.1Zm9 0h9V21l-9-1.2Z" /></svg></span>
                 <div><h3>Windows</h3><p>Windows 10 / 11 · Desktop &amp; laptop</p></div>
               </div>
               <div class="download-option">
-                <div class="card-head"><h4>x64 · 64-bit</h4><span class="badge">Offline AI suggestions</span></div>
-                <p>For 64-bit Windows 10 / 11. AI suggestions run on your PC, with the required components included and no account needed.</p>
+                <span class="badge">Offline AI suggestions</span>
+                <p>64-bit edition with Vietnamese, Japanese and Chinese suggestions, Telex, VNI and Game Mode. Runs on your PC, no account needed.</p>
                 <div class="download-action">
-                  <a class="button primary" data-download="windows-x64" href="https://github.com/dinhgia2106/VIMEK/releases/download/v3.1.0/VIMEK-3.1.0-Windows-x64.zip"><span>Download x64</span></a>
+                  <a class="button primary" data-download="windows-x64" href="https://github.com/dinhgia2106/VIMEK/releases/download/v3.1.0/VIMEK-3.1.0-Windows-x64.zip"><span>Download for Windows x64</span></a>
                   <span class="size">189.4 MB · ZIP</span>
                 </div>
               </div>
-              <div class="download-option">
-                <div class="card-head"><h4>x86 · 32-bit</h4><span class="badge muted">Without AI suggestions</span></div>
-                <p>For 32-bit Windows. Includes Telex, VNI, Game Mode and Vietnamese typing tools; no Vietnamese, Chinese or Japanese AI suggestions.</p>
-                <div class="download-action">
-                  <a class="button" data-download="windows-x86" href="https://github.com/dinhgia2106/VIMEK/releases/download/v3.1.0/VIMEK-3.1.0-Windows-x86.zip"><span>Download x86</span></a>
-                  <span class="size">4.6 MB · ZIP</span>
-                </div>
+              <div class="download-alternative">
+                <a data-download="windows-x86" href="https://github.com/dinhgia2106/VIMEK/releases/download/v3.1.0/VIMEK-3.1.0-Windows-x86.zip">x86 edition (32-bit)</a>
+                <span class="size">4.6 MB · ZIP · Without AI suggestions</span>
               </div>
               <p class="platform-setup">Extract the entire ZIP folder, then run VIMEK.exe.</p>
             </article>
             <article class="download-card">
               <div class="platform-head">
-                <span class="platform-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m7.2 5.4-1.5-2 .8-.6 1.6 2.1a9.8 9.8 0 0 1 7.8 0l1.6-2.1.8.6-1.5 2A8.1 8.1 0 0 1 21 12H3a8.1 8.1 0 0 1 4.2-6.6ZM7 8v1h2V8Zm8 0v1h2V8ZM4 13h16v6a1 1 0 0 1-1 1h-1v2h-2v-2H8v2H6v-2H5a1 1 0 0 1-1-1Z" /></svg></span>
+                <span class="platform-icon" aria-hidden="true"><svg width="24" height="24" fill="currentColor" viewBox="0 0 24 24"><path d="m7.2 5.4-1.5-2 .8-.6 1.6 2.1a9.8 9.8 0 0 1 7.8 0l1.6-2.1.8.6-1.5 2A8.1 8.1 0 0 1 21 12H3a8.1 8.1 0 0 1 4.2-6.6ZM7 8v1h2V8Zm8 0v1h2V8ZM4 13h16v6a1 1 0 0 1-1 1h-1v2h-2v-2H8v2H6v-2H5a1 1 0 0 1-1-1Z" /></svg></span>
                 <div><h3>Android</h3><p>Android 8.0+ · Phones &amp; tablets</p></div>
               </div>
               <div class="download-option">
-                <div class="card-head"><h4>Mobile keyboard</h4><span class="badge">Offline AI suggestions</span></div>
-                <p>For Android 8.0 or newer phones and tablets. A Telex and VNI keyboard with AI suggestions on the device; the suggestion package downloads when you first turn it on.</p>
+                <span class="badge">Offline AI suggestions</span>
+                <p>A Telex and VNI keyboard with AI suggestions on your phone. The suggestion package downloads separately when first enabled.</p>
                 <div class="download-action">
                   <a class="button primary" data-download="android" href="https://github.com/dinhgia2106/VIMEK/releases/download/v3.1.0/VIMEK-3.1.0-Android.apk"><span>Download for Android</span></a>
                   <span class="size">23.6 MB · APK</span>

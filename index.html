@@ -32,7 +32,7 @@
     <link rel="icon" type="image/png" sizes="48x48" href="assets/favicon-48.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
     <link rel="manifest" href="site.webmanifest" />
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="styles.css?v=f18cf6f721ba" />
     <script src="app.js" defer></script>
     <script src="compat-core.js" defer></script>
     <script src="compat-ui.js" defer></script>
@@ -88,11 +88,11 @@
             <a href="https://github.com/dinhgia2106/VIMEK/releases/tag/v3.1.0">VIMEK 3.1.0</a>
           </p>
           <h1>Việt · Nhật · Trung · Anh. Tất cả trong một bộ gõ.</h1>
-          <p class="lead">Gõ xinchao → xin chào, nihao → 你好, konichiwa → こんにちは. Với tiếng Anh, VIMEK tự nhận diện và khôi phục các từ như “word” khi gõ Telex. Gợi ý AI offline, Telex, VNI và chế độ Game cùng có trong một ứng dụng cho Windows.</p>
+          <p class="lead">Gõ xinchao → xin chào, nihao → 你好, konichiwa → こんにちは. Với tiếng Anh, VIMEK tự nhận diện và khôi phục các từ như “word” khi gõ Telex. Có phiên bản cho Windows và Android, với gợi ý AI offline, Telex và VNI; thêm chế độ Game trên Windows.</p>
           <div class="actions">
-            <a class="button primary" data-download="windows-x64" href="https://github.com/dinhgia2106/VIMEK/releases/download/v3.1.0/VIMEK-3.1.0-Windows-x64.zip"
+            <a class="button primary" href="#download"
               ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5" /></svg
-              ><span>Tải cho Windows</span></a
+              ><span>Tải VIMEK</span></a
             >
             <a class="button" href="#ai">Xem ví dụ</a>
             <button
@@ -104,7 +104,7 @@
               hidden
             >Kiểm tra máy có chạy được không</button>
           </div>
-          <p class="fine">Windows 10 và 11 · AI đa ngôn ngữ trên bản x64 · Miễn phí cho cá nhân (phi thương mại) &amp; giáo dục phi lợi nhuận</p>
+          <p class="fine">Windows 10 / 11 · Android 8.0+ · Miễn phí cho cá nhân (phi thương mại) &amp; giáo dục phi lợi nhuận</p>
         </div>
 
         <figure class="demo" aria-label="Minh hoạ gợi ý tiếng Việt, tiếng Nhật và tiếng Trung bằng phím Latin">
@@ -328,37 +328,33 @@
             </p>
           </div>
           <div class="download-grid">
-            <article class="download-card main">
+            <article class="download-card">
               <div class="platform-head">
-                <span class="platform-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 5.5 11 4.4v7.1H3Zm9-1.3L21 3v8.5h-9ZM3 12.5h8v7.1l-8-1.1Zm9 0h9V21l-9-1.2Z" /></svg></span>
+                <span class="platform-icon" aria-hidden="true"><svg width="24" height="24" fill="currentColor" viewBox="0 0 24 24"><path d="M3 5.5 11 4.4v7.1H3Zm9-1.3L21 3v8.5h-9ZM3 12.5h8v7.1l-8-1.1Zm9 0h9V21l-9-1.2Z" /></svg></span>
                 <div><h3>Windows</h3><p>Windows 10 / 11 · Máy tính</p></div>
               </div>
               <div class="download-option">
-                <div class="card-head"><h4>x64 · 64-bit</h4><span class="badge">Gợi ý AI offline</span></div>
-                <p>Dành cho Windows 10 / 11 64-bit. Gợi ý AI chạy ngay trên máy; gói có sẵn các thành phần cần thiết, không cần tài khoản.</p>
+                <span class="badge">Gợi ý AI offline</span>
+                <p>Bản 64-bit với gợi ý Việt · Nhật · Trung, Telex, VNI và chế độ Game. Dùng ngay trên máy, không cần tài khoản.</p>
                 <div class="download-action">
-                  <a class="button primary" data-download="windows-x64" href="https://github.com/dinhgia2106/VIMEK/releases/download/v3.1.0/VIMEK-3.1.0-Windows-x64.zip"><span>Tải bản x64</span></a>
+                  <a class="button primary" data-download="windows-x64" href="https://github.com/dinhgia2106/VIMEK/releases/download/v3.1.0/VIMEK-3.1.0-Windows-x64.zip"><span>Tải cho Windows x64</span></a>
                   <span class="size">189.4 MB · ZIP</span>
                 </div>
               </div>
-              <div class="download-option">
-                <div class="card-head"><h4>x86 · 32-bit</h4><span class="badge muted">Không có gợi ý AI</span></div>
-                <p>Dành cho Windows 32-bit. Có Telex, VNI, chế độ Game và các công cụ gõ tiếng Việt; không có gợi ý AI Việt · Nhật · Trung.</p>
-                <div class="download-action">
-                  <a class="button" data-download="windows-x86" href="https://github.com/dinhgia2106/VIMEK/releases/download/v3.1.0/VIMEK-3.1.0-Windows-x86.zip"><span>Tải bản x86</span></a>
-                  <span class="size">4.6 MB · ZIP</span>
-                </div>
+              <div class="download-alternative">
+                <a data-download="windows-x86" href="https://github.com/dinhgia2106/VIMEK/releases/download/v3.1.0/VIMEK-3.1.0-Windows-x86.zip">Bản x86 (32-bit)</a>
+                <span class="size">4.6 MB · ZIP · Không có gợi ý AI</span>
               </div>
               <p class="platform-setup">Giải nén toàn bộ thư mục ZIP rồi chạy VIMEK.exe.</p>
             </article>
             <article class="download-card">
               <div class="platform-head">
-                <span class="platform-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m7.2 5.4-1.5-2 .8-.6 1.6 2.1a9.8 9.8 0 0 1 7.8 0l1.6-2.1.8.6-1.5 2A8.1 8.1 0 0 1 21 12H3a8.1 8.1 0 0 1 4.2-6.6ZM7 8v1h2V8Zm8 0v1h2V8ZM4 13h16v6a1 1 0 0 1-1 1h-1v2h-2v-2H8v2H6v-2H5a1 1 0 0 1-1-1Z" /></svg></span>
+                <span class="platform-icon" aria-hidden="true"><svg width="24" height="24" fill="currentColor" viewBox="0 0 24 24"><path d="m7.2 5.4-1.5-2 .8-.6 1.6 2.1a9.8 9.8 0 0 1 7.8 0l1.6-2.1.8.6-1.5 2A8.1 8.1 0 0 1 21 12H3a8.1 8.1 0 0 1 4.2-6.6ZM7 8v1h2V8Zm8 0v1h2V8ZM4 13h16v6a1 1 0 0 1-1 1h-1v2h-2v-2H8v2H6v-2H5a1 1 0 0 1-1-1Z" /></svg></span>
                 <div><h3>Android</h3><p>Android 8.0+ · Điện thoại &amp; máy tính bảng</p></div>
               </div>
               <div class="download-option">
-                <div class="card-head"><h4>Bàn phím di động</h4><span class="badge">Gợi ý AI offline</span></div>
-                <p>Dành cho điện thoại, máy tính bảng Android 8.0 trở lên. Bàn phím Telex, VNI với gợi ý AI chạy ngay trên máy; bộ gợi ý được tải về khi bạn bật lần đầu.</p>
+                <span class="badge">Gợi ý AI offline</span>
+                <p>Bàn phím Telex, VNI với gợi ý AI ngay trên điện thoại. Gói gợi ý tải riêng khi bật lần đầu.</p>
                 <div class="download-action">
                   <a class="button primary" data-download="android" href="https://github.com/dinhgia2106/VIMEK/releases/download/v3.1.0/VIMEK-3.1.0-Android.apk"><span>Tải bản Android</span></a>
                   <span class="size">23.6 MB · APK</span>
