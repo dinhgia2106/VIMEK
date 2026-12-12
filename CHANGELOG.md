@@ -1,6 +1,9 @@
 # Changelog
 
-## Chưa phát hành
+## 3.3.0 (2026-12-12)
+
+- Cải thiện gợi ý tiếng Việt khi gõ liền không dấu, giữ thêm các cách hiểu phổ biến và học từ cụm đã gõ có dấu khi bật cá nhân hoá.
+- Sửa lỗi các gợi ý chỉ khác vị trí dấu thanh xuất hiện trùng nhau. Gợi ý dùng kiểu đặt dấu đã chọn trong cài đặt.
 
 - Sửa (iOS): liên kết quyền riêng tư mở chính sách riêng cho iOS/iPadOS, tránh nhầm với chính sách chia sẻ dữ liệu tuỳ chọn của Windows.
 - Sửa (iOS): giữ chế độ VI/EN trong phiên bàn phím khi tắt Truy cập đầy đủ; các bảng chức năng giữ màu chữ dễ đọc khi đổi giao diện Sáng/Tối.
