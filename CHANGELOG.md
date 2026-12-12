@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.2.0 (2026-12-12)
+
+- Thêm tuỳ chọn **Chỉnh dấu tự do** (Windows và Android, mặc định tắt): đưa con trỏ về ngay sau một chữ đã gõ trong câu rồi gõ phím dấu để thêm, sửa hay xoá dấu (`tuy la`, lùi về sau `tuy`, gõ `f` → `tùy la`). Trên Windows dùng phím ← →; khi dùng chế độ tích hợp IME, nhấp chuột đặt con trỏ cũng được (cần bấm **Cập nhật IME** một lần sau khi cập nhật VIMEK). Trên Android, chạm đặt con trỏ vào chỗ cần sửa.
+- Thêm tuỳ chọn **Backspace trả lại chữ vừa bị khôi phục** (Windows và Android, mặc định tắt): khi lỡ gõ thêm một phím làm chữ thành không hợp lệ và VIMEK trả về đúng các phím đã gõ (`tuyfb`), bấm Backspace sẽ lấy lại chữ trước đó (`tùy`) thay vì chỉ xoá một ký tự (`tuyf`).
+
 ## 3.1.0 (2026-12-11)
 
 - Thêm **VIMEK cho Android** (Android 8.0 trở lên): bàn phím gõ Telex, VNI, Simple Telex với kiểm tra chính tả, gõ tắt (nhập được tệp gõ tắt từ EVKey, UniKey, OpenKey…) và gợi ý AI Việt · Trung · Nhật trên thanh gợi ý (`xinchao` → `xin chào`, `nihao` → `你好`). Gợi ý chạy ngay trên máy, không gửi gì ra ngoài; bộ gợi ý AI (~190 MB) được tải về khi bạn bật lần đầu hoặc cài từ tệp. Có hàng số, phóng to phím khi chạm, rung và tiếng gõ chỉnh được, chỉnh chiều cao bàn phím; ô mật khẩu không được gợi ý hay ghi nhớ.
