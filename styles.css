@@ -311,8 +311,29 @@ h1 {
   gap: 12px;
   margin-top: 32px;
 }
-.fine {
-  margin-top: 16px;
+.hero-meta {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+}
+.hero-platforms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.hero-platforms li {
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.hero-license {
+  max-width: 52ch;
   color: var(--muted);
   font-size: 13px;
 }
@@ -781,7 +802,7 @@ h1 {
 }
 .download-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: 16px;
   align-items: stretch;
 }
@@ -789,7 +810,7 @@ h1 {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 18px;
+  gap: 16px;
   min-width: 0;
   width: 100%;
   max-width: 640px;
@@ -829,18 +850,74 @@ h1 {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  flex: 1;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
+}
+.download-option > p {
+  min-height: 4.8em;
+}
+.download-option[hidden],
+.download-secondary[hidden] {
+  display: none;
 }
 .download-action {
   display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+}
+.download-action .button {
+  justify-content: center;
+  text-align: center;
+}
+.download-action .size {
+  text-align: center;
+}
+.download-secondary {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.download-card .download-secondary p {
+  font-size: 13px;
+}
+.secondary-action {
+  display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin-top: auto;
+  align-items: baseline;
+  gap: 6px 12px;
+  font-size: 14px;
+}
+.secondary-action a {
+  font-weight: 600;
+}
+.download-option[hidden] + .download-secondary {
+  border-top: 0;
+  padding-top: 0;
+}
+.download-option[hidden] + .download-secondary .secondary-action {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.download-option[hidden] + .download-secondary .secondary-action a {
+  padding: 11px 18px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  text-align: center;
+  text-decoration: none;
+  font-size: 15px;
+}
+.download-option[hidden] + .download-secondary .secondary-action .size {
+  text-align: center;
 }
 .download-card .platform-setup {
+  margin-top: auto;
   width: 100%;
   font-size: 13px;
 }
@@ -965,6 +1042,9 @@ h1 {
   }
 }
 @media (max-width: 680px) {
+  .download-option > p {
+    min-height: 0;
+  }
   nav {
     display: none;
   }
