@@ -1,9 +1,14 @@
 # Changelog
 
-## Chưa phát hành
+## 3.2.1 (2026-12-12)
 
+- Sửa (macOS): định vị bảng gợi ý AI đúng ngay dưới vị trí gõ trong ứng dụng và trình duyệt thay vì hiện tại vị trí con trỏ chuột.
+- Sửa (macOS): nguồn nhập liệu VIMEK nay hiển thị và bật được trong Cài đặt hệ thống > Bàn phím > Nguồn nhập liệu.
+- Sửa (macOS): biểu tượng V/E trên thanh menu tự đổi màu theo giao diện Sáng/Tối.
 - Ngừng phát hành gói Windows x86 (32-bit); VIMEK trên Windows chỉ còn gói 64-bit (x64).
 - Sửa (Windows): bấm Backspace lùi về chữ vừa gõ thì bảng gợi ý AI phải chờ một lúc mới hiện lại. Giờ VIMEK nhớ gợi ý của những bước vừa gõ trong cùng ô, nên lùi về là hiện ngay.
+- Sửa (iOS): bàn phím bị treo, không nhận phím và chiếm bộ nhớ ngày càng nhiều khi thanh gợi ý hiện một số danh sách gợi ý tiếng Nhật/Trung (ví dụ gõ `konichiwa` khi bật gợi ý Tiếng Nhật). Giờ `konichiwa` → `こんにちは` hiện ngay.
+- Sửa (iOS): cài đặt chỉnh trong ứng dụng VIMEK (như bật gợi ý Tiếng Trung, Tiếng Nhật) và bộ gợi ý AI đã tải có thể không đến được bàn phím.
 
 ## 3.2.0 (2026-12-12)
 
