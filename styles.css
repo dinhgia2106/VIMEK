@@ -857,6 +857,7 @@ h1 {
   min-height: 4.8em;
 }
 .download-option[hidden],
+.download-action[hidden],
 .download-secondary[hidden] {
   display: none;
 }
@@ -873,6 +874,16 @@ h1 {
 }
 .download-action .size {
   text-align: center;
+}
+.download-actions-split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+.download-actions-split .button {
+  padding-inline: 10px;
+  white-space: nowrap;
 }
 .download-secondary {
   display: grid;
