@@ -1,5 +1,13 @@
 # Changelog
 
+## Chưa phát hành
+
+- Sửa (iOS): giữ chế độ VI/EN trong phiên bàn phím khi tắt Truy cập đầy đủ; các bảng chức năng giữ màu chữ dễ đọc khi đổi giao diện Sáng/Tối.
+- Cải thiện (iOS): VoiceOver có thể đọc và kích hoạt các phím gõ, cùng các nút công cụ có nhãn rõ ràng.
+- Sửa (iOS): nút cài đặt trên bàn phím hiển thị hướng dẫn ngay trong bàn phím; các bảng chức năng đều có nút chuyển sang bàn phím tiếp theo và quay lại gõ.
+- Bổ sung (iOS): thông tin quyền riêng tư, liên kết chính sách và hỗ trợ; hướng dẫn rõ Truy cập đầy đủ là tuỳ chọn và cách xoá dữ liệu trên máy.
+- Sửa (iOS): hướng dẫn bật bàn phím không còn báo trạng thái dựa trên thông tin hệ thống không được hỗ trợ.
+
 ## 3.2.1 (2026-12-12)
 
 - Sửa (macOS): định vị bảng gợi ý AI đúng ngay dưới vị trí gõ trong ứng dụng và trình duyệt thay vì hiện tại vị trí con trỏ chuột.
