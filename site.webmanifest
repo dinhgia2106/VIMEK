@@ -1,7 +1,7 @@
 {
   "name": "VIMEK — Bộ gõ Việt · Nhật · Trung · Anh",
   "short_name": "VIMEK",
-  "description": "Bộ gõ tất cả trong một trên Windows: gợi ý AI offline cho tiếng Việt, tiếng Nhật, tiếng Trung; tự khôi phục từ tiếng Anh khi gõ Telex.",
+  "description": "Bộ gõ Việt · Nhật · Trung · Anh cho Windows, Android. Gợi ý AI offline, Telex và VNI; tính năng bổ sung tuỳ nền tảng.",
   "start_url": "./",
   "display": "browser",
   "background_color": "#fbfbfa",

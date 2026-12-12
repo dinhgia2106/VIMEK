@@ -4,7 +4,7 @@
 // so the page can measure both throughput and UI responsiveness.
 "use strict";
 
-importScripts("./compat-core.js");
+importScripts("./compat-core.js" + (self.location ? self.location.search : ""));
 
 let kernelState = null;
 

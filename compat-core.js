@@ -593,8 +593,6 @@
       } else {
         overallStatus = "good_with_notes";
       }
-    } else if (platformSupport === "windows_x86") {
-      overallStatus = "typing_only";
     } else if (
       platformSupport === "macos_arm64" ||
       platformSupport === "macos_unknown_arch"
@@ -611,9 +609,7 @@
 
     // Recommend the most fitting package/action.
     let recommendation = "none";
-    if (platformSupport === "windows_x86") {
-      recommendation = "windows_x86";
-    } else if (
+    if (
       platformSupport === "full_windows_x64" ||
       platformSupport === "windows_unknown_arch" ||
       platformSupport === "windows_arm64"
@@ -667,10 +663,7 @@
     const e = env && typeof env === "object" ? env : {};
     let overallStatus = "unsupported";
     let recommendation = "none";
-    if (e.platformSupport === "windows_x86") {
-      overallStatus = "typing_only";
-      recommendation = "windows_x86";
-    } else if (e.platformSupport === "macos_x64" || e.platformSupport === "macos_legacy") {
+    if (e.platformSupport === "macos_x64" || e.platformSupport === "macos_legacy") {
       overallStatus = "typing_only";
       recommendation = "macos_source";
     } else if (

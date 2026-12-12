@@ -1,6 +1,7 @@
 # VIMEK
 
-> VIMEK is an all-in-one Vietnamese, Japanese, Chinese and English input app for Windows 10 and 11, with offline AI suggestions, Telex, VNI, automatic English word restoration and WASD-safe Game Mode.
+> VIMEK is an all-in-one Vietnamese, Japanese, Chinese and English input app for computers and phones, with offline AI suggestions and Telex/VNI. Additional tools and setup steps vary by platform.
+Available platforms: Windows 10 / 11 x64, Android 8.0+.
 
 Latest release: v3.2.0 (Stable)
 
@@ -11,16 +12,18 @@ Latest release: v3.2.0 (Stable)
 - English Privacy Policy: https://vimek.vn/en/privacy.html
 
 ## Highlights
-- Five input modes: AI (unaccented typing), Telex + AI, VNI + AI (F1-F5 selection), Telex, and VNI.
+- Windows input modes: AI (unaccented typing), Telex + AI, VNI + AI (F1-F5 selection), Telex, and VNI.
 - Type Latin letters: xinchao → xin chào, nihao → 你好, konichiwa → こんにちは, watashiwa → 私は.
 - English with Telex: “word” may become “ưỏd” under Vietnamese typing rules; VIMEK recognizes the English word and restores “word” automatically. English is not an extra AI suggestion language to enable.
 - Chinese Pinyin with Simplified or Traditional Chinese (Taiwan / Hong Kong); Japanese Romaji with Japanese text suggestions.
 - On Windows x64 with Unicode, enable Chinese and/or Japanese in Multilingual AI suggestions. Only Vietnamese is enabled by default; several languages can be enabled together.
-- Suggestions run offline on your PC without an account and turn off in password fields and terminals. The x86 package has Telex/VNI and no AI suggestions.
-- Game Mode: passes letter keys straight to games (League of Legends, Valorant, CS2, Dota 2, Roblox, etc.) so W/A/S/D never stick while in-game chat still types Vietnamese.
-- Supports Unicode, Unicode combining, CP1258, TCVN3 (ABC), VNI Windows, VIQR conversion, clipboard conversion hotkey, text expansion, and per-app input memory.
+- On Android, open VIMEK > AI suggestions, download the suggestion package on first use, and enable Chinese and/or Japanese under Suggestion languages. Tap results on the keyboard suggestion bar.
+- Suggestions run offline on the device without an account. On Windows they turn off in password fields and terminals.
+- Windows Game Mode: passes letter keys straight to games so W/A/S/D never stick while in-game chat still types Vietnamese.
+- Windows tools: Unicode, Unicode combining, CP1258, TCVN3 (ABC), VNI Windows, VIQR conversion, clipboard conversion hotkey, text expansion, and per-app input memory.
 
 ## Links
 - GitHub Repository: https://github.com/dinhgia2106/VIMEK
 - Releases: https://github.com/dinhgia2106/VIMEK/releases
-- Windows x64 Download: https://github.com/dinhgia2106/VIMEK/releases/download/v3.2.0/VIMEK-3.2.0-Windows-x64.zip
+- Windows 10 / 11 x64 Download: https://github.com/dinhgia2106/VIMEK/releases/download/v3.2.0/VIMEK-3.2.0-Windows-x64.zip
+- Android 8.0+ Download: https://github.com/dinhgia2106/VIMEK/releases/download/v3.2.0/VIMEK-3.2.0-Android.apk

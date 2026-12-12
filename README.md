@@ -33,8 +33,8 @@ your system's light or dark appearance, and makes switching between Vietnamese a
 
 ## Download
 
-Download VIMEK from the [VIMEK website](https://vimek.vn/en/)
-or [GitHub Releases](https://github.com/dinhgia2106/VIMEK/releases): choose x64 or x86,
+Download VIMEK for Windows (64-bit) from the [VIMEK website](https://vimek.vn/en/)
+or [GitHub Releases](https://github.com/dinhgia2106/VIMEK/releases),
 extract the whole ZIP, and run VIMEK. Alpha builds are not code-signed yet.
 
 For Android, download the `Android.apk` file from the same release, install it (allow installing

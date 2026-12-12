@@ -260,7 +260,6 @@
     } else if (
       env.platformSupport === "windows_unknown_arch" ||
       env.platformSupport === "windows_arm64" ||
-      env.platformSupport === "windows_x86" ||
       env.platformSupport === "macos_arm64" ||
       env.platformSupport === "macos_x64" ||
       env.platformSupport === "macos_legacy" ||
@@ -281,7 +280,7 @@
     if (env.platformSupport === "windows_legacy") return "unsupported_legacy_win";
     if (env.platformSupport === "unsupported_os") return "unsupported_os";
     if (env.platformSupport === "android") return "android";
-    if (env.platformSupport === "windows_x86") return "typing_only_x86";
+    if (env.platformSupport === "windows_x86") return "unsupported_windows_x86";
     if (env.platformSupport === "macos_x64") return "typing_only_macos_intel";
     if (env.platformSupport === "macos_legacy") return "typing_only_macos_legacy";
 
@@ -316,9 +315,6 @@
     els.verdictCta.textContent = ctaText;
     if (recommendation === "windows_x64" || recommendation === "windows_x64_no_ai") {
       els.verdictCta.setAttribute("href", findDownloadHref("windows-x64"));
-      els.verdictCta.classList.add("primary");
-    } else if (recommendation === "windows_x86") {
-      els.verdictCta.setAttribute("href", findDownloadHref("windows-x86"));
       els.verdictCta.classList.add("primary");
     } else if (recommendation === "android") {
       els.verdictCta.setAttribute("href", findDownloadHref("android"));

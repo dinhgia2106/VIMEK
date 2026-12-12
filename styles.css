@@ -922,6 +922,9 @@ h1 {
   color: var(--muted);
   font-size: 16px;
 }
+.faq-answer p + p {
+  margin-top: 12px;
+}
 
 .footer {
   border-top: 1px solid var(--line);

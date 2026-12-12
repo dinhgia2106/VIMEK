@@ -1,5 +1,9 @@
 # Changelog
 
+## Chưa phát hành
+
+- Ngừng phát hành gói Windows x86 (32-bit); VIMEK trên Windows chỉ còn gói 64-bit (x64).
+
 ## 3.2.0 (2026-12-12)
 
 - Thêm tuỳ chọn **Chỉnh dấu tự do** (Windows và Android, mặc định tắt): đưa con trỏ về ngay sau một chữ đã gõ trong câu rồi gõ phím dấu để thêm, sửa hay xoá dấu (`tuy la`, lùi về sau `tuy`, gõ `f` → `tùy la`). Trên Windows dùng phím ← →; khi dùng chế độ tích hợp IME, nhấp chuột đặt con trỏ cũng được (cần bấm **Cập nhật IME** một lần sau khi cập nhật VIMEK). Trên Android, chạm đặt con trỏ vào chỗ cần sửa.
