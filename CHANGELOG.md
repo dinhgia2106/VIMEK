@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.4.2 (2026-12-13)
+
+- Hoàn thiện các gói cài đặt Windows, macOS và Android.
+
 ## 3.4.1 (2026-12-13)
 
 - Sửa lỗi khiến bản Android không thể được đóng gói để cài đặt.
