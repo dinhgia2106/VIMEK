@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.3.2 (2026-12-13)
+
+- Sửa lỗi trên iOS khiến VIMEK có thể báo lỗi 2 khi giải nén bộ gợi ý hợp lệ sau khi tải xong. Nếu gặp lỗi giải nén, ứng dụng hiển thị lý do bằng tiếng Việt.
+
 ## 3.3.1 (2026-12-13)
 
 - Trên iOS, mục Gợi ý AI nhận diện bộ gợi ý đã cài khi tải xong và khi mở lại ứng dụng. Nếu cài đặt thất bại, ứng dụng hiển thị lỗi sau khi đóng bảng tiến trình.
