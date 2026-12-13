@@ -3,7 +3,7 @@
 > VIMEK is an all-in-one Vietnamese, Japanese, Chinese and English input app for computers and phones, with offline AI suggestions and Telex/VNI. Additional tools and setup steps vary by platform.
 Available platforms: Windows 10 / 11 x64, Android 8.0+.
 
-Latest release: v3.3.0 (Stable)
+Latest release: v3.3.1 (Stable)
 
 ## Key Pages
 - Vietnamese Homepage: https://vimek.vn/
@@ -27,5 +27,5 @@ Latest release: v3.3.0 (Stable)
 ## Links
 - GitHub Repository: https://github.com/dinhgia2106/VIMEK
 - Releases: https://github.com/dinhgia2106/VIMEK/releases
-- Windows 10 / 11 x64 Download: https://github.com/dinhgia2106/VIMEK/releases/download/v3.3.0/VIMEK-3.3.0-Windows-x64.zip
-- Android 8.0+ Download: https://github.com/dinhgia2106/VIMEK/releases/download/v3.3.0/VIMEK-3.3.0-Android.apk
+- Windows 10 / 11 x64 Download: https://github.com/dinhgia2106/VIMEK/releases/download/v3.3.1/VIMEK-3.3.1-Windows-x64.zip
+- Android 8.0+ Download: https://github.com/dinhgia2106/VIMEK/releases/download/v3.3.1/VIMEK-3.3.1-Android.apk
