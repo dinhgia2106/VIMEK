@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.3.1 (2026-12-13)
+
+- Trên iOS, mục Gợi ý AI nhận diện bộ gợi ý đã cài khi tải xong và khi mở lại ứng dụng. Nếu cài đặt thất bại, ứng dụng hiển thị lỗi sau khi đóng bảng tiến trình.
+- Trên Android và iOS, ứng dụng hỗ trợ tải bộ gợi ý AI phù hợp với phiên bản đang dùng qua Cloudflare R2.
+
 ## 3.3.0 (2026-12-12)
 
 - Cải thiện gợi ý tiếng Việt khi gõ liền không dấu, giữ thêm các cách hiểu phổ biến và học từ cụm đã gõ có dấu khi bật cá nhân hoá.
