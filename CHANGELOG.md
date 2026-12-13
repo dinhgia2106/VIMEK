@@ -1,13 +1,17 @@
 # Changelog
 
+## 3.4.1 (2026-12-13)
+
+- Sửa lỗi khiến bản Android không thể được đóng gói để cài đặt.
+
 ## 3.4.0 (2026-12-13)
 
 - Sửa lỗi trên Android khiến không gõ được tiếng Việt và không có gợi ý AI trong ô tìm kiếm Shopee và một số ô nhập tương tự.
 
 - Giảm mức sử dụng RAM trên mọi nền tảng:
-  - Giảm đỉnh bộ nhớ khi nạp gợi ý AI, tối ưu cấu trúc dữ liệu nội bộ, chỉ nạp dữ liệu gợi ý tiếng Trung/Nhật khi được bật, tự giải phóng bộ nhớ khi tắt gợi ý AI trên Windows/macOS và giảm lượng RAM giữ lại khi tạm rảnh hoặc thu gọn cửa sổ trên Windows, macOS, Android và iOS.
-  - Tránh nạp trùng phông chữ và tính toán lại liên tục trong cửa sổ Cài đặt trên Windows/macOS; giảm bộ nhớ dùng cho phiên nhập liệu hệ thống và dữ liệu thống kê gõ phím khi ngoại tuyến lâu ngày.
-  - Trên Android và iOS: mở màn hình Cài đặt không tự nạp bộ gợi ý vào RAM, chỉ khởi tạo âm thanh gõ phím khi bật âm lượng, tối ưu tái sử dụng giao diện thanh gợi ý, giải phóng bộ nhớ khi ẩn bàn phím hoặc hệ thống báo thiếu RAM, và sửa lỗi nạp lại lặp sau cảnh báo bộ nhớ trên iOS.
+  - Giảm lượng RAM khi dùng gợi ý AI và khi tắt gợi ý, tạm rảnh hoặc thu gọn cửa sổ trên Windows, macOS, Android và iOS.
+  - Giảm lượng RAM khi mở Cài đặt trên Windows/macOS và khi sử dụng ngoại tuyến lâu ngày.
+  - Trên Android và iOS: giảm lượng RAM khi mở Cài đặt và khi ẩn bàn phím; cải thiện độ ổn định khi thiết bị thiếu bộ nhớ.
   - Thêm tuỳ chọn gói bộ gợi ý AI (**Đầy đủ** ~335 MB RAM và **Gọn nhẹ** ~95 MB RAM) kèm mức RAM dự kiến ngay trong cài đặt trên Windows, macOS và Android.
   - Trên iOS: dùng gói bộ gợi ý AI gọn nhẹ riêng cho bàn phím (~40 MB RAM) để hoạt động ổn định trong giới hạn bộ nhớ của tiện ích bàn phím.
 
