@@ -38,6 +38,132 @@
     <priority>0.4</priority>
   </url>
   <url>
+    <loc>https://vimek.vn/telex-vni/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://vimek.vn/telex-vni/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://vimek.vn/en/telex-vni/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://vimek.vn/en/telex-vni/" />
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://vimek.vn/en/telex-vni/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://vimek.vn/telex-vni/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://vimek.vn/en/telex-vni/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://vimek.vn/en/telex-vni/" />
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://vimek.vn/go-tieng-viet-khong-dau/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://vimek.vn/go-tieng-viet-khong-dau/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://vimek.vn/en/go-tieng-viet-khong-dau/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://vimek.vn/en/go-tieng-viet-khong-dau/" />
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://vimek.vn/en/go-tieng-viet-khong-dau/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://vimek.vn/go-tieng-viet-khong-dau/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://vimek.vn/en/go-tieng-viet-khong-dau/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://vimek.vn/en/go-tieng-viet-khong-dau/" />
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://vimek.vn/go-tieng-viet-nhanh/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://vimek.vn/go-tieng-viet-nhanh/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://vimek.vn/en/go-tieng-viet-nhanh/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://vimek.vn/en/go-tieng-viet-nhanh/" />
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://vimek.vn/en/go-tieng-viet-nhanh/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://vimek.vn/go-tieng-viet-nhanh/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://vimek.vn/en/go-tieng-viet-nhanh/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://vimek.vn/en/go-tieng-viet-nhanh/" />
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://vimek.vn/hoc-tieng-viet/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://vimek.vn/hoc-tieng-viet/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://vimek.vn/en/hoc-tieng-viet/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://vimek.vn/en/hoc-tieng-viet/" />
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://vimek.vn/en/hoc-tieng-viet/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://vimek.vn/hoc-tieng-viet/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://vimek.vn/en/hoc-tieng-viet/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://vimek.vn/en/hoc-tieng-viet/" />
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://vimek.vn/tieng-trung/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://vimek.vn/tieng-trung/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://vimek.vn/en/tieng-trung/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://vimek.vn/en/tieng-trung/" />
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://vimek.vn/en/tieng-trung/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://vimek.vn/tieng-trung/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://vimek.vn/en/tieng-trung/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://vimek.vn/en/tieng-trung/" />
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://vimek.vn/tieng-nhat/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://vimek.vn/tieng-nhat/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://vimek.vn/en/tieng-nhat/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://vimek.vn/en/tieng-nhat/" />
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://vimek.vn/en/tieng-nhat/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://vimek.vn/tieng-nhat/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://vimek.vn/en/tieng-nhat/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://vimek.vn/en/tieng-nhat/" />
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://vimek.vn/pro/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://vimek.vn/pro/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://vimek.vn/en/pro/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://vimek.vn/en/pro/" />
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://vimek.vn/en/pro/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://vimek.vn/pro/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://vimek.vn/en/pro/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://vimek.vn/en/pro/" />
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://vimek.vn/privacy-ios.html</loc>
     <xhtml:link rel="alternate" hreflang="vi" href="https://vimek.vn/privacy-ios.html" />
     <xhtml:link rel="alternate" hreflang="en" href="https://vimek.vn/en/privacy-ios.html" />

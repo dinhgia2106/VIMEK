@@ -1,5 +1,12 @@
 # Changelog
 
+## Chưa phát hành
+
+- Giảm mức sử dụng RAM trên mọi nền tảng:
+  - Giảm đỉnh bộ nhớ khi nạp gợi ý AI, tối ưu cấu trúc dữ liệu nội bộ, chỉ nạp dữ liệu gợi ý tiếng Trung/Nhật khi được bật, tự giải phóng bộ nhớ khi tắt gợi ý AI trên Windows/macOS và giảm lượng RAM giữ lại khi tạm rảnh hoặc thu gọn cửa sổ trên Windows, macOS, Android và iOS.
+  - Tránh nạp trùng phông chữ và tính toán lại liên tục trong cửa sổ Cài đặt trên Windows/macOS; giảm bộ nhớ dùng cho phiên nhập liệu hệ thống và dữ liệu thống kê gõ phím khi ngoại tuyến lâu ngày.
+  - Trên Android và iOS: mở màn hình Cài đặt không tự nạp bộ gợi ý vào RAM, chỉ khởi tạo âm thanh gõ phím khi bật âm lượng, tối ưu tái sử dụng giao diện thanh gợi ý, giải phóng bộ nhớ khi ẩn bàn phím hoặc hệ thống báo thiếu RAM, và sửa lỗi nạp lại lặp sau cảnh báo bộ nhớ trên iOS.
+
 ## 3.3.2 (2026-12-13)
 
 - Sửa lỗi trên iOS khiến VIMEK có thể báo lỗi 2 khi giải nén bộ gợi ý hợp lệ sau khi tải xong. Nếu gặp lỗi giải nén, ứng dụng hiển thị lý do bằng tiếng Việt.

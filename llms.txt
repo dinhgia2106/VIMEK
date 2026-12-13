@@ -8,6 +8,13 @@ Latest release: v3.3.2 (Stable)
 ## Key Pages
 - Vietnamese Homepage: https://vimek.vn/
 - English Homepage: https://vimek.vn/en/
+- Traditional Telex & VNI: https://vimek.vn/en/telex-vni/
+- A new way to type Vietnamese: https://vimek.vn/en/go-tieng-viet-khong-dau/
+- Type whole phrases: https://vimek.vn/en/go-tieng-viet-nhanh/
+- Learn Vietnamese: https://vimek.vn/en/hoc-tieng-viet/
+- Chinese and Vietnamese: https://vimek.vn/en/tieng-trung/
+- Japanese and Vietnamese: https://vimek.vn/en/tieng-nhat/
+- Commercial licensing: https://vimek.vn/en/pro/
 - Vietnamese Privacy Policy: https://vimek.vn/privacy.html
 - English Privacy Policy: https://vimek.vn/en/privacy.html
 - Vietnamese iOS Privacy Policy: https://vimek.vn/privacy-ios.html
@@ -15,7 +22,7 @@ Latest release: v3.3.2 (Stable)
 
 ## Highlights
 - Windows input modes: AI (unaccented typing), Telex + AI, VNI + AI (F1-F5 selection), Telex, and VNI.
-- Type Latin letters: xinchao → xin chào, nihao → 你好, konichiwa → こんにちは, watashiwa → 私は.
+- Type Latin letters: xinchao → xin chào, nihao → 你好, konnichiwa → こんにちは, watashiwa → 私は.
 - English with Telex: “word” may become “ưỏd” under Vietnamese typing rules; VIMEK recognizes the English word and restores “word” automatically. English is not an extra AI suggestion language to enable.
 - Chinese Pinyin with Simplified or Traditional Chinese (Taiwan / Hong Kong); Japanese Romaji with Japanese text suggestions.
 - On Windows x64 with Unicode, enable Chinese and/or Japanese in Multilingual AI suggestions. Only Vietnamese is enabled by default; several languages can be enabled together.
