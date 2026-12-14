@@ -1,9 +1,9 @@
 # Changelog
 
-## Chưa phát hành
+## 3.5.0 (2026-12-15)
 
-- Sửa lỗi bàn phím iOS ngừng hiện gợi ý khi gõ. Nếu đã tải bộ gợi ý trên VIMEK 3.4.2, hãy xoá bộ gợi ý và tải lại trong mục Gợi ý AI.
-- Sửa lỗi iOS 16 không cài được gói gợi ý AI sau khi tải về. Gói tải đã được cập nhật để dùng với VIMEK 3.4.2.
+- Sửa lỗi không cài được bộ gợi ý trên iOS 16 và lỗi bàn phím ngừng hiện gợi ý khi gõ.
+- Trên iOS, bật **Tiếng Trung** hoặc **Tiếng Nhật** trong mục Ngôn ngữ gợi ý để nhận gợi ý như `nihao` → 你好 hoặc `arigatou` → ありがとう. Sau khi cập nhật, hãy tải lại bộ gợi ý trong mục Gợi ý AI.
 
 ## 3.4.2 (2026-12-13)
 
