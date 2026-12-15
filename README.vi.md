@@ -2,7 +2,7 @@
 
 [English](README.md) | **Tiếng Việt**
 
-Bộ gõ tiếng Việt cho Windows, macOS và Android, được phát triển bởi [GrazT](https://github.com/dinhgia2106).
+Bộ gõ tiếng Việt cho Windows, macOS, Android và iOS, được phát triển bởi [GrazT](https://github.com/dinhgia2106).
 VIMEK là một chương trình nhỏ viết bằng Rust, có bảng điều khiển gọn, tự theo giao diện sáng/tối
 của hệ thống và chuyển Việt/Anh thuận tiện.
 
@@ -27,6 +27,7 @@ của hệ thống và chuyển Việt/Anh thuận tiện.
 - Tuỳ chọn tích hợp IME chuẩn hệ thống: TSF trên Windows và InputMethodKit trên macOS.
 - Bàn phím cho Android (Android 8.0 trở lên) với Telex, VNI, kiểm tra chính tả, gõ tắt và gợi ý AI
   chạy ngay trên máy hiện ở thanh gợi ý, kèm emoji, bảng nhớ tạm và công cụ chọn văn bản.
+- Bàn phím cho iPhone và iPad (iOS / iPadOS 16 trở lên) với Telex, VNI và gợi ý AI chạy ngay trên máy.
 - Hỗ trợ màn hình DPI cao / Retina và giao diện sáng/tối.
 
 ## Tải về
@@ -38,6 +39,9 @@ cả thư mục và chạy VIMEK. Bản alpha hiện chưa có chữ ký số.
 Với Android, tải tệp `Android.apk` trong cùng bản phát hành, cài đặt (cho phép cài từ trình duyệt
 hoặc trình quản lý tệp nếu Android hỏi), mở VIMEK rồi làm theo hai bước bật bàn phím. Bộ gợi ý AI
 (khoảng 190 MB) được tải về khi bạn bật gợi ý lần đầu.
+
+Với iPhone và iPad, tải VIMEK trên [App Store](https://apps.apple.com/app/vimek/id6846422658), mở
+ứng dụng rồi làm theo hướng dẫn để thêm bàn phím. Bộ gợi ý AI được tải về khi bạn bật gợi ý lần đầu.
 
 ## Sử dụng
 

@@ -253,6 +253,8 @@
       else platformSupport = "macos_unknown_arch";
     } else if (osFamily === "android") {
       platformSupport = "android";
+    } else if (osFamily === "ios") {
+      platformSupport = "ios";
     }
 
     const canRunAiOnPlatform =
@@ -624,6 +626,8 @@
       recommendation = "macos_source";
     } else if (platformSupport === "android") {
       recommendation = "android";
+    } else if (platformSupport === "ios") {
+      recommendation = "ios";
     }
 
     const stabilityRatio = Number((parallelP95Ms / parallelBurstMs).toFixed(2));
@@ -675,6 +679,9 @@
     } else if (e.platformSupport === "android") {
       overallStatus = "good_with_notes";
       recommendation = "android";
+    } else if (e.platformSupport === "ios") {
+      overallStatus = "good_with_notes";
+      recommendation = "ios";
     }
     return { overallStatus, recommendation };
   }

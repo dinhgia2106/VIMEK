@@ -2,7 +2,7 @@
 
 **English** | [Tiếng Việt](README.vi.md)
 
-A Vietnamese input method for Windows, macOS and Android, developed by [GrazT](https://github.com/dinhgia2106).
+A Vietnamese input method for Windows, macOS, Android and iOS, developed by [GrazT](https://github.com/dinhgia2106).
 VIMEK is a single small program written in Rust. It has a compact control panel that follows
 your system's light or dark appearance, and makes switching between Vietnamese and English easy.
 
@@ -29,6 +29,7 @@ your system's light or dark appearance, and makes switching between Vietnamese a
 - An Android keyboard (Android 8.0 or newer) with the same Telex, VNI, spell checking, shortcuts and
   on-device AI suggestions shown on the suggestion bar, plus emoji, clipboard history and text
   selection tools.
+- An iPhone and iPad keyboard (iOS / iPadOS 16 or newer) with Telex, VNI and on-device AI suggestions.
 - High-DPI / Retina and light/dark support.
 
 ## Download
@@ -40,6 +41,10 @@ extract the whole ZIP, and run VIMEK. Alpha builds are not code-signed yet.
 For Android, download the `Android.apk` file from the same release, install it (allow installing
 from your browser or file manager if Android asks), open VIMEK and follow the two setup steps.
 The AI suggestion package (about 190 MB) downloads the first time you turn suggestions on.
+
+For iPhone and iPad, get VIMEK on the [App Store](https://apps.apple.com/app/vimek/id6846422658), open
+the app and follow the steps to add the keyboard. The AI suggestion package downloads the first time
+you turn suggestions on.
 
 ## Usage
 

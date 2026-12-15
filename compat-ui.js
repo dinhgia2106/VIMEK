@@ -255,7 +255,11 @@
     const note = (i18n.platformNotes && i18n.platformNotes[env.platformSupport]) || "";
     els.envNote.textContent = note;
 
-    if (env.platformSupport === "full_windows_x64" || env.platformSupport === "android") {
+    if (
+      env.platformSupport === "full_windows_x64" ||
+      env.platformSupport === "android" ||
+      env.platformSupport === "ios"
+    ) {
       setBadge(els.envBadge, i18n.status.pass, "ok");
     } else if (
       env.platformSupport === "windows_unknown_arch" ||
@@ -280,6 +284,7 @@
     if (env.platformSupport === "windows_legacy") return "unsupported_legacy_win";
     if (env.platformSupport === "unsupported_os") return "unsupported_os";
     if (env.platformSupport === "android") return "android";
+    if (env.platformSupport === "ios") return "ios";
     if (env.platformSupport === "windows_x86") return "unsupported_windows_x86";
     if (env.platformSupport === "macos_x64") return "typing_only_macos_intel";
     if (env.platformSupport === "macos_legacy") return "typing_only_macos_legacy";
@@ -300,7 +305,7 @@
     const key = selectVerdictKey(env, overallStatus);
     const copy = (i18n.verdicts && i18n.verdicts[key]) || i18n.verdicts.unsupported_os;
     const tone =
-      overallStatus === "optimal" || key === "android"
+      overallStatus === "optimal" || key === "android" || key === "ios"
         ? "ok"
         : overallStatus === "good_with_notes" || (overallStatus === "typing_only" && key !== "typing_only_perf")
           ? "warn"
@@ -318,6 +323,9 @@
       els.verdictCta.classList.add("primary");
     } else if (recommendation === "android") {
       els.verdictCta.setAttribute("href", findDownloadHref("android"));
+      els.verdictCta.classList.add("primary");
+    } else if (recommendation === "ios") {
+      els.verdictCta.setAttribute("href", findDownloadHref("ios"));
       els.verdictCta.classList.add("primary");
     } else if (recommendation === "macos_source") {
       els.verdictCta.setAttribute("href", MACOS_DOCS_URL);
