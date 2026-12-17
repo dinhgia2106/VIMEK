@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.6.0 (2026-12-17)
+
+- Gợi ý tiếng Trung chính xác hơn trên Windows, macOS và Android. Trên Android, nếu đang dùng bộ gợi ý AI **Đầy đủ**, hãy tải lại bộ gợi ý trong mục Gợi ý AI sau khi cập nhật.
+
 ## 3.5.0 (2026-12-15)
 
 - Sửa lỗi không cài được bộ gợi ý trên iOS 16 và lỗi bàn phím ngừng hiện gợi ý khi gõ.
