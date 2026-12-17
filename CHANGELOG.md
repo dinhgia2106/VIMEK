@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.7.0 (2026-12-17)
+
+- Trên Android và iOS: ứng dụng tự tải bộ gợi ý AI khi có Wi-Fi, cả lần đầu cài đặt lẫn sau mỗi lần cập nhật VIMEK, không cần vào cài đặt để tải. Nếu bạn xoá bộ gợi ý hoặc tắt gợi ý AI, ứng dụng sẽ không tự tải lại.
+
 ## 3.6.0 (2026-12-17)
 
 - Gợi ý tiếng Trung chính xác hơn trên Windows, macOS và Android. Trên Android, nếu đang dùng bộ gợi ý AI **Đầy đủ**, hãy tải lại bộ gợi ý trong mục Gợi ý AI sau khi cập nhật.
