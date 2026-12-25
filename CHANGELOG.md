@@ -1,5 +1,24 @@
 # Changelog
 
+## Chưa phát hành
+
+- Sửa lỗi trên Android 14 trở lên: bàn phím và trang cài đặt bị dừng ngay khi mở nếu máy chưa có bộ gợi ý AI hoặc bộ gợi ý đã cũ.
+- Gõ được những chữ trước đây bị trả về phím đã gõ: `Quỳnh`, `quýt`, `Đắk Lắk`, `Bắc Kạn`, `Hồng Kông`, `Krông Nô`, `Niê`, `loẻng xoẻng`; `soóc`, `rơ moóc`, `Sơn Đoòng` (Telex gõ ba lần `o`: `sooocs`).
+- Gõ được `đ` trong chữ viết tắt: `HDDND` → `HĐND`, `VDDV` → `VĐV`, `LDDLDD` → `LĐLĐ`, `NLDDO` → `NLĐO`, `NSUWT` → `NSƯT` (VNI: `HD9ND`). Muốn gõ `HDD` thì gõ `d` thêm một lần.
+- Kéo dài chữ cuối không còn làm hỏng chữ: `ddepjppp` → `đẹpppp`, `owiiii` → `ơiiii`.
+- Từ tiếng Anh gõ lẫn trong tiếng Việt (Telex) ít bị sai hơn: không còn mất chữ ở `uses`, `tests`, `posts`, `defense`, `tomorrow`; `data`, `meet`, `photo`, `root`, `WC`, `wow`, `Wi-Fi` giữ nguyên khi gõ xong từ.
+- Gõ nhầm một phím cuối chữ rồi xoá đi thì chữ trở lại đúng khi gõ dấu cách (`ddepjk`, Backspace, dấu cách → `đẹp`), và xoá phím nhầm giữa `ươ` không còn làm mất dấu (`dduwom`, Backspace, `wcj` → `được`).
+- Xoá phần đuôi của một chữ rồi gõ phần đuôi khác không còn làm hỏng chữ: `đường` xoá `ng` gõ `cj` → `được`, `phải` xoá `i` gõ `ts` → `phát`, `việc` xoá `ệc` gõ lại `eecj` → `việc`.
+- Gợi ý AI không còn lệch với chữ đang gõ sau khi dùng Backspace giữa từ.
+- Android và iOS: thanh địa chỉ của trình duyệt không còn tự chuyển sang tiếng Anh mà giữ ngôn ngữ bạn đang gõ. Chỉ ô email bắt đầu bằng tiếng Anh; đổi ngôn ngữ trong ô email chỉ áp dụng cho ô đó.
+- Android và iOS: sửa lỗi bỏ dấu sai chữ trong thanh địa chỉ khi bấm Backspace lúc trình duyệt đang tự điền địa chỉ. Trên Android, ô giới hạn số ký tự cũng không còn bị thay nhầm chữ.
+- Android và iOS: chạm gần mép giữa hai phím ít ra nhầm chữ hơn: bàn phím chọn phím hợp với chữ đang gõ. Chạm giữa phím thì luôn ra đúng phím đó.
+- Android và iOS: gõ thoải mái hơn. Trượt ngón trên phím cách để di chuyển con trỏ; bấm nhầm phím thì trượt sang phím đúng rồi mới nhả tay; giữ Shift và gõ để viết hoa nhiều chữ; bấm Shift hai lần luôn khoá chữ hoa; bàn phím ký hiệu tự về chữ cái sau dấu cách hoặc Enter; giữ phím xoá lâu thì xoá nhanh hơn; giữ một phím rồi nhả ngay luôn ra ký tự đầu tiên trong hàng.
+- Android: gõ tiếng Việt được bằng bàn phím rời (Bluetooth, USB); Ctrl+Shift đổi ngôn ngữ, và thanh trạng thái hiện V hoặc E.
+- Android và iOS: khi cầm ngang điện thoại, bàn phím thấp lại để vẫn thấy chỗ đang gõ. Trước đây trên Android, bàn phím cao đến mức Chrome đóng lại ngay khi vừa mở.
+- Android: bấm phím Tìm, Gửi hoặc Tiếp khi đang chọn chữ không còn làm mất phần chữ đang chọn.
+- Windows, khi bật **Tích hợp IME (TSF)**: lỡ bấm dấu cách thì Backspace đưa bạn về lại chữ vừa gõ để sửa dấu tiếp (`vieet`, dấu cách, Backspace, `j` → `việt`).
+
 ## 3.7.0 (2026-12-17)
 
 - Trên Android và iOS: ứng dụng tự tải bộ gợi ý AI khi có Wi-Fi, cả lần đầu cài đặt lẫn sau mỗi lần cập nhật VIMEK, không cần vào cài đặt để tải. Nếu bạn xoá bộ gợi ý hoặc tắt gợi ý AI, ứng dụng sẽ không tự tải lại.
