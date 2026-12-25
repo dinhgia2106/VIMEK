@@ -1,6 +1,6 @@
 # Changelog
 
-## Chưa phát hành
+## 3.8.0 (2026-12-26)
 
 - Sửa lỗi trên Android 14 trở lên: bàn phím và trang cài đặt bị dừng ngay khi mở nếu máy chưa có bộ gợi ý AI hoặc bộ gợi ý đã cũ.
 - Gõ được những chữ trước đây bị trả về phím đã gõ: `Quỳnh`, `quýt`, `Đắk Lắk`, `Bắc Kạn`, `Hồng Kông`, `Krông Nô`, `Niê`, `loẻng xoẻng`; `soóc`, `rơ moóc`, `Sơn Đoòng` (Telex gõ ba lần `o`: `sooocs`).
