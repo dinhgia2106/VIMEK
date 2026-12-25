@@ -10,13 +10,24 @@
 - Gõ nhầm một phím cuối chữ rồi xoá đi thì chữ trở lại đúng khi gõ dấu cách (`ddepjk`, Backspace, dấu cách → `đẹp`), và xoá phím nhầm giữa `ươ` không còn làm mất dấu (`dduwom`, Backspace, `wcj` → `được`).
 - Xoá phần đuôi của một chữ rồi gõ phần đuôi khác không còn làm hỏng chữ: `đường` xoá `ng` gõ `cj` → `được`, `phải` xoá `i` gõ `ts` → `phát`, `việc` xoá `ệc` gõ lại `eecj` → `việc`.
 - Gợi ý AI không còn lệch với chữ đang gõ sau khi dùng Backspace giữa từ.
+- Gõ chữ trong ngoặc vuông, ngoặc nhọn bằng Telex ra đúng dấu: `[tieengs]` → `[tiếng]`, `{vieetj}` → `{việt}`; `a[0]`, `x[1]`, `["a"]`, `:]` giữ nguyên ngoặc. Phím `[` `]` vẫn gõ ra `ơ` `ư` trong chữ như trước (`th][ng` → `thương`).
+- Gõ `www` ra đủ ba chữ `w` (gõ bốn lần như trước vẫn được). Địa chỉ web và email không còn bị bỏ dấu: `teen@gmail.com`, `hoangf95@gmail.com`, `https://…/teen` giữ nguyên chữ đã gõ.
+- VNI: gõ chữ ngay sau số ra đúng dấu: `500d9` → `500đ`, `100trie65u` → `100triệu`. Các mã như `12A1`, `3in1` giữ nguyên.
+- Lỡ gõ dấu câu hay số sau một chữ rồi xoá đi thì sửa dấu của chữ đó được tiếp, như với dấu cách: `vieet,` Backspace `j` → `việt`.
 - Android và iOS: thanh địa chỉ của trình duyệt không còn tự chuyển sang tiếng Anh mà giữ ngôn ngữ bạn đang gõ. Chỉ ô email bắt đầu bằng tiếng Anh; đổi ngôn ngữ trong ô email chỉ áp dụng cho ô đó.
 - Android và iOS: sửa lỗi bỏ dấu sai chữ trong thanh địa chỉ khi bấm Backspace lúc trình duyệt đang tự điền địa chỉ. Trên Android, ô giới hạn số ký tự cũng không còn bị thay nhầm chữ.
 - Android và iOS: chạm gần mép giữa hai phím ít ra nhầm chữ hơn: bàn phím chọn phím hợp với chữ đang gõ. Chạm giữa phím thì luôn ra đúng phím đó.
 - Android và iOS: gõ thoải mái hơn. Trượt ngón trên phím cách để di chuyển con trỏ; bấm nhầm phím thì trượt sang phím đúng rồi mới nhả tay; giữ Shift và gõ để viết hoa nhiều chữ; bấm Shift hai lần luôn khoá chữ hoa; bàn phím ký hiệu tự về chữ cái sau dấu cách hoặc Enter; giữ phím xoá lâu thì xoá nhanh hơn; giữ một phím rồi nhả ngay luôn ra ký tự đầu tiên trong hàng.
+- Android và iOS: bàn phím ký hiệu tiện hơn. Trang đầu có đủ các ký hiệu hay dùng, kể cả `= [ ] { } < >`. Trang mở ngay khi chạm phím `?123`: trượt thẳng tới một ký hiệu rồi nhả tay là gõ xong và về lại chữ cái, hoặc giữ `?123` trong khi ngón khác gõ. Gõ dấu `'` ngay sau một chữ cũng tự về chữ cái. Khoá chữ hoa vẫn giữ khi sang trang ký hiệu rồi quay lại (tự tắt khi sang ô khác; trên iOS là khi mở lại bàn phím hoặc sang ô khác loại). Trượt từ phím Shift tới một chữ để viết hoa chữ đó.
+- Android và iOS: phím cạnh dấu cách đổi theo ô đang gõ: `@` trong ô email, `/` trong ô địa chỉ web. Ở hai loại ô này, giữ phím `.` để chọn nhanh `.com`, `.vn`, `.edu.vn`, `@gmail.com`…
+- Trong thanh địa chỉ của trình duyệt, tên miền như `docs.google.com`, `aws.amazon.com` và phần sau dấu `/` không còn bị bỏ dấu (Android, iOS; trên Windows và macOS khi bật **Sửa lỗi gợi ý trên trình duyệt**, mặc định đã bật). Tìm kiếm bằng tiếng Việt ở đó vẫn gõ như thường.
+- Android và iOS: ô số điện thoại gõ được `+` bằng cách giữ phím `0`, giữ phím `-` để chọn `( ) . / , ;`. Trên Android, ô ngày giờ có sẵn phím `/` và `:`.
+- Android và iOS: chọn ký hiệu, emoji hoặc dán chữ ngay sau một từ không còn làm sai từ đó (`data` rồi giữ `.` để chọn `?` ra `data?`, trước đây ra `dât?`).
+- Android và iOS: thêm hai tuỳ chọn trong mục Bàn phím, mặc định tắt: **Giữ phím chữ để gõ ký hiệu** (giữ `a` ra `@`, giữ `m` ra `?`, ký hiệu hiện nhỏ ở góc phím) và **Hai dấu cách thành dấu chấm**.
 - Android: gõ tiếng Việt được bằng bàn phím rời (Bluetooth, USB); Ctrl+Shift đổi ngôn ngữ, và thanh trạng thái hiện V hoặc E.
 - Android và iOS: khi cầm ngang điện thoại, bàn phím thấp lại để vẫn thấy chỗ đang gõ. Trước đây trên Android, bàn phím cao đến mức Chrome đóng lại ngay khi vừa mở.
 - Android: bấm phím Tìm, Gửi hoặc Tiếp khi đang chọn chữ không còn làm mất phần chữ đang chọn.
+- Windows và macOS: mật khẩu gõ trong terminal (`ssh`, `sudo`, `git`…) không còn bị bỏ dấu. Khi một chương trình hỏi mật khẩu, VIMEK để nguyên các phím cho tới lúc bạn bấm Enter rồi gõ tiếng Việt lại như thường. Trên Windows, terminal nằm trong VS Code và các trình soạn thảo cùng loại cũng được; trên macOS mới có các ứng dụng terminal riêng như Terminal, iTerm2.
 - Windows, khi bật **Tích hợp IME (TSF)**: lỡ bấm dấu cách thì Backspace đưa bạn về lại chữ vừa gõ để sửa dấu tiếp (`vieet`, dấu cách, Backspace, `j` → `việt`).
 
 ## 3.7.0 (2026-12-17)
