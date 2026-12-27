@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.8.1 (2026-12-27)
+
+- Sửa lỗi gợi ý AI hiện chậm sau khi chọn một gợi ý hoặc gõ xong một câu khi bật cá nhân hoá, nhất là khi đã dùng lâu.
+
 ## 3.8.0 (2026-12-26)
 
 - Sửa lỗi trên Android 14 trở lên: bàn phím và trang cài đặt bị dừng ngay khi mở nếu máy chưa có bộ gợi ý AI hoặc bộ gợi ý đã cũ.
