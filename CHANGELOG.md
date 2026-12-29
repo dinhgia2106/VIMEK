@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.9.1 (2026-12-29)
+
+- Sửa lỗi bị thừa chữ khi gõ lặp một phím để bỏ dấu mũ rồi gõ tiếp (Telex): `banaana` nay ra `banana` thay vì `banaana`, tương tự `canaada` → `canada`. Muốn gõ `cocoon` thì gõ `o` thêm một lần (`cocooon`).
+- Gõ ngoặc vuông hoặc ngoặc nhọn ngay trước một chữ (Telex) không còn hiện nhầm giữa chừng: `[mo` ra `[mo` thay vì `ôm`.
+
 ## 3.9.0 (2026-12-29)
 
 - Từ đã gõ đủ dấu bằng Telex hoặc VNI không còn hiện gợi ý AI: gõ `tooi` ra `tôi` thì không gợi ý 遠い nữa.
