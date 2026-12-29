@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.9.0 (2026-12-29)
+
+- Từ đã gõ đủ dấu bằng Telex hoặc VNI không còn hiện gợi ý AI: gõ `tooi` ra `tôi` thì không gợi ý 遠い nữa.
+- Trên Windows, gợi ý AI không còn hiện khi gõ phím ở nơi không nhập chữ được, như nền trang web, danh sách tệp hay màn hình nền.
+- Trên Windows, gợi ý AI không còn dùng nội dung cũ sau khi click chuột sang chỗ khác.
+
 ## 3.8.1 (2026-12-27)
 
 - Sửa lỗi gợi ý AI hiện chậm sau khi chọn một gợi ý hoặc gõ xong một câu khi bật cá nhân hoá, nhất là khi đã dùng lâu.
