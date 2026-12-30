@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.9.2 (2026-12-30)
+
+- Gợi ý AI cho chữ viết tắt nay hoạt động cả khi gõ chữ hoa: `BHYT` → `BẢO HIỂM Y TẾ`, `UBND` → `ỦY BAN NHÂN DÂN`, `VN` → `VIỆT NAM`.
+
 ## 3.9.1 (2026-12-29)
 
 - Sửa lỗi bị thừa chữ khi gõ lặp một phím để bỏ dấu mũ rồi gõ tiếp (Telex): `banaana` nay ra `banana` thay vì `banaana`, tương tự `canaada` → `canada`. Muốn gõ `cocoon` thì gõ `o` thêm một lần (`cocooon`).
