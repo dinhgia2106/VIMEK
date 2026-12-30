@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.9.3 (2026-12-30)
+
+- Gợi ý tiếng Trung và tiếng Nhật nay vẫn hiện khi gõ lặp phím để bỏ dấu (Telex): gõ `wwomen` để ra `women` có gợi ý 我们 như khi gõ `women`, tương tự `wwatashiwa` → 私は.
+
 ## 3.9.2 (2026-12-30)
 
 - Gợi ý AI cho chữ viết tắt nay hoạt động cả khi gõ chữ hoa: `BHYT` → `BẢO HIỂM Y TẾ`, `UBND` → `ỦY BAN NHÂN DÂN`, `VN` → `VIỆT NAM`.
