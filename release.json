@@ -3,8 +3,6 @@
   "prerelease": false,
   "url": "https://github.com/dinhgia2106/VIMEK/releases/tag/v3.9.3",
   "publishedAt": "2026-12-30T12:31:17Z",
-  "macosTag": "v3.5.0",
-  "macosUrl": "https://github.com/dinhgia2106/VIMEK/releases/tag/v3.5.0",
   "assets": [
     {
       "name": "VIMEK-3.9.3-Windows-x64.zip",
@@ -17,18 +15,18 @@
       "url": "https://github.com/dinhgia2106/VIMEK/releases/download/v3.9.3/VIMEK-3.9.3-Android.apk"
     },
     {
-      "name": "VIMEK-3.5.0-macOS-arm64.dmg",
-      "size": 205593087,
-      "url": "https://github.com/dinhgia2106/VIMEK/releases/download/v3.5.0/VIMEK-3.5.0-macOS-arm64.dmg"
+      "name": "VIMEK-3.9.3-macOS-arm64.dmg",
+      "size": 205817903,
+      "url": "https://github.com/dinhgia2106/VIMEK/releases/download/v3.9.3/VIMEK-3.9.3-macOS-arm64.dmg"
     },
     {
-      "name": "VIMEK-3.5.0-macOS-x64.dmg",
-      "size": 204633325,
-      "url": "https://github.com/dinhgia2106/VIMEK/releases/download/v3.5.0/VIMEK-3.5.0-macOS-x64.dmg"
+      "name": "VIMEK-3.9.3-macOS-x64.dmg",
+      "size": 204727948,
+      "url": "https://github.com/dinhgia2106/VIMEK/releases/download/v3.9.3/VIMEK-3.9.3-macOS-x64.dmg"
     },
     {
       "name": "SHA256SUMS.txt",
-      "size": 275,
+      "size": 647,
       "url": "https://github.com/dinhgia2106/VIMEK/releases/download/v3.9.3/SHA256SUMS.txt"
     }
   ]
